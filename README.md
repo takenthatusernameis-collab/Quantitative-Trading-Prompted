@@ -93,10 +93,10 @@ worth preserving from that span:
 
 ## Pre-gate verification log (consolidated 2026-11-29, cycles 1344–1348, sessions 25–38)
 
-Six near-identical pre-gate sessions for the 2026-11-30 gate (epoch 1796076000) are
+Seven near-identical pre-gate sessions for the 2026-11-30 gate (epoch 1796076000) are
 consolidated here rather than appended per session (anti-churn; the full per-cycle detail
 is folded into `NEXT_AGENT_TASK.md`). Each session: `now_epoch < gate` → pre-gate cheap
-path once → `pre_gate_check.sh` EXIT=0 `GATE_REACHABLE=0` (gate ~45.8h out,
+path once → `pre_gate_check.sh` EXIT=0 `GATE_REACHABLE=0` (gate ~44–46h out,
 structurally unreachable within the ~355-minute controller cutoff; auto-derived cutoff
 2026-11-29T02:58:51Z). Fresh baseline each session: state sha `a5ef6415…` unchanged
 (run_history=478, last_run_date=2026-11-27); `data/raw` clean; `git status --porcelain`
