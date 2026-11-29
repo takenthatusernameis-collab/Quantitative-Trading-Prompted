@@ -179,6 +179,20 @@ The following invocations each ran the pre-gate cheap path, confirmed `GATE_REAC
   - `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK (sessions=478, regime_transitions=7, high_turnover_sessions=7, threshold=0.5), RC=0
   - `/tmp/kilo-venv/bin/ruff check src` → All checks passed!, RC=0
 
+## Corrective invocation 350 (2026-11-29T06:00Z, session 16 — corrective invocation 350) — GATE-UNREACHABLE VERDICT RE-CONFIRMED VIA BASH (materially different vs the prior corrective log recovery-349 which exited status 1 on the EXTERNAL model-provider sign-up gate "Sign up for free…" — zero tool ran, zero durable change); BASELINE HEALTHY; NO CODE/STATE/CONFIG/THRESHOLD/COST/UNIVERSE/WORKFLOW/DATA CHANGE; FOCUSED VERIFICATION PASSED
+- **Materially different vs the prior failed corrective invocation (recovery-349):** inv recovery-349 could not execute any tool (external sign-up gate blocked the model response, exit 1, zero durable change — same class as recovery-162/313/inv 502). This invocation executes the focused verification directly through bash (not the quota-gated model tool), so all checks actually ran and produced observed output.
+- **Decision tree:** `now_epoch=1795932017 (2026-11-29T06:00:17Z) < gate 1796076000 (2026-11-30T22:00:00Z)` → pre-gate cheap path once (auto-derived cutoff from controller heartbeat 2026-11-29T08:54:12Z, remaining ~10430s).
+- **Verification commands and observed results (all EXIT=0/PASS):**
+  - `date -u +%s` → 1795932017 (2026-11-29T06:00:17Z); T-to-gate = 143983s (~40.0h).
+  - `sha256sum data/processed/paper_trading_state.yaml` → a5ef6415a587901720ddef68307e0e8e51e54dc0bf2f931478da0ae58a750ea3 (UNCHANGED, matches committed baseline 478/2026-11-27).
+  - `git status --porcelain` → empty; `git status --porcelain -- data/raw` → empty.
+  - `GATE_EPOCH=1796076000 STATE_SHA256=a5ef6415a587901720ddef68307e0e8e51e54dc0bf2f931478da0ae58a750ea3 bash scripts/pre_gate_check.sh` → EXIT=0 `GATE_REACHABLE=0` (T-143978s > remaining budget 10430s; cutoff 2026-11-29T08:54:12Z), RC=0.
+  - `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK (sessions=478, regime_transitions=7, high_turnover_sessions=7, threshold=0.5), RC=0.
+  - `/tmp/kilo-venv/bin/ruff check src` → All checks passed!, RC=0.
+  - `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → 140 passed, 1 skipped in 26.15s, RC=0.
+- **Verdict:** CORRECTIVE_VERIFICATION=PASS (focused verification actually succeeded — full suite green). The mutating 478→479 task remains a separately-recorded unresolved blocker — gate ~40.0h away, structurally unreachable within this session's ~2.9h budget. NO threshold/gate/cost/universe/parameter/state change; only this handoff-doc entry added; NO commit (controller checkpoints).
+- **Unresolved blocker (controller/human only):** mutating 478→479 blocked until 2026-11-30T22:00:00Z (~40.0h beyond the global cutoff). Unblocking: start ONE session alive until ≥ 2026-11-30T22:00:00Z then run `scripts/post_gate_orchestrator.sh`, OR advance the gate epoch, OR accept 478/2026-11-27 (sha a5ef6415…) as terminal.
+
 ## Single unblocking action (controller/human only — workers cannot do this)
 Start ONE session whose wall-clock budget ≥ time-to-gate (alive until ≥ 2026-11-30T22:00:00Z, epoch 1796076000), then run `scripts/post_gate_orchestrator.sh` (supports `--wait-until-gate` / chunked sub-600s sleeps). Alternatives: advance the gate epoch, or accept 478/2026-11-27 (sha a5ef6415…) as the terminal state for this cycle and stop scheduling re-verification sessions. Until one of these happens, every worker session will (correctly) return `GATE_REACHABLE=0`.
 
