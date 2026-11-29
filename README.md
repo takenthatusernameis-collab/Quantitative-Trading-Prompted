@@ -100,7 +100,7 @@ path once → `pre_gate_check.sh` EXIT=0 `GATE_REACHABLE=0` (gate ~27–46h out,
 structurally unreachable within the ~355-minute controller cutoff; auto-derived cutoff
 2026-11-29T08:54:12Z for the early sessions, 2026-11-29T15:54:11Z for run 46250035609
 sessions 1–3, 9, 10, 16, 21, 27, and 30 invocation 1 (T-114944s), and 2026-11-30T00:32:04Z
-for run 46296242851 sessions 4–5, 8, 16, 18 (T-98151s / T-94634s / T-90520s / T-86993s)). Fresh baseline each session: state sha `a5ef6415…` unchanged
+for run 46296242851 sessions 4–5, 8, 16, 18, 22 (T-98151s / T-94634s / T-90520s / T-86993s / T-86533s)). Fresh baseline each session: state sha `a5ef6415…` unchanged
 (run_history=478, last_run_date=2026-11-27, NAV 130307.21196257228); `data/raw` clean;
 `git status --porcelain` empty; `drift_invariant_check.py` EXIT=0 (478/7/7/0.5); focused
 gate pytest 140 passed, 1 skipped. No code/state/config/workflow/data change; no worker
