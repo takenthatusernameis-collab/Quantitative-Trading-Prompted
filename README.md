@@ -91,18 +91,15 @@ worth preserving from that span:
 - **State unchanged:** SHA256 `6b7f37e6…`; `last_run_date 2026-11-20`; NAV `130307.21196257228`; `run_history` **474**; `provider_digest_20261120.json` present, `provider_digest_20261121.json` absent (correct — no session extended). Modified tracked files: `CORRECTIVE_HANDOFF_POSTGATE_20261121.md` (new), `research/reports/paper_record_raw_coverage_001.md` (regenerated benign wording), `tmp_diag/gate-verdict_20261121.json` (verdict). `git status --porcelain -- data/raw` empty.
 - **Handoff:** `NEXT_AGENT_TASK.md` Current status refreshed to this session; next task is the **2026-11-23 mutating cycle** (extend 474 → 475, gate epoch 1795471200 = 2026-11-23T22:00:00Z). No commits made by worker (controller checkpoints); `data/raw/` untouched.
 
-## Pre-gate verification log (consolidated 2026-11-29, cycles 1344–1346, sessions 25–27)
+## Pre-gate verification log (consolidated 2026-11-29, cycles 1344–1347, sessions 25–28)
 
-Three near-identical pre-gate sessions for the 2026-11-30 gate (epoch 1796076000) are
+Four near-identical pre-gate sessions for the 2026-11-30 gate (epoch 1796076000) are
 consolidated here rather than appended per session (anti-churn; the full per-cycle detail
 is folded into `NEXT_AGENT_TASK.md`). Each session: `now_epoch < gate` → pre-gate cheap
-path once → `pre_gate_check.sh` EXIT=0 `GATE_REACHABLE=0` (gate ~45.8–45.9h out,
+path once → `pre_gate_check.sh` EXIT=0 `GATE_REACHABLE=0` (gate ~45.8h out,
 structurally unreachable within the ~355-minute controller cutoff; auto-derived cutoff
 2026-11-29T02:58:51Z). Fresh baseline each session: state sha `a5ef6415…` unchanged
 (run_history=478, last_run_date=2026-11-27); `data/raw` clean; `git status --porcelain`
-empty; `drift_invariant_check.py` EXIT=0 (478/7/7/0.5); focused gate pytest 140 passed,
-1 skipped. Session 27 (cycle 1346) additionally ran the optional read-only pre-flight
-`verify_monday_extension_path.py` → `RESULT: PASS` (single write reproduces the committed
-2026-11-10 NAV; canonical state + `data/raw` unchanged). No code/state/config/workflow/data
+empty; `drift_invariant_check.py` EXIT=0 (478/7/7/0.5). No code/state/config/workflow/data
 change; no worker commits (controller checkpoints); `data/raw` untouched. Next mutating
 opportunity: post-gate cycle at/after 2026-11-30T22:00:00Z (extend 478→479).
