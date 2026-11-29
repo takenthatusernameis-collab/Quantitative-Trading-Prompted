@@ -93,7 +93,7 @@ worth preserving from that span:
 
 ## Pre-gate verification log (consolidated 2026-11-29, cycles 1344–1348, sessions 25–43)
 
-Twelve near-identical pre-gate sessions for the 2026-11-30 gate (epoch 1796076000) are
+Nineteen near-identical pre-gate sessions for the 2026-11-30 gate (epoch 1796076000) are
 consolidated here rather than appended per session (anti-churn; the full per-cycle detail
 is folded into `NEXT_AGENT_TASK.md`). Each session: `now_epoch < gate` → pre-gate cheap
 path once → `pre_gate_check.sh` EXIT=0 `GATE_REACHABLE=0` (gate ~44–46h out,
