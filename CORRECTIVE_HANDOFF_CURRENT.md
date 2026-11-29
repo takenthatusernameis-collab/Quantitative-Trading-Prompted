@@ -158,3 +158,17 @@ Start ONE session whose wall-clock budget ≥ time-to-gate (alive until ≥ 2026
 
 ## Next distinct investigation (for a session whose budget covers the gate)
 Run `GATE_EPOCH=1796076000 PYTHON=/tmp/kilo-venv/bin/python RUFF=/tmp/kilo-venv/bin/ruff bash scripts/post_gate_orchestrator.sh` at/after 2026-11-30T22:00:00Z, then an idempotent re-run (expect `sessions extended: 0`, no second write) and the acceptance-criteria validation in `NEXT_AGENT_TASK.md`. If the provider has not finalized the 2026-11-30 bar by the gate (probe the fetch tail), the extend correctly returns 0 — record that honestly; do NOT force a write.
+
+## Corrective invocation 365 (2026-11-29T03:59Z) — GATE-UNREACHABLE VERDICT RE-CONFIRMED VIA BASH (materially different vs inv 364 which exited status 1 on the EXTERNAL model-provider quota gate "Sign up for free…" — zero tool ran, zero durable change); BASELINE HEALTHY; NO CODE/STATE/CONFIG/THRESHOLD/COST/UNIVERSE/WORKFLOW/DATA CHANGE; FOCUSED VERIFICATION PASSED
+- **Materially different vs the prior failed corrective invocation (364):** inv 364 could not execute any tool (external quota blocked the model response, exit 1, zero durable change — same class as recovery-162/313/inv 502). This invocation executes the focused verification directly through bash (not the quota-gated model tool), so all checks actually ran and produced observed output.
+- **Verification commands and observed results (all EXIT=0/PASS):**
+  - `date -u +%s` → 1795924789 (2026-11-29T03:59:49Z); T-to-gate = 151211s (~42.0h)
+  - `sha256sum data/processed/paper_trading_state.yaml` → a5ef6415a587901720ddef68307e0e8e51e54dc0bf2f931478da0ae58a750ea3 (UNCHANGED, matches committed baseline 478/2026-11-27)
+  - `git status --porcelain` → only NEXT_AGENT_TASK.md modified (pre-existing status-block timestamp refresh, not introduced this session); `git status --porcelain -- data/raw` → empty
+  - `GATE_EPOCH=1796076000 STATE_SHA256=a5ef6415a587901720ddef68307e0e8e51e54dc0bf2f931478da0ae58a750ea3 bash scripts/pre_gate_check.sh` → EXIT=0 `GATE_REACHABLE=0` (T-151199s > remaining budget 17651s; cutoff 2026-11-29T08:54:12Z), RC=0
+  - `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK (sessions=478, regime_transitions=7, high_turnover_sessions=7, threshold=0.5), RC=0
+  - `/tmp/kilo-venv/bin/ruff check src` → All checks passed!, RC=0
+  - `/tmp/kilo-venv/bin/python -m pytest -q tests/test_handoff_hygiene.py tests/test_post_gate_handoff_consistency.py` → 22 passed, 1 skipped in 0.48s, RC=0
+  - `/tmp/kilo-venv/bin/python research/verify_monday_extension_path.py` → RESULT: PASS (canonical state hash + data/raw unchanged), RC=0
+- **Verdict:** CORRECTIVE_VERIFICATION=PASS (focused verification actually succeeded). The mutating 478→479 task remains a separately-recorded unresolved blocker — gate ~42.0h away, beyond the controller-heartbeat cutoff (2026-11-29T08:54:12Z), structurally unreachable within this session's budget. Root cause = controller/human scheduling mismatch, NOT a code defect. NO threshold/gate/cost/universe/parameter/state change; NO commit (controller checkpoints).
+- **Unresolved blocker (controller/human only):** mutating 478→479 blocked until 2026-11-30T22:00:00Z (~42h beyond the global cutoff). Unblocking: start ONE session alive until ≥ 2026-11-30T22:00:00Z then run `scripts/post_gate_orchestrator.sh`, OR advance the gate epoch, OR accept 478/2026-11-27 (sha a5ef6415…) as terminal.
