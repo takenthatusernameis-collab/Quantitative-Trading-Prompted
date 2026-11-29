@@ -93,12 +93,13 @@ worth preserving from that span:
 
 ## Pre-gate verification log (consolidated 2026-11-29, cycles 1344–1348, sessions 25–43)
 
-Nineteen near-identical pre-gate sessions for the 2026-11-30 gate (epoch 1796076000) are
+Nineteen-plus near-identical pre-gate sessions for the 2026-11-30 gate (epoch 1796076000) are
 consolidated here rather than appended per session (anti-churn; the full per-cycle detail
 is folded into `NEXT_AGENT_TASK.md`). Each session: `now_epoch < gate` → pre-gate cheap
-path once → `pre_gate_check.sh` EXIT=0 `GATE_REACHABLE=0` (gate ~44–46h out,
+path once → `pre_gate_check.sh` EXIT=0 `GATE_REACHABLE=0` (gate ~36–46h out,
 structurally unreachable within the ~355-minute controller cutoff; auto-derived cutoff
-2026-11-29T08:54:12Z). Fresh baseline each session: state sha `a5ef6415…` unchanged
+2026-11-29T08:54:12Z for the early sessions, 2026-11-29T15:54:11Z for run 46250035609
+session 1). Fresh baseline each session: state sha `a5ef6415…` unchanged
 (run_history=478, last_run_date=2026-11-27, NAV 130307.21196257228); `data/raw` clean;
 `git status --porcelain` empty; `drift_invariant_check.py` EXIT=0 (478/7/7/0.5); focused
 gate pytest 140 passed, 1 skipped. No code/state/config/workflow/data change; no worker
