@@ -91,7 +91,7 @@ worth preserving from that span:
 - **State unchanged:** SHA256 `6b7f37e6…`; `last_run_date 2026-11-20`; NAV `130307.21196257228`; `run_history` **474**; `provider_digest_20261120.json` present, `provider_digest_20261121.json` absent (correct — no session extended). Modified tracked files: `CORRECTIVE_HANDOFF_POSTGATE_20261121.md` (new), `research/reports/paper_record_raw_coverage_001.md` (regenerated benign wording), `tmp_diag/gate-verdict_20261121.json` (verdict). `git status --porcelain -- data/raw` empty.
 - **Handoff:** `NEXT_AGENT_TASK.md` Current status refreshed to this session; next task is the **2026-11-23 mutating cycle** (extend 474 → 475, gate epoch 1795471200 = 2026-11-23T22:00:00Z). No commits made by worker (controller checkpoints); `data/raw/` untouched.
 
-## Pre-gate verification log (consolidated 2026-11-29, cycles 1344–1348, sessions 25–44)
+## Pre-gate verification log (consolidated 2026-11-29, cycles 1344–1348, sessions 25–45)
 
 Twenty-plus near-identical pre-gate sessions for the 2026-11-30 gate (epoch 1796076000) are
 consolidated here rather than appended per session (anti-churn; the full per-cycle detail
@@ -101,7 +101,7 @@ structurally unreachable within the ~355-minute controller cutoff; auto-derived 
 2026-11-29T08:54:12Z for the early sessions, 2026-11-29T15:54:11Z for run 46250035609
 sessions 1–3, 9, 10, 16, 21, 27, and 30 invocation 1 (T-114944s), 2026-11-30T00:32:04Z
 for run 46296242851 sessions 4–5, 8, 16, 18, 22, 27 (T-98151s / T-94634s / T-90520s / T-86993s / T-86533s / T-83749s), and 2026-11-30T06:39:36Z
-for run 46330705825 sessions 1–6, 16, 21, 29, and 34 (T-75986s / T-75863s / T-75832s; sessions 6, 21, 29, and 34 also ran the read-only
+for run 46330705825 sessions 1–6, 16, 21, 29, and 34–35 (T-75986s / T-75863s / T-75832s; sessions 6, 21, 29, 34, and 35 also ran the read-only
   `verify_monday_extension_path.py` → `RESULT: PASS`, canonical state + `data/raw` unchanged)). Fresh baseline each session: state sha `a5ef6415…` unchanged
 (run_history=478, last_run_date=2026-11-27, NAV 130307.21196257228); `data/raw` clean;
 `git status --porcelain` empty; `drift_invariant_check.py` EXIT=0 (478/7/7/0.5); focused
