@@ -101,7 +101,7 @@ structurally unreachable within the ~355-minute controller cutoff; auto-derived 
 2026-11-29T08:54:12Z for the early sessions, 2026-11-29T15:54:11Z for run 46250035609
 sessions 1–3, 9, 10, 16, 21, 27, and 30 invocation 1 (T-114944s), 2026-11-30T00:32:04Z
 for run 46296242851 sessions 4–5, 8, 16, 18, 22, 27 (T-98151s / T-94634s / T-90520s / T-86993s / T-86533s / T-83749s), and 2026-11-30T06:39:36Z
-for run 46330705825 sessions 1–6, 16, and 21 (T-75986s / T-75863s / T-75832s; sessions 6 and 21 also ran the read-only
+for run 46330705825 sessions 1–6, 16, 21, and 29 (T-75986s / T-75863s / T-75832s; sessions 6 and 21 also ran the read-only
   `verify_monday_extension_path.py` → `RESULT: PASS`, canonical state + `data/raw` unchanged)). Fresh baseline each session: state sha `a5ef6415…` unchanged
 (run_history=478, last_run_date=2026-11-27, NAV 130307.21196257228); `data/raw` clean;
 `git status --porcelain` empty; `drift_invariant_check.py` EXIT=0 (478/7/7/0.5); focused
