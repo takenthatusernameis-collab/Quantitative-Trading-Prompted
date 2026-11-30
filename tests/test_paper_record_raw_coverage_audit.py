@@ -13,6 +13,7 @@ matter for the research contract:
 from __future__ import annotations
 
 import hashlib
+import subprocess
 import sys
 from pathlib import Path
 
@@ -26,6 +27,8 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from research import paper_record_raw_coverage_audit as audit_mod
+
+AUDIT_REPORT = REPO / "research" / "reports" / "paper_record_raw_coverage_001.md"
 
 SYMBOLS = ["SPY", "QQQ"]
 DATES = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2026-09-01", periods=30)]
@@ -197,3 +200,39 @@ def test_audit_is_read_only_on_committed_inputs():
     assert digest() == before
     assert result["n_sessions"] > 0
     assert result["reproduced_ok"] is True
+
+
+def test_committed_report_is_reproducible_from_a_fresh_run():
+    """The committed coverage report must equal what a fresh default run renders.
+
+    Staleness guard (mirrors the common-inception and candidate_shortlist
+    sibling guards): the committed ``paper_record_raw_coverage_001.md`` embeds
+    data-driven cells (coverage end, per-symbol last session, unverified/
+    attested session lists, reproduced Sharpe) that go stale whenever the state
+    advances without the report being regenerated. No other test in this file
+    compares the committed bytes with a fresh render -- the read-only test only
+    checks the committed *inputs* are untouched, and the ``main`` tests write to
+    a ``tmp_path`` report -- so a stale committed report would survive every
+    test. The default run rewrites the report in place; it is snapshotted and
+    restored so the tree is left byte-identical.
+    """
+    committed = AUDIT_REPORT.read_bytes()
+    try:
+        proc = subprocess.run(
+            [sys.executable, "research/paper_record_raw_coverage_audit.py"],
+            cwd=REPO,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=1800,
+        )
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        assert "OVERALL: PASS" in proc.stdout
+        fresh = AUDIT_REPORT.read_bytes()
+    finally:
+        AUDIT_REPORT.write_bytes(committed)
+    assert fresh == committed, (
+        "the committed paper_record_raw_coverage report is not reproduced "
+        "byte-identically by a fresh default run: it is stale and must be "
+        "regenerated and re-committed"
+    )
