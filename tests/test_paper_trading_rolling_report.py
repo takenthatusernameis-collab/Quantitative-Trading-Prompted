@@ -1,0 +1,121 @@
+"""Staleness guard for the committed paper-trading rolling report.
+
+``research/reports/paper_trading_rolling.md`` is a *state-derived* committed
+report: its headline cells (days tracked, last run date, current/peak NAV,
+drawdown, total return, rolling 63-day Sharpe / max drawdown, regime
+persistence, vol/dd scale ranges, turnover) are recomputed from the canonical
+paper-trading state every cycle. When the state advances (e.g. the mutating
+479 -> 480 post-gate extend) without the report being regenerated, those cells
+go stale -- the inv-363-class defect that the sibling state-derived reports
+(common_inception, candidate_shortlist, paper_record_raw_coverage) already guard
+against with a reproducibility test.
+
+This report had *no* test coverage at all, so a stale committed copy would
+survive the entire suite. The guard below recomputes each headline cell from the
+committed state and asserts the committed report still matches, failing closed
+if it does not.
+
+The report embeds a wall-clock ``**Generated:**`` timestamp, so a byte-identical
+re-render guard is not possible; instead each data-driven cell is parsed and
+compared numerically at its displayed precision. The guard is read-only: it
+never writes the report, never touches ``data/raw`` and never mutates the state.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import numpy as np
+import pytest
+import yaml
+
+REPO = Path(__file__).resolve().parents[1]
+STATE_PATH = REPO / "data" / "processed" / "paper_trading_state.yaml"
+REPORT_PATH = REPO / "research" / "reports" / "paper_trading_rolling.md"
+
+
+def _load_state() -> dict:
+    with open(STATE_PATH) as fh:
+        return yaml.safe_load(fh) or {}
+
+
+def _grab(pattern: str, text: str, cast=float):
+    match = re.search(pattern, text)
+    assert match is not None, f"report is missing expected field: {pattern!r}"
+    return cast(match.group(1))
+
+
+def _assert_report_matches_state(report_text: str, state: dict) -> None:
+    returns = np.asarray(state["cumulative_returns"], dtype=float)
+
+    def close(actual: float, expected: float, tol: float, label: str) -> None:
+        assert abs(actual - expected) <= tol, (
+            f"{label} is stale: report={actual} state={expected} (tol {tol})"
+        )
+
+    days = _grab(r"\*\*Days Tracked:\*\* (\d+)", report_text, int)
+    last_run = _grab(r"\*\*Last Run Date:\*\* (\S+)", report_text, str)
+    nav = _grab(r"Current NAV \| \$([\d,]+\.\d+)", report_text,
+                lambda x: float(x.replace(",", "")))
+    peak = _grab(r"Peak NAV \| \$([\d,]+\.\d+)", report_text,
+                 lambda x: float(x.replace(",", "")))
+    drawdown = _grab(r"Paper Drawdown \| (-?[\d.]+)%", report_text)
+    total_return = _grab(r"Total Return \| (-?[\d.]+)%", report_text)
+    roll63_sharpe = _grab(r"Rolling 63-day Sharpe:\*\* (-?[\d.]+)", report_text)
+    roll63_maxdd = _grab(r"Rolling 63-day Max DD:\*\* (-?[\d.]+)%", report_text)
+    regime = _grab(r"Regime Persistence:\*\* (\d+) days", report_text, int)
+    vol_lo = _grab(r"vol_scale range:\*\* \[([\d.]+), ", report_text)
+    vol_hi = _grab(r"vol_scale range:\*\* \[[\d.]+, ([\d.]+)\]", report_text)
+    dd_lo = _grab(r"dd_scale range:\*\* \[([\d.]+), ", report_text)
+    dd_hi = _grab(r"dd_scale range:\*\* \[[\d.]+, ([\d.]+)\]", report_text)
+    turn_med = _grab(r"Turnover \(median/p95\):\*\* ([\d.]+)% /", report_text)
+    turn_p95 = _grab(r"Turnover \(median/p95\):\*\* [\d.]+% / ([\d.]+)%", report_text)
+
+    close(days, len(returns), 0, "Days Tracked")
+    assert last_run == state["last_run_date"], (
+        f"Last Run Date is stale: report={last_run} state={state['last_run_date']}"
+    )
+    close(nav, state["current_nav"], 0.005, "Current NAV")
+    close(peak, state["peak_nav"], 0.005, "Peak NAV")
+    close(drawdown, state["max_drawdown"] * 100.0, 0.005, "Paper Drawdown")
+    close(total_return, (float(np.prod(1.0 + returns)) - 1.0) * 100.0, 0.005,
+          "Total Return")
+    close(roll63_sharpe, state["rolling_sharpe_63d"], 0.00005,
+          "Rolling 63-day Sharpe")
+    close(roll63_maxdd, state["rolling_max_dd_63d"] * 100.0, 0.005,
+          "Rolling 63-day Max DD")
+    close(regime, state["regime_persistence_days"], 0, "Regime Persistence")
+    close(vol_lo, state["vol_scale_min"], 0.0005, "vol_scale min")
+    close(vol_hi, state["vol_scale_max"], 0.0005, "vol_scale max")
+    close(dd_lo, state["dd_scale_min"], 0.0005, "dd_scale min")
+    close(dd_hi, state["dd_scale_max"], 0.0005, "dd_scale max")
+    close(turn_med, state["turnover_median"] * 100.0, 0.005, "Turnover median")
+    close(turn_p95, state["turnover_p95"] * 100.0, 0.005, "Turnover p95")
+
+
+def test_committed_rolling_report_matches_state() -> None:
+    """The committed rolling report must match the committed state exactly."""
+    state = _load_state()
+    report_text = REPORT_PATH.read_text()
+    _assert_report_matches_state(report_text, state)
+
+
+def test_guard_detects_stale_days_tracked() -> None:
+    """A non-vacuity check: a stale Days Tracked cell must fail closed."""
+    state = _load_state()
+    stale = REPORT_PATH.read_text().replace("**Days Tracked:** 479",
+                                            "**Days Tracked:** 478")
+    assert stale != REPORT_PATH.read_text()
+    with pytest.raises(AssertionError, match="Days Tracked"):
+        _assert_report_matches_state(stale, state)
+
+
+def test_guard_detects_stale_nav() -> None:
+    """A non-vacuity check: a stale Current NAV cell must fail closed."""
+    state = _load_state()
+    stale = re.sub(r"Current NAV \| \$[\d,]+\.\d+",
+                   "Current NAV | $1.00", REPORT_PATH.read_text())
+    assert stale != REPORT_PATH.read_text()
+    with pytest.raises(AssertionError, match="Current NAV"):
+        _assert_report_matches_state(stale, state)
