@@ -116,3 +116,17 @@ for run 46330705825 sessions 1–6, 16, 21, 29, 34–35, and 41 (T-75986s / T-75
 gate pytest 140 passed, 1 skipped. No code/state/config/workflow/data change; no worker
 commits (controller checkpoints); `data/raw` untouched. Next mutating opportunity:
 post-gate cycle at/after 2026-11-30T22:00:00Z (extend 478→479).
+
+## Pre-gate verification log (consolidated 2026-12-02, run 46844039625, sessions 1–3, 5–7, 9, 11, 13)
+
+Eight near-identical pre-gate sessions for the 2026-12-07 gate (epoch 1796680800) are
+consolidated here rather than appended per session (anti-churn; the full per-cycle detail
+is folded into `NEXT_AGENT_TASK.md`). Each session: `now_epoch < gate` → pre-gate cheap
+path once → `pre_gate_check.sh` EXIT=0 `GATE_REACHABLE=0` (gate ~5.5d out,
+structurally unreachable within the ~355-minute controller cutoff; auto-derived cutoff
+2026-12-02T14:39:11Z for all sessions (T-479672s / T-479392s / T-479175s / T-475788s / T-475668s / T-475480s / T-472131s / T-471980s / T-471669s remaining vs 21223s / 20943s / 20726s / 17339s / 17219s / 17031s / 13682s / 13531s / 13220s budget). Fresh baseline each session: state sha `00a38aba…` unchanged
+(run_history=479, last_run_date=2026-11-30, NAV 130307.21196257228); `data/raw` clean;
+`git status --porcelain` empty; `drift_invariant_check.py` EXIT=0 (479/7/7/0.5); focused
+gate pytest 141 passed; `ruff check src` All checks passed!. No code/state/config/workflow/data change; no worker
+commits (controller checkpoints); `data/raw` untouched. Next mutating opportunity:
+post-gate cycle at/after 2026-12-07T22:00:00Z (extend 479→480).
