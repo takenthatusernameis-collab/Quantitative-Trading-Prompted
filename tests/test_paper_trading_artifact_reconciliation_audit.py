@@ -9,6 +9,7 @@ record so a regression in the real data cannot pass unnoticed.
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -401,3 +402,38 @@ def test_committed_record_reconciles() -> None:
     assert result["n_sessions"] >= 472
     assert [(m["session"], m["field"]) for m in result["attested"]] == [("2026-11-02", "drawdown")]
     assert result["unattested"] == []
+
+
+def test_committed_report_is_reproducible_from_a_fresh_run() -> None:
+    """The committed reconciliation report must equal a fresh default render.
+
+    Staleness guard (mirrors the coverage and common-inception sibling guards):
+    the committed ``paper_trading_artifact_reconciliation_001.md`` embeds
+    data-driven cells (record window, session count, mismatch/attested counts,
+    verdict) that go stale whenever the state advances without the report being
+    regenerated. ``test_committed_record_reconciles`` only checks the audit's
+    ``ok`` result against the current inputs, so a stale committed report would
+    survive every other test in this file. The report is timestamp-free and
+    byte-reproducible; the default run rewrites it in place, so it is
+    snapshotted and restored to leave the tree byte-identical.
+    """
+    committed = audit_mod.REPORT_PATH.read_bytes()
+    try:
+        proc = subprocess.run(
+            [sys.executable, "research/paper_trading_artifact_reconciliation_audit.py"],
+            cwd=REPO_ROOT,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=1800,
+        )
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        assert "OVERALL: PASS" in proc.stdout
+        fresh = audit_mod.REPORT_PATH.read_bytes()
+    finally:
+        audit_mod.REPORT_PATH.write_bytes(committed)
+    assert fresh == committed, (
+        "the committed paper_trading_artifact_reconciliation report is not "
+        "reproduced byte-identically by a fresh default run: it is stale and "
+        "must be regenerated and re-committed"
+    )
