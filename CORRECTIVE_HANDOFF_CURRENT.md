@@ -139,3 +139,14 @@ Run `GATE_EPOCH=1796680800 PYTHON=/tmp/kilo-venv/bin/python RUFF=/tmp/kilo-venv/
 - `git status --porcelain -- data/raw` → empty; `git status --porcelain` → empty
 
 No code defect; baseline fully healthy. No durable project change possible this session — blocker is purely temporal/controller-side scheduling (gate 2026-12-07T22:00:00Z ≈ 5.4d away, beyond the ~355-minute controller cutoff), not a code defect. No safe in-scope worker correction exists. **Verdict: CORRECTIVE_VERIFICATION=PASS** (focused verification actually succeeded — all checks green). The mutating 479→480 task remains a separately-recorded unresolved blocker. NO code/state/config/threshold/cost/universe/workflow/data change; NO commit (controller checkpoints).
+
+## Corrective invocation 415 (2026-12-03T12:43Z; gate unreachable; baseline healthy) — PREVIOUS INVOCATION (RECOVERY-414) EXITED STATUS 1 ON EXTERNAL MODEL-PROVIDER QUOTA GATE ("Sign up for free to continue and explore 500 other models…"); NO TOOL RAN, NOTHING CHANGED. This session: tools operational (/tmp/kilo-venv/bin/python importable). Materially different from the failed invocation: the external quota gate is cleared, so narrowest verification actually ran and produced evidence. All checks EXIT=0/PASS:
+
+- `date -u +%s` → 1796301789 (2026-12-03T12:43:09Z)
+- `sha256sum data/processed/paper_trading_state.yaml` → `00a38abaae434ff410d3a33abad550ba0472fbf342bf3f8cd86483b6c0a11136` (UNCHANGED, run_history=479, last_run_date=2026-11-30)
+- `GATE_EPOCH=1796680800 STATE_SHA256=00a38aba… bash scripts/pre_gate_check.sh` → EXIT=0 `GATE_REACHABLE=0` (now=1796301816 2026-12-03T12:43:36Z < gate 2026-12-07T22:00:00Z; T-378984s ≈ 4.39d to gate vs remaining budget 14008s, controller heartbeat cutoff 2026-12-03T16:37:04Z)
+- `research/drift_invariant_check.py` → OK (sessions=479 regime_transitions=7 high_turnover_sessions=7 threshold=0.5)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → 141 passed in 25.19s
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed!; `git status --porcelain -- data/raw` → empty; `git status --porcelain` → empty
+
+No code defect; baseline fully healthy. No durable project change possible this session — blocker is purely temporal/controller-side scheduling (gate 2026-12-07T22:00:00Z ≈ 4.4d away, beyond the ~355-minute controller cutoff), not a code defect. No safe in-scope worker correction exists. **Verdict: CORRECTIVE_VERIFICATION=PASS** (focused verification actually succeeded — all checks green). The mutating 479→480 task remains a separately-recorded unresolved blocker. NO code/state/config/threshold/cost/universe/workflow/data change; NO commit (controller checkpoints).
