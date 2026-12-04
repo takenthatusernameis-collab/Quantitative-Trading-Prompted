@@ -19,9 +19,9 @@ decision tree and validation commands live in `NEXT_AGENT_TASK.md`.
   evaluator (`research/reversal_001_evaluation.py`) and its generated records are
   unaltered.
 
-## Cycle 47370952820-1 (2026-12-04, sessions 11 & 17, invocation 1) — **PRE-GATE VERIFIED (GATE UNREACHABLE); BASELINE HEALTHY; NO CODE/STATE CHANGE**
+## Cycle 47370952820-1 (2026-12-04, sessions 11, 17 & 18, invocation 1) — **PRE-GATE VERIFIED (GATE UNREACHABLE); BASELINE HEALTHY; NO CODE/STATE CHANGE**
 
-- **UTC 2026-12-04T19:08:25Z (Friday, session 17; session 11 at 18:08:24Z folded — near-identical).** Next MUTATING gate 2026-12-07T22:00:00Z (epoch 1796680800), T-269495s (~3.12d) out. Pre-gate cheap path (one call, no cutoff arg) → exit 0, `GATE_REACHABLE=0` (T-269495s > 9985s remaining budget [heartbeat updated_utc+remaining_seconds=10019s] vs controller heartbeat cutoff 2026-12-04T21:54:50Z; session 11: T-273096s > 13586s). Even a max-length session cannot reach the gate; the mutating cycle (extend 479→480) is structurally impossible before 2026-12-07T22:00:00Z.
+- **UTC 2026-12-04T19:10:44Z (Friday, session 18; sessions 11 at 18:08:24Z & 17 at 19:08:25Z folded — near-identical).** Next MUTATING gate 2026-12-07T22:00:00Z (epoch 1796680800), T-269356s (~3.12d) out. Pre-gate cheap path (one call, no cutoff arg) → exit 0, `GATE_REACHABLE=0` (T-269356s > 9846s remaining budget [heartbeat updated_utc+remaining_seconds=9865s] vs controller heartbeat cutoff 2026-12-04T21:54:50Z; session 17: T-269495s > 9985s; session 11: T-273096s > 13586s). Even a max-length session cannot reach the gate; the mutating cycle (extend 479→480) is structurally impossible before 2026-12-07T22:00:00Z.
 - **Baseline verified fresh this session:** `/tmp/kilo-venv` present (imports OK); `drift_invariant_check.py` EXIT=0 (479/7/7/0.5); focused gate suite **141 passed**; `ruff check src` **All checks passed!**; state sha `00a38aba…` unchanged (run_history=479, last_run_date=2026-11-30); `data/raw` clean; `git status --porcelain` empty.
 - **Handoff:** `NEXT_AGENT_TASK.md` Current status refreshed to this session (folded the 2026-12-04T19:07:09Z pre-gate entry); next mutating opportunity 2026-12-07T22:00:00Z (extend 479→480). No code/state/workflow change; no worker commits (controller checkpoints); `data/raw` untouched.
 
