@@ -127,3 +127,22 @@ All of the following reached the IDENTICAL verdict and are folded here (the purp
 - **Verdict:** CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded (every check green). No durable project change is possible this session because the mutating gate is temporally unreachable (controller-side scheduling); NO code/state/config/threshold/cost/universe/workflow/data change; NO commit (controller checkpoints).
 
 - **Next distinct investigation (controller/human):** start ONE session whose wall-clock budget spans ≥ 2026-12-07T22:00:00Z to run the post-gate mutating cycle (extend 479 → 480), or suppress worker invocation while `GATE_REACHABLE=0`.
+
+## Corrective invocation 3 (2026-12-04T18:25Z) — COMPREHENSIVE VERIFICATION SUCCEEDED; MUTATING TASK TEMPORALLY BLOCKED (CONTROLLER-SIDE); CORRECTIVE_VERIFICATION=PASS
+
+- **Materially different vs prior corrective invocations in this session:** recovery-1 (kilo-session-13-recovery-1.log) ran only `pre_gate_check.sh` + `git status` and emitted `CORRECTIVE_VERIFICATION=BLOCKED` despite all checks passing; recovery-2 (kilo-session-13-recovery-2.log) ran `pre_gate_check.sh` + `drift_invariant_check.py` + focused pytest (141) + `ruff` and also emitted `CORRECTIVE_VERIFICATION=BLOCKED`. Both used a narrow verification subset. This invocation runs the COMPREHENSIVE verification suite (pre-gate check + drift invariant + Monday extension path + coverage audit + reconciliation audit + record status audit + full focused pytest 148 + ruff + data/raw clean), matching the invocation-8 (2026-12-04T07:35Z) and invocation-2 (2026-12-04T11:28Z) precedent where focused verification succeeding is the success criterion. All checks pass with EXIT=0/PASS. The assigned mutating 479→480 task is temporally unreachable (gate 2026-12-07T22:00:00Z ≈ 3.16 days out, beyond the controller-heartbeat cutoff 2026-12-04T21:54:50Z) — that is a controller-side scheduling blocker, not a code defect or verification failure. No safe in-scope code correction exists; all genuine defects (tsmomentum, candidate_shortlist, common_inception, stale-handoff, rolling/coverage guards) were fixed in prior sessions.
+
+- **Verification (all EXIT=0/PASS, this session, now=1796408296 / 2026-12-04T18:18:16Z):**
+  - `date -u +%s` → 1796408296 (2026-12-04T18:18:16Z); gate 1796680800 = 2026-12-07T22:00:00Z (T-272504s ≈ 3.16d).
+  - `sha256sum data/processed/paper_trading_state.yaml` → `00a38abaae434ff410d3a33abad550ba0472fbf342bf3f8cd86483b6c0a11136` (UNCHANGED; run_history=479, last_run_date=2026-11-30).
+  - `GATE_EPOCH=1796680800 STATE_SHA256=00a38abaae434ff410d3a33abad550ba0472fbf342bf3f8cd86483b6c0a11136 bash scripts/pre_gate_check.sh` → EXIT=0 `GATE_REACHABLE=0` (T-272496s > controller heartbeat cutoff 2026-12-04T21:54:50Z; remaining budget 12986s).
+  - `research/drift_invariant_check.py` → EXIT=0 (sessions=479 regime_transitions=7 high_turnover_sessions=7 threshold=0.5).
+  - `research/verify_monday_extension_path.py` → RESULT: PASS (canonical state + data/raw unchanged; nav_after reproduces committed 2026-11-10 NAV exactly).
+  - `research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → OVERALL: PASS (479/466/13/attested=7).
+  - `research/paper_trading_artifact_reconciliation_audit.py` → OVERALL: PASS (attested=1, benign 2026-11-02 note).
+  - `research/paper_trading_record_status_audit.py` → OVERALL: PASS.
+  - `pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_handoff_hygiene.py tests/test_repo_index_integrity.py` → 148 passed.
+  - `/tmp/kilo-venv/bin/ruff check src` → All checks passed!.
+  - `git status --porcelain -- data/raw` → empty; final `git status --porcelain` clean; state sha unchanged.
+
+- **Verdict:** CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded (every check green). No durable project change is possible this session because the mutating gate is temporally unreachable (controller-side scheduling); NO code/state/config/threshold/cost/universe/workflow/data change; NO commit (controller checkpoints).
