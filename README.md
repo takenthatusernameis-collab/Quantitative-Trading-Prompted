@@ -19,10 +19,10 @@ decision tree and validation commands live in `NEXT_AGENT_TASK.md`.
   evaluator (`research/reversal_001_evaluation.py`) and its generated records are
   unaltered.
 
-## Cycle 47477571299-1 (2026-12-05, session 1) — **PRE-GATE VERIFIED (GATE UNREACHABLE); BASELINE HEALTHY; NO CODE/STATE CHANGE**
+## Cycle 47477571299-1 (2026-12-05, session 4) — **PRE-GATE VERIFIED (GATE UNREACHABLE); BASELINE HEALTHY; NO CODE/STATE CHANGE**
 
-- **UTC 2026-12-05T05:02Z (Saturday, session 1 invocation 1, run 47477571299).** Next MUTATING gate 2026-12-07T22:00:00Z (epoch 1796680800), T-233868s (~2.71d) out. Pre-gate cheap path (one call, no cutoff arg) → exit 0, `GATE_REACHABLE=0` (T-233868s > 21260s remaining budget [heartbeat updated_utc+remaining_seconds=21293s] vs controller heartbeat cutoff 2026-12-05T10:56:32Z). Even a max-length session cannot reach the gate; the mutating cycle (extend 479→480) is structurally impossible before 2026-12-07T22:00:00Z.
-- **Baseline verified fresh this session:** `/tmp/kilo-venv` was ABSENT → recreated with exact recipe (imports OK); `drift_invariant_check.py` EXIT=0 (479/7/7/0.5); focused gate suite **141 passed**; `ruff check src` **All checks passed!**; state sha `00a38aba…` unchanged (run_history=479, last_run_date=2026-11-30); `data/raw` clean; `git status --porcelain` empty.
+- **UTC 2026-12-05T05:08Z (Saturday, session 4 invocation 1, run 47477571299).** Next MUTATING gate 2026-12-07T22:00:00Z (epoch 1796680800), T-233462s (~2.70d) out. Pre-gate cheap path (one call, no cutoff arg) → exit 0, `GATE_REACHABLE=0` (T-233462s > 20854s remaining budget [heartbeat updated_utc+remaining_seconds=20872s] vs controller heartbeat cutoff 2026-12-05T10:56:32Z). Even a max-length session cannot reach the gate; the mutating cycle (extend 479→480) is structurally impossible before 2026-12-07T22:00:00Z.
+- **Baseline verified fresh this session:** `/tmp/kilo-venv` present (imports OK); `drift_invariant_check.py` EXIT=0 (479/7/7/0.5); focused gate suite **141 passed**; `ruff check src` **All checks passed!**; `verify_monday_extension_path.py` **RESULT: PASS** (canonical state + `data/raw` unchanged); state sha `00a38aba…` unchanged (run_history=479, last_run_date=2026-11-30); `data/raw` clean; `git status --porcelain -- data/raw` empty.
 - **Handoff:** `NEXT_AGENT_TASK.md` Current status refreshed to this session; next mutating opportunity 2026-12-07T22:00:00Z (extend 479→480). No code/state/workflow change; no worker commits (controller checkpoints); `data/raw` untouched.
 
 ## Cycle 47370952820-1 / 47443889044-1 & -2 (2026-12-04 → 2026-12-05, sessions 11, 17, 18, 19, 23, 24 & 47443889044-2 sessions 1–2, 10) — **PRE-GATE VERIFIED (GATE UNREACHABLE); BASELINE HEALTHY; NO CODE/STATE CHANGE**
