@@ -1,12 +1,12 @@
-last_run_date: '2026-11-30'
+last_run_date: '2026-12-01'
 current_positions:
-  SPY: 0.0
-  QQQ: 0.0
-  IWM: 0.0
+  SPY: 0.07142857142857142
+  QQQ: 0.07142857142857142
+  IWM: 0.07142857142857142
   TLT: 0.0
   GLD: 0.0
   EFA: 0.0
-  EEM: 0.0
+  EEM: 0.07142857142857142
 cumulative_returns:
 - 0.0019462434871237997
 - 0.006936972864723232
@@ -487,6 +487,7 @@ cumulative_returns:
 - 0.0
 - 0.0
 - 0.0
+- 0.001428571428571398
 cumulative_pnl:
 - 194.62434871237997
 - 695.0473902981554
@@ -967,6 +968,7 @@ cumulative_pnl:
 - 0.0
 - 0.0
 - 0.0
+- 186.15315994652786
 cumulative_dates:
 - '2025-01-02'
 - '2025-01-03'
@@ -1447,15 +1449,24 @@ cumulative_dates:
 - '2026-11-25'
 - '2026-11-27'
 - '2026-11-30'
+- '2026-12-01'
 peak_nav: 139120.07235486925
-current_nav: 130307.21196257228
+current_nav: 130493.36512251881
 max_drawdown: -0.06562469374042057
 drift_flags:
+  regime_flip:
+    from: 0.0
+    to: 1.0
+    date: '2026-12-01'
   low_rolling_sharpe:
-    value: -2.070233659202337
+    value: -1.8718441980977922
     threshold: 0.5
-    date: '2026-11-30'
-    persistence_days: 23
+    date: '2026-12-01'
+    persistence_days: 24
+  regime_persistence_low:
+    value: 1
+    threshold: 5
+    date: '2026-12-01'
 run_history:
 - date: '2025-01-02'
   nav: 100194.62434871239
@@ -5768,13 +5779,22 @@ run_history:
   dd_scale: 1.0
   regime_exposure: 0.0
   n_positions: 0
-previous_regime_exposure: 0.0
-rolling_sharpe_63d: -2.070233659202337
+- date: '2026-12-01'
+  nav: 130493.36512251881
+  daily_return: 0.001428571428571398
+  daily_pnl: 186.15315994652786
+  turnover: 0.0
+  vol_scale: 1.0
+  dd_scale: 1.0
+  regime_exposure: 1.0
+  n_positions: 14
+previous_regime_exposure: 1.0
+rolling_sharpe_63d: -1.8718441980977922
 rolling_max_dd_63d: -0.06544463769225373
-regime_persistence_days: 8
+regime_persistence_days: 1
 vol_scale_min: 0.43731674589035896
 vol_scale_max: 1.0
 dd_scale_min: 1.0
 dd_scale_max: 1.0
-turnover_median: 0.0014025162292055637
+turnover_median: 0.0013996955146902967
 turnover_p95: 0.5
