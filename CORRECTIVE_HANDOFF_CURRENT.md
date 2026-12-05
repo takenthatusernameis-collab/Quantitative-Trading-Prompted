@@ -190,3 +190,20 @@ All of the following reached the IDENTICAL verdict and are folded here (the purp
 - **Verdict:** CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded (every check green). No durable project change is possible this session because the mutating gate is temporally unreachable (controller-side scheduling); NO code/state/config/threshold/cost/universe/workflow/data change; NO commit (controller checkpoints).
 
 - **Next distinct investigation (controller/human):** start ONE session whose wall-clock budget spans ≥ 2026-12-07T22:00:00Z to run the post-gate mutating cycle (extend 479 → 480), or suppress worker invocation while `GATE_REACHABLE=0`.
+
+## Corrective invocation 329 (2026-12-05T04:07:02Z) — FOCUSED READ-ONLY VERIFICATION SUCCEEDED; MUTATING TASK TEMPORALLY BLOCKED (CONTROLLER-SIDE); CORRECTIVE_VERIFICATION=PASS
+
+- **Materially different vs prior corrective invocation 355 (kilo-session-27-recovery-328.log):** invocation 355 exited status 1 on the external kilo-auto/free model quota wall ("Sign up for free to continue…") with ZERO tool runs and no project change. This invocation does NOT touch the external model provider at all; it runs only the narrowest read-only verification suite (pre-gate check, drift invariant, focused pytest 141, ruff src) — all side-effect free, no external dependency, no mutating gate interaction.
+
+- **Verification (all EXIT=0/PASS, this session, now=1796443622 / 2026-12-05T04:07:02Z):**
+  - `date -u +%s` → 1796443622 (2026-12-05T04:07:02Z); gate 1796680800 = 2026-12-07T22:00:00Z (T-237178s ≈ 2.75d).
+  - `sha256sum data/processed/paper_trading_state.yaml` → `00a38abaae434ff410d3a33abad550ba0472fbf342bf3f8cd86483b6c0a11136` (UNCHANGED; run_history=479, last_run_date=2026-11-30).
+  - `GATE_EPOCH=1796680800 STATE_SHA256=00a38abaae434ff410d3a33abad550ba0472fbf342bf3f8cd86483b6c0a11136 bash scripts/pre_gate_check.sh` → EXIT=0 `GATE_REACHABLE=0` (T-237178s > controller heartbeat cutoff 2026-12-05T05:01:00Z; remaining budget ~3238s).
+  - `research/drift_invariant_check.py` → EXIT=0 OK (sessions=479 regime_transitions=7 high_turnover_sessions=7 threshold=0.5).
+  - `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → 141 passed.
+  - `/tmp/kilo-venv/bin/ruff check src` → All checks passed!.
+  - `git status --porcelain -- data/raw` → empty; final `git status --porcelain` clean; state sha unchanged.
+
+- **Verdict:** CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded (every check green). No durable project change is possible this session because the mutating gate is temporally unreachable (controller-side scheduling); NO code/state/config/threshold/cost/universe/workflow/data change; NO commit (controller checkpoints).
+
+- **Next distinct investigation (controller/human):** start ONE session whose wall-clock budget spans ≥ 2026-12-07T22:00:00Z to run the post-gate mutating cycle (extend 479 → 480), or suppress worker invocation while `GATE_REACHABLE=0`.
