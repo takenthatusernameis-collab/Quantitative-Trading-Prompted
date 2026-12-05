@@ -46,6 +46,32 @@ def _grab(pattern: str, text: str, cast=float):
     return cast(match.group(1))
 
 
+_RUN_HISTORY_ROW = re.compile(
+    r"^- (\d{4}-\d{2}-\d{2}): NAV=\$([\d,]+\.\d+), "
+    r"Ret=(-?[\d.]+)%, Turnover=(-?[\d.]+)%$",
+    re.MULTILINE,
+)
+
+
+def _parse_recent_run_history(report_text: str) -> list[tuple[str, float, float, float]]:
+    """Parse the state-derived ``## Run History (Recent)`` table.
+
+    The table lists the last five sessions (date, NAV, daily return %, turnover %)
+    recomputed from ``state['run_history']`` each cycle, so it goes stale exactly
+    like the headline cells when the state advances without a re-render. It was
+    previously unchecked by this guard; this parser closes that gap.
+    """
+    section = re.search(
+        r"## Run History \(Recent\)\s*(.*?)(?:\n## |\Z)", report_text, re.DOTALL
+    )
+    assert section is not None, "report is missing the Run History (Recent) section"
+    rows = []
+    for match in _RUN_HISTORY_ROW.finditer(section.group(1)):
+        nav = float(match.group(2).replace(",", ""))
+        rows.append((match.group(1), nav, float(match.group(3)), float(match.group(4))))
+    return rows
+
+
 def _assert_report_matches_state(report_text: str, state: dict) -> None:
     returns = np.asarray(state["cumulative_returns"], dtype=float)
 
@@ -93,6 +119,21 @@ def _assert_report_matches_state(report_text: str, state: dict) -> None:
     close(turn_med, state["turnover_median"] * 100.0, 0.005, "Turnover median")
     close(turn_p95, state["turnover_p95"] * 100.0, 0.005, "Turnover p95")
 
+    recent = state["run_history"][-5:]
+    rows = _parse_recent_run_history(report_text)
+    assert len(rows) == len(recent), (
+        f"Run History row count is stale: report={len(rows)} state={len(recent)}"
+    )
+    for (rep_date, rep_nav, rep_ret, rep_turn), entry in zip(rows, recent):
+        assert rep_date == entry["date"], (
+            f"Run History date is stale: report={rep_date} state={entry['date']}"
+        )
+        close(rep_nav, entry["nav"], 0.005, f"Run History NAV {rep_date}")
+        close(rep_ret, entry["daily_return"] * 100.0, 0.005,
+              f"Run History Ret {rep_date}")
+        close(rep_turn, entry["turnover"] * 100.0, 0.005,
+              f"Run History Turnover {rep_date}")
+
 
 def test_committed_rolling_report_matches_state() -> None:
     """The committed rolling report must match the committed state exactly."""
@@ -118,4 +159,20 @@ def test_guard_detects_stale_nav() -> None:
                    "Current NAV | $1.00", REPORT_PATH.read_text())
     assert stale != REPORT_PATH.read_text()
     with pytest.raises(AssertionError, match="Current NAV"):
+        _assert_report_matches_state(stale, state)
+
+
+def test_guard_detects_stale_run_history_nav() -> None:
+    """A non-vacuity check: a stale Run History NAV cell must fail closed."""
+    state = _load_state()
+    text = REPORT_PATH.read_text()
+    stale = re.sub(
+        r"(## Run History \(Recent\).*?- \d{4}-\d{2}-\d{2}: NAV=)\$[\d,]+\.\d+",
+        r"\g<1>$1.00",
+        text,
+        count=1,
+        flags=re.DOTALL,
+    )
+    assert stale != text
+    with pytest.raises(AssertionError, match="Run History"):
         _assert_report_matches_state(stale, state)
