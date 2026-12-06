@@ -100,7 +100,7 @@ selected. Adopting the shared implementation there is a separate, explicitly sco
 ## The incumbent path is untouched
 
 `run_backtest` was called with its default arguments on the incumbent's universe
-(2004-11-18 .. 2026-11-05, 8501 sessions). The incumbent's published
+(2004-11-18 .. 2026-11-10, 8504 sessions). The incumbent's published
 numbers are the numbers of the **reference sample** -- the committed raw cache truncated at
 `2026-10-16`, 8487 sessions -- because the engine's path is
 point-in-time (the weights at t use data up to t only), so truncating the return series
@@ -112,11 +112,11 @@ reproduces the published path exactly:
 | max drawdown | -0.6224126346564325 | -0.6224126346564325 |
 | PSR | 2.2219753177036448e-08 | 2.2219753177036448e-08 |
 
-The full sample (8501 sessions, through 2026-11-05) gives canonical Sharpe
-0.5544866131202392, max drawdown -0.6224126346564325 and PSR 9.382315085066624e-09: the difference is the
+The full sample (8504 sessions, through 2026-11-10) gives canonical Sharpe
+0.5602214749842194, max drawdown -0.6224126346564325 and PSR 1.0078448910250733e-08: the difference is the
 appended session(s) only, and it is why the reference sample -- not the full sample -- is the
 invariant that is asserted. The raw-cache fingerprint of the incumbent's universe at the time of
-this audit: SPY: rows=8501, last=2026-11-05, sha256=e23d1cb44f361354; QQQ: rows=6959, last=2026-11-05, sha256=5b867704a6d2b876; IWM: rows=6651, last=2026-11-05, sha256=c16dd9c4a3ea1a58; TLT: rows=6108, last=2026-11-05, sha256=ee9b2f84d5cf1b19; GLD: rows=5526, last=2026-11-05, sha256=ad0cc279eb77ad66; EFA: rows=6336, last=2026-11-05, sha256=875eecce9ab7c80e; EEM: rows=5930, last=2026-11-05, sha256=0630300350fe56bc.
+this audit: SPY: rows=8504, last=2026-11-10, sha256=96a0c39582d69113; QQQ: rows=6962, last=2026-11-10, sha256=855ac59a412888d7; IWM: rows=6654, last=2026-11-10, sha256=7293151372d6e710; TLT: rows=6111, last=2026-11-10, sha256=22987a3b280d135a; GLD: rows=5529, last=2026-11-10, sha256=f062f48a42353b49; EFA: rows=6339, last=2026-11-10, sha256=b2405c1a10430050; EEM: rows=5933, last=2026-11-10, sha256=00a7163d69c343e7.
 
 The code-level decision stays **NO-GO** with failed gates `['full_period_sharpe', 'rolling_63d_sharpe', 'max_drawdown', 'psr']`.
 
@@ -148,7 +148,7 @@ This cycle's conclusions are wrong if any of the following holds:
 | `no_position_before_the_first_valid_signal` | PASS | the first valid momentum cross-section is 2000-01-24; no position exists before 2000-02-01. |
 | `simulation_m_branch_is_calendar_based` | PASS | the simulation 'M' branch fires on 235 of 6991 sessions and has no rebalance at all in 100 of 335 months. |
 | `simulation_m_never_rebalances_on_the_same_session_as_the_shared_schedule` | PASS | the two schedules change the portfolio on 0 common sessions (137 'M' branch sessions vs 175 shared-schedule sessions): the 'M' branch rebalances one session earlier, on the month's last session itself. |
-| `incumbent_default_path_unchanged` | PASS | incumbent default path on the 8487-session reference sample (through 2026-10-16): canonical Sharpe 0.5646255767978904 (committed 0.5646255767978904), max DD -0.6224126346564325 (committed -0.6224126346564325), PSR 2.2219753177036448e-08 (committed 2.2219753177036448e-08); full sample (8501 sessions, through 2026-11-05): Sharpe 0.5544866131202392, max DD -0.6224126346564325, PSR 9.382315085066624e-09. |
+| `incumbent_default_path_unchanged` | PASS | incumbent default path on the 8487-session reference sample (through 2026-10-16): canonical Sharpe 0.5646255767978904 (committed 0.5646255767978904), max DD -0.6224126346564325 (committed -0.6224126346564325), PSR 2.2219753177036448e-08 (committed 2.2219753177036448e-08); full sample (8504 sessions, through 2026-11-10): Sharpe 0.5602214749842194, max DD -0.6224126346564325, PSR 1.0078448910250733e-08. |
 | `raw_cache_unchanged` | PASS | the raw cache is byte-identical. |
 
 ## Reproduction
@@ -166,6 +166,6 @@ git status --porcelain data/                    # empty
 - Data: committed raw cache `data/raw/*.parquet` (read-only; SHA-256 byte-identical before and
   after the run).
 - Source files that define the schedule (SHA-256):
-  - `src/backtest/rebalance.py`: `445b7b1aaf2c0e427174f94d859a342d5cf12a5eeffcb1121516dc75717a3820`
-  - `src/backtest/engine.py`: `34bca554ae4dda5bf3fd92c95092b5f407b8692b6611c209e191362288af107a`
+  - `src/backtest/rebalance.py`: `f5d8dfe222aeec4169874b42c98d2c06b7ee9d9e19927350ccb8f8d9c889b6e9`
+  - `src/backtest/engine.py`: `824f7f45d7ae352d91183f279f615de5717fa3492cac31969bf61dcbe46930d6`
 - Gate thresholds, candidate configurations, cost model and Sharpe convention: unchanged.
