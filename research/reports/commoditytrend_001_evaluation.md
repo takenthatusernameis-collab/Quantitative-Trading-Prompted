@@ -15,12 +15,12 @@
 
 ## Benchmark-relative (net)
 
-- Mean excess (annualized approx): -0.033764
-- Bootstrap 95% CI (block 4, 2000 draws, seed 20240101): [-0.000552, 0.000295]
+- Mean excess (annualized approx): -0.034207
+- Bootstrap 95% CI (block 4, 2000 draws, seed 20240101): [-0.000566, 0.000274]
 
 ## Gross capture fraction
 
-- Median: 0.652530, Mean: 0.723861, Observations: 162
+- Median: 0.654828, Mean: 0.717736, Observations: 162
 
 ## Expense ratio band
 
@@ -28,7 +28,7 @@
 
 ## Post-2010 sub-period
 
-- Excess (annualized): -0.033764
+- Excess (annualized): -0.034207
 
 ## Turnover and cost drag
 
