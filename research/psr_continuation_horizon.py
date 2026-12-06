@@ -11,6 +11,8 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from datetime import UTC
+
 from src.evaluation.sharpe import sharpe_ratio
 from src.evaluation.statistics import compute_psr
 
@@ -75,10 +77,13 @@ def main():
 
     # Write report
     report_path = Path(__file__).resolve().parent / "reports" / "psr_continuation_horizon_001.md"
+    from datetime import datetime
+    as_of = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     lines = []
     lines.append("# PSR Continuation Horizon (Cycle 865)")
     lines.append("")
     lines.append("Read-only, canonical convention (arithmetic annualized, rf=0).")
+    lines.append(f"Point-in-time snapshot as of {as_of}; baseline n={n0} reflects current state cumulative_returns.")
     lines.append(f"Baseline n={n0}, mean={mean0:.8f}, std={std0:.6f}, sharpe={sharpe0:.6f}, psr={psr0['psr_normal']:.6f}, se={psr0['sharpe_se']:.6f}.")
     lines.append("")
     lines.append("| r_future | N | n_total | sharpe | se | psr |")
