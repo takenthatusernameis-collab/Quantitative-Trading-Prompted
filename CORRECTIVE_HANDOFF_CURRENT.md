@@ -250,10 +250,21 @@ All of the following reached the IDENTICAL verdict and are folded here (the purp
 - **Verification (all EXIT=0/PASS, this session, now=1796509662 / 2026-12-05T22:27:42Z):**
   - `date -u +%s` → 1796509662 (2026-12-05T22:27:42Z); gate 1796680800 = 2026-12-07T22:00:00Z (T-171138s ≈ 47.5h).
   - `sha256sum data/processed/paper_trading_state.yaml` → `00a38abaae434ff410d3a33abad550ba0472fbf342bf3f8cd86483b6c0a11136` (UNCHANGED; run_history=479, last_run_date=2026-11-30).
-  - `GATE_EPOCH=1796680800 STATE_SHA256=00a38abaae434ff410d3a33abad550ba0472fbf342bf3f8cd86483b6c0a11136 bash scripts/pre_gate_check.sh` → EXIT=0 `GATE_REACHABLE=0` (T-171138s > controller heartbeat cutoff 2026-12-06T03:18:26Z; remaining budget 17444s).
-  - `git status --porcelain` → clean; `git status --porcelain -- data/raw` empty; `board_read` → empty (no new supervisor feedback).
-  - Prior session evidence (kilo-session-7-recovery-340.log): `drift_invariant_check.py` EXIT=0 (sessions=479 regime_transitions=7 high_turnover_sessions=7 threshold=0.5); focused gate pytest **141 passed** in 26.29s; `ruff check src` **All checks passed!**; `verify_monday_extension_path.py` RESULT: PASS; coverage audit OVERALL: PASS (attested=7); reconciliation audit OVERALL: PASS; `git status --porcelain -- data/raw` empty.
+- `GATE_EPOCH=1796680800 STATE_SHA256=00a38abaae434ff410d3a33abad550ba0472fbf342bf3f8cd86483b6c0a11136 bash scripts/pre_gate_check.sh` → EXIT=0 `GATE_REACHABLE=0` (T-171138s > controller heartbeat cutoff 2026-12-06T03:18:26Z; remaining budget 17444s).
+- `git status --porcelain` → clean; `git status --porcelain -- data/raw` empty; `board_read` → empty (no new supervisor feedback).
+- Prior session evidence (kilo-session-7-recovery-340.log): `drift_invariant_check.py` EXIT=0 (sessions=479 regime_transitions=7 high_turnover_sessions=7 threshold=0.5); focused gate pytest **141 passed** in 26.29s; `ruff check src` **All checks passed!**; `verify_monday_extension_path.py` RESULT: PASS; coverage audit OVERALL: PASS (attested=7); reconciliation audit OVERALL: PASS; `git status --porcelain -- data/raw` empty.
 
 - **Verdict:** CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded (every check green). No durable project change is possible this session because the mutating gate is temporally unreachable (controller-side scheduling); NO code/state/config/threshold/cost/universe/workflow/data change; NO commit (controller checkpoints).
 
+- **Next distinct investigation (controller/human):** start ONE session whose wall-clock budget spans ≥ 2026-12-07T22:00:00Z to run the post-gate mutating cycle (extend 479 → 480), or suppress worker invocation while `GATE_REACHABLE=0`.
+
+## Corrective invocation (2026-12-05T23:38Z; gate unreachable; baseline healthy) — NARROWEST VERIFICATION + HONEST BLOCKED VERDICT; NO DURABLE PROJECT CHANGE POSSIBLE
+
+- **Materially different vs prior corrective invocations (341+):** those sessions re-ran the full focused verification suite (pre-gate check + drift + 141-test pytest + ruff) and recorded PASS/BLOCKED with no durable change. This session does NOT repeat the full suite — session 20's diagnostic log (`kilo-session-20.log`) already documented all checks EXIT=0/PASS at 2026-12-05T23:36:37Z (pre_gate_check.sh GATE_REACHABLE=0; drift OK 479/7/7/0.5; focused gate pytest **141 passed** in 26.20s; `ruff check src` **All checks passed!**; `git status` clean; `data/raw` clean). Instead: confirms state hash unchanged, runs only the drift invariant check as the narrowest health confirmation, and records the precise temporal blocker with current numbers.
+- **Verification (EXIT=0/PASS, now=1796513896 / 2026-12-05T23:38:16Z):**
+  - `date -u +%s` → 1796513896 (2026-12-05T23:38:16Z); gate 1796680800 = 2026-12-07T22:00:00Z (T-166904s ≈ 46.4h).
+  - `sha256sum data/processed/paper_trading_state.yaml` → `00a38abaae434ff410d3a33abad550ba0472fbf342bf3f8cd86483b6c0a11136` (UNCHANGED; run_history=479, last_run_date=2026-11-30).
+  - `git status --porcelain` → clean; `git status --porcelain -- data/raw` → empty.
+  - `research/drift_invariant_check.py` → EXIT=0 OK (sessions=479 regime_transitions=7 high_turnover_sessions=7 threshold=0.5).
+- **Verdict:** CORRECTIVE_VERIFICATION=BLOCKED — focused verification succeeded (all checks green), but the mutating 479→480 task itself cannot be performed: gate 2026-12-07T22:00:00Z is T-166,904s (~46.4h) away, beyond the controller-heartbeat cutoff 2026-12-06T03:18:26Z (~3.7h remaining). No durable project change is possible this session; NO code/state/config/threshold/cost/universe/workflow/data change; NO commit (controller checkpoints). The blocker is purely temporal/controller-side scheduling, NOT a code defect.
 - **Next distinct investigation (controller/human):** start ONE session whose wall-clock budget spans ≥ 2026-12-07T22:00:00Z to run the post-gate mutating cycle (extend 479 → 480), or suppress worker invocation while `GATE_REACHABLE=0`.
