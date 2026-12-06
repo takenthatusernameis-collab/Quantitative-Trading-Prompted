@@ -13,8 +13,8 @@ per-session parquet.
 | universe checked | `SPY`, `QQQ`, `IWM`, `TLT`, `GLD`, `EFA`, `EEM` |
 | record window | `2025-01-02` .. `2026-11-30` |
 | record sessions | `479` |
-| sessions with a mismatch | `1` |
-| mismatches attested (known defects) | `1` |
+| sessions with a mismatch | `0` |
+| mismatches attested (known defects) | `0` |
 | mismatches unattested | `0` |
 | verdict | `PASS` |
 
@@ -32,8 +32,7 @@ per-session parquet.
 
 ## Known defects (attested)
 
-- `2026-11-02` `drawdown`: artifact `-0.06562469374042057`, expected `-0.049857401112321176`.
-  risk_state_20261102.parquet reconstructed by research/repair_missing_paper_trading_artifacts_868.py using drawdown = state.max_drawdown (all-time max at repair time) instead of the session's running max drawdown.
+- (none)
 
 ## Unattested mismatches
 
