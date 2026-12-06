@@ -19,12 +19,12 @@ decision tree and validation commands live in `NEXT_AGENT_TASK.md`.
   evaluator (`research/reversal_001_evaluation.py`) and its generated records are
   unaltered.
 
-## Cycle 47598447720-1 (2026-12-06, sessions 8 & 9 invocation 1) — **PRE-GATE VERIFIED (GATE UNREACHABLE); BASELINE HEALTHY; NO CODE/STATE CHANGE**
+## Cycle 47598447720-1 (2026-12-06, sessions 8, 9, 10 & 11 invocation 1) — **PRE-GATE VERIFIED (GATE UNREACHABLE); BASELINE HEALTHY; NO CODE/STATE CHANGE**
 
-- **UTC 2026-12-06T04:28Z (Sunday, session 9 invocation 1, run 47598447720; session 8 at 2026-12-06T04:27Z folded — near-identical).** Next MUTATING gate 2026-12-07T22:00:00Z (epoch 1796680800), T-149516s (~1.73d) out. Pre-gate cheap path (one call, no cutoff arg) → exit 0, `GATE_REACHABLE=0` (T-149516s > 17147s remaining budget [heartbeat updated_utc+remaining_seconds=17167s] vs controller heartbeat cutoff 2026-12-06T09:13:51Z). Even a max-length session cannot reach the gate; the mutating cycle (extend 479→480) is structurally impossible before 2026-12-07T22:00:00Z.
-- **Baseline verified fresh this session:** `/tmp/kilo-venv` present (imports OK); `drift_invariant_check.py` EXIT=0 (479/7/7/0.5); focused gate suite **141 passed** in 25.97s; `verify_monday_extension_path.py` **RESULT: PASS** (canonical state + `data/raw` unchanged); state sha `00a38aba…` unchanged (run_history=479, last_run_date=2026-11-30); `data/raw` clean; `git status --porcelain` empty.
+- **UTC 2026-12-06T04:31Z (Sunday, session 11 invocation 1, run 47598447720; sessions 8, 9 & 10 folded — near-identical).** Next MUTATING gate 2026-12-07T22:00:00Z (epoch 1796680800), T-149307s (~1.73d) out. Pre-gate cheap path (one call, no cutoff arg) → exit 0, `GATE_REACHABLE=0` (T-149307s > 16938s remaining budget [heartbeat updated_utc+remaining_seconds=16965s] vs controller heartbeat cutoff 2026-12-06T09:13:51Z). Even a max-length session cannot reach the gate; the mutating cycle (extend 479→480) is structurally impossible before 2026-12-07T22:00:00Z.
+- **Baseline verified fresh this session:** `/tmp/kilo-venv` present (imports OK); `drift_invariant_check.py` EXIT=0 (479/7/7/0.5); focused gate suite **141 passed** in 26.31s; `verify_monday_extension_path.py` **RESULT: PASS** (canonical state + `data/raw` unchanged); state sha `00a38aba…` unchanged (run_history=479, last_run_date=2026-11-30); `data/raw` clean; `git status --porcelain` empty.
 - **Supervisor:** controller recommendation `47598447720-attempt-1-review-0027-0f234830799c` (STATUS: CONTINUE) dispositioned `verified` in `.kilo-runtime/worker-disposition.json` (runtime, gitignored).
-- **Handoff:** `NEXT_AGENT_TASK.md` Current status refreshed to this session (session 8 folded); next mutating opportunity 2026-12-07T22:00:00Z (extend 479→480). No code/state/workflow change; no worker commits (controller checkpoints); `data/raw` untouched.
+- **Handoff:** `NEXT_AGENT_TASK.md` Current status refreshed to this session (session 11 folded with sessions 8, 9 & 10); next mutating opportunity 2026-12-07T22:00:00Z (extend 479→480). No code/state/workflow change; no worker commits (controller checkpoints); `data/raw` untouched.
 
 ## Cycle 47570895724-1 (2026-12-05 → 2026-12-06, sessions 3, 5, 23, 24 & 28 invocation 1) — **PRE-GATE VERIFIED (GATE UNREACHABLE); BASELINE HEALTHY; NO CODE/STATE CHANGE**
 
@@ -191,14 +191,14 @@ gate pytest 140 passed, 1 skipped. No code/state/config/workflow/data change; no
 commits (controller checkpoints); `data/raw` untouched. Next mutating opportunity:
 post-gate cycle at/after 2026-11-30T22:00:00Z (extend 478→479).
 
-## Pre-gate verification log (consolidated 2026-12-02 → 2026-12-05, run 46844039625 sessions 1–3, 5–7, 9, 11, 13, 15–16, 18–19, 21–23, 27–29; run 47570895724 sessions 3, 5, 6, 17; run 47524899995 sessions 4, 11, 12, 15–17; run 47477571299 sessions 4, 11)
+## Pre-gate verification log (consolidated 2026-12-02 → 2026-12-06, run 46844039625 sessions 1–3, 5–7, 9, 11, 13, 15–16, 18–19, 21–23, 27–29; run 47570895724 sessions 3, 5, 6, 17; run 47524899995 sessions 4, 11, 12, 15–17; run 47477571299 sessions 4, 11; run 47598447720 sessions 8, 10–11)
 
 Twenty-plus near-identical pre-gate sessions for the 2026-12-07 gate (epoch 1796680800) are
 consolidated here rather than appended per session (anti-churn; the full per-cycle detail
 is folded into `NEXT_AGENT_TASK.md`). Each session: `now_epoch < gate` → pre-gate cheap
-path once → `pre_gate_check.sh` EXIT=0 `GATE_REACHABLE=0` (gate ~2.0–5.5d out,
+path once → `pre_gate_check.sh` EXIT=0 `GATE_REACHABLE=0` (gate ~1.7–5.5d out,
 structurally unreachable within the ~355-minute controller cutoff; auto-derived cutoff
-2026-12-02T14:39:11Z for run 46844039625, 2026-12-05T03:18:26Z for run 47570895724 sessions 3, 5, 6 (T-174683s / T-174445s / T-174350s vs 20989s / 20776s / 20682s budget), 2026-12-05T23:31:53Z for run 47570895724 session 17 (T-167287s vs 13593s budget), 2026-12-05T19:20:13Z for run 47524899995 (T-185363s / T-192000s / T-192162s / T-199541s / T-218919s / T-233462s vs 2976s / 9613s / 9775s / 17154s / 6311s / 20854s budget), and 2026-12-05T10:56:32Z for run 47477571299 (T-233462s / T-218919s vs 20854s / 6311s budget). Fresh baseline each session: state sha `00a38aba…` unchanged
+2026-12-02T14:39:11Z for run 46844039625, 2026-12-05T03:18:26Z for run 47570895724 sessions 3, 5, 6 (T-174683s / T-174445s / T-174350s vs 20989s / 20776s / 20682s budget), 2026-12-05T23:31:53Z for run 47570895724 session 17 (T-167287s vs 13593s budget), 2026-12-05T19:20:13Z for run 47524899995 (T-185363s / T-192000s / T-192162s / T-199541s / T-218919s / T-233462s vs 2976s / 9613s / 9775s / 17154s / 6311s / 20854s budget), 2026-12-05T10:56:32Z for run 47477571299 (T-233462s / T-218919s vs 20854s / 6311s budget), and 2026-12-06T09:13:51Z for run 47598447720 sessions 8, 10–11 (T-149581s / T-149411s / T-149307s vs 17212s / 17042s / 16938s budget). Fresh baseline each session: state sha `00a38aba…` unchanged
 (run_history=479, last_run_date=2026-11-30, NAV 130307.21196257228); `data/raw` clean;
 `git status --porcelain` empty; `drift_invariant_check.py` EXIT=0 (479/7/7/0.5); focused
 gate pytest 141 passed; `ruff check src` All checks passed!. No code/state/config/workflow/data change; no worker
