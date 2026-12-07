@@ -8,10 +8,14 @@ from pathlib import Path
 import pandas as pd
 
 
-def main() -> int:
+def main(dbc_path=None, sim_path=None) -> int:
     repo = Path(__file__).resolve().parents[1]
-    dbc_path = repo / "data/raw/DBC.parquet"
-    sim_path = repo / "data/processed/simulation_csmomentum_001.parquet"
+    if dbc_path is None:
+        dbc_path = repo / "data/raw/DBC.parquet"
+    if sim_path is None:
+        sim_path = repo / "data/processed/simulation_csmomentum_001.parquet"
+    dbc_path = Path(dbc_path)
+    sim_path = Path(sim_path)
 
     if not dbc_path.exists() or not sim_path.exists():
         print("MISSING_FILES")
