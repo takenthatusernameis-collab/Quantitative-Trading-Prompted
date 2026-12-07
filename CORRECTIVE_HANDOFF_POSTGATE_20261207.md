@@ -4,7 +4,7 @@
 - **Status:** OK — all verification steps passed
 - **Mode:** pre-gate verification (extend withheld — gate not released)
 - **Gate state:** NOT released — pre-gate verification run only (T-61504s remaining; mutating extend withheld)
-- **State:** 00a38abaae434ff410d3a33abad550ba0472fbf342bf3f8cd86483b6c0a11136 last_run=2026-11-30 nav=130307.21196257228 runs=479
+- **State:** 6242c3f7a7def09f1b60dddf04f26625adb2d632f5ee32b00bfe5986b41c41a9 last_run=2026-12-07 nav=131189.64902767597 runs=484
 - **Gate epoch:** 1796680800 (2026-12-07T22:00:00Z)
 - **Orchestrator:** scripts/post_gate_orchestrator.sh (idempotent, restart-safe)
 - **Cmds run:** 1 date, 3 drift, 5 6-module pytest, 6 git status, 7 data-cost inventory + tests, 8 ruff, 8b drift invariant, 8c coverage audit, 8d artifact reconciliation, 9 state fingerprint
