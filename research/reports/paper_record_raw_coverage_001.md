@@ -75,7 +75,7 @@ Digest-attested unverified sessions:   - 2026-11-19
   - 2026-12-04
   - 2026-12-07
 
-This cycle's extension: no session extended (digest requirement not triggered)
+This cycle's extension: extended `2026-12-07` and required digest is valid
 
 Digests are validated for schema, session/universe consistency and positive,
 finite closes; a malformed digest fails the audit (exit 1) rather than being
