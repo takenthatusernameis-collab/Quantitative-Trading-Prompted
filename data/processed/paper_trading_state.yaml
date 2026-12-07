@@ -1,12 +1,12 @@
-last_run_date: '2026-12-02'
+last_run_date: '2026-12-07'
 current_positions:
-  SPY: 0.13030198096881035
-  QQQ: 0.13030198096881035
-  IWM: 0.13030198096881035
+  SPY: 0.0
+  QQQ: 0.0
+  IWM: 0.0
   TLT: 0.0
   GLD: 0.0
   EFA: 0.0
-  EEM: 0.13030198096881035
+  EEM: 0.0
 cumulative_returns:
 - 0.0019462434871237997
 - 0.006936972864723232
@@ -489,6 +489,9 @@ cumulative_returns:
 - 0.0
 - 0.00561845877200961
 - -0.0010695291491799445
+- 0.0023761311046254186
+- -0.0001567855917477575
+- 0.0
 cumulative_pnl:
 - 194.62434871237997
 - 695.0473902981554
@@ -971,6 +974,9 @@ cumulative_pnl:
 - 0.0
 - 732.1256981072298
 - -140.15039131733002
+- 311.0336304409191
+- -20.57187212712961
+- 0.0
 cumulative_dates:
 - '2025-01-02'
 - '2025-01-03'
@@ -1453,19 +1459,22 @@ cumulative_dates:
 - '2026-11-30'
 - '2026-12-01'
 - '2026-12-02'
+- '2026-12-03'
+- '2026-12-04'
+- '2026-12-07'
 peak_nav: 139120.07235486925
-current_nav: 130899.18726936218
+current_nav: 131189.64902767597
 max_drawdown: -0.06562469374042057
 drift_flags:
   low_rolling_sharpe:
-    value: -1.8537427215818283
+    value: -1.9557764925213492
     threshold: 0.5
-    date: '2026-12-02'
-    persistence_days: 25
+    date: '2026-12-07'
+    persistence_days: 28
   regime_persistence_low:
     value: 2
     threshold: 5
-    date: '2026-12-02'
+    date: '2026-12-07'
 run_history:
 - date: '2025-01-02'
   nav: 100194.62434871239
@@ -5796,13 +5805,40 @@ run_history:
   dd_scale: 1.0
   regime_exposure: 1.0
   n_positions: 4
-previous_regime_exposure: 1.0
-rolling_sharpe_63d: -1.8537427215818283
+- date: '2026-12-03'
+  nav: 131210.2208998031
+  daily_return: 0.0023761311046254186
+  daily_pnl: 311.0336304409191
+  turnover: 0.0014107152839503145
+  vol_scale: 0.5226186391591917
+  dd_scale: 1.0
+  regime_exposure: 1.0
+  n_positions: 4
+- date: '2026-12-04'
+  nav: 131189.64902767597
+  daily_return: -0.0001567855917477575
+  daily_pnl: -20.57187212712961
+  turnover: 0.5226186391591917
+  vol_scale: 0.5236695188747675
+  dd_scale: 1.0
+  regime_exposure: 0.0
+  n_positions: 0
+- date: '2026-12-07'
+  nav: 131189.64902767597
+  daily_return: 0.0
+  daily_pnl: 0.0
+  turnover: 0.0
+  vol_scale: 0.523624769467248
+  dd_scale: 1.0
+  regime_exposure: 0.0
+  n_positions: 0
+previous_regime_exposure: 0.0
+rolling_sharpe_63d: -1.9557764925213492
 rolling_max_dd_63d: -0.06544463769225384
 regime_persistence_days: 2
 vol_scale_min: 0.43731674589035896
 vol_scale_max: 1.0
 dd_scale_min: 1.0
 dd_scale_max: 1.0
-turnover_median: 0.0014054493249759936
+turnover_median: 0.001408082304463154
 turnover_p95: 0.5
