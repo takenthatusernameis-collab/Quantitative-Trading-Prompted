@@ -215,7 +215,7 @@ gate pytest 140 passed, 1 skipped. No code/state/config/workflow/data change; no
 commits (controller checkpoints); `data/raw` untouched. Next mutating opportunity:
 post-gate cycle at/after 2026-11-30T22:00:00Z (extend 478→479).
 
-## Pre-gate verification log (consolidated 2026-12-02 → 2026-12-07, run 46844039625 sessions 1–3, 5–7, 9, 11, 13, 15–16, 18–19, 21–23, 27–29; run 47570895724 sessions 3, 5, 6, 17; run 47524899995 sessions 4, 11, 12, 15–17; run 47477571299 sessions 4, 11; run 47598447720 sessions 8, 10–11; run 47640085892 sessions 5, 8; run 47688044875 sessions 1–2, 9, 21, 23; run 47724919221 sessions 2–3, 7)
+## Pre-gate verification log (consolidated 2026-12-02 → 2026-12-07, run 46844039625 sessions 1–3, 5–7, 9, 11, 13, 15–16, 18–19, 21–23, 27–29; run 47570895724 sessions 3, 5, 6, 17; run 47524899995 sessions 4, 11, 12, 15–17; run 47477571299 sessions 4, 11; run 47598447720 sessions 8, 10–11; run 47640085892 sessions 5, 8; run 47688044875 sessions 1–2, 9, 21, 23; run 47724919221 sessions 2–3, 7, 21)
 
 Twenty-plus near-identical pre-gate sessions for the 2026-12-07 gate (epoch 1796680800) are
 consolidated here rather than appended per session (anti-churn; the full per-cycle detail
