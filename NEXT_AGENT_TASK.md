@@ -1,5 +1,5 @@
 # Next Agent Task: 2026-12-09 mutating post-gate cycle (extend 485 → 486)
-## Current status — 2026-12-08T22:36Z (session 3, invocation 1, run 48147798920) — **PRE-GATE (GATE_REACHABLE=0).** Next mutating gate 2026-12-09T22:00:00Z (1796853600) is T-84190s away; unreachable in-session (controller heartbeat budget 11638s). No mutating extend attempted. State unchanged: run_history 485, last_run_date 2026-12-08, state sha256 24cc0ea0330130d16b754861296390521c9b18b38cb16173be8ee3e930a491d8. `data/raw` clean. Focused gate suite 140 passed, 1 skipped. Hand off to next gate.
+## Current status — 2026-12-08T22:37Z (session 4, invocation 1, run 48147798920) — **PRE-GATE (GATE_REACHABLE=0).** Next mutating gate 2026-12-09T22:00:00Z (1796853600) is T-84145s away; unreachable in-session (controller heartbeat budget 11593s). No mutating extend attempted. State unchanged: run_history 485, last_run_date 2026-12-08, state sha256 24cc0ea0330130d16b754861296390521c9b18b38cb16173be8ee3e930a491d8. `data/raw` clean. Focused gate suite 140 passed, 1 skipped. Hand off to next gate.
 
 ## Next task (bounded): the 2026-12-09 mutating post-gate cycle (extend 485 → 486)
 - **Decision tree (do this FIRST — cheap, one command):** `now_epoch=$(date -u +%s)` vs the next MUTATING gate `1796853600` (2026-12-09T22:00:00Z, Wed).
