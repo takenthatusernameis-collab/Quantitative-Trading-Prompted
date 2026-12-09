@@ -97,13 +97,13 @@ PSR settings (the repository's own): `n_bootstrap=1000`, `block_size=22`, `seed=
 
 | Gate | Published record | Corrected record | Threshold |
 |---|---|---|---|
-| `track_record_length` | 485.000000 | 466.000000 | >= 126 |
-| `full_period_sharpe` | 1.485570 | 1.410227 | >= 0.9 |
-| `rolling_63d_sharpe` | -1.894078 | -1.621363 | >= 0.9 |
+| `track_record_length` | 486.000000 | 466.000000 | >= 126 |
+| `full_period_sharpe` | 1.484030 | 1.410227 | >= 0.9 |
+| `rolling_63d_sharpe` | -1.622490 | -1.621363 | >= 0.9 |
 | `max_drawdown` | -0.065625 | -0.078141 | >= -0.15 |
 | `rolling_63d_max_dd` | -0.065445 | -0.073811 | >= -0.15 |
 | `regime_flips` | 9.000000 | 9.000000 | >= 1 |
-| `psr` | 0.538838 | 0.495713 | >= 0.95 |
+| `psr` | 0.537990 | 0.495713 | >= 0.95 |
 | **decision** | **NO-GO** | **NO-GO** | failed gates: rolling_63d_sharpe, psr |
 
 The corrected record's gate table is computed by the production code (`src/simulation/evaluation.py::evaluate_go_no_go`) on the corrected return series with the committed configuration; only the return series and the dates are substituted, because the promotion gates consume only the returns, the dates, the run-history turnover and the run-history regime exposure.
@@ -286,9 +286,9 @@ The same-session estimate is a point-in-time error in the live path, so a new li
 
 ## 8. Checks
 
-- [committed_record_loaded]: PASS (observed: 485 sessions (last 2026-12-08), expected: >= 126 sessions)
-- [committed_record_series_are_length_consistent]: PASS (observed: returns 485, dates 485, run_history 485, expected: all equal)
-- [excluded_sessions_are_only_the_post_cache_tail]: PASS (observed: 19 excluded session(s) after cache end 2026-11-10: ['2026-11-11', '2026-11-12', '2026-11-13', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-27', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08'], expected: every excluded date strictly after the cache's last session)
+- [committed_record_loaded]: PASS (observed: 486 sessions (last 2026-12-09), expected: >= 126 sessions)
+- [committed_record_series_are_length_consistent]: PASS (observed: returns 486, dates 486, run_history 486, expected: all equal)
+- [excluded_sessions_are_only_the_post_cache_tail]: PASS (observed: 20 excluded session(s) after cache end 2026-11-10: ['2026-11-11', '2026-11-12', '2026-11-13', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-27', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08', '2026-12-09'], expected: every excluded date strictly after the cache's last session)
 - [default_path_reproduces_every_committed_session]: PASS (observed: max |diff| = 5.421e-20 over 466 sessions, expected: <= 1e-12)
 - [default_research_path_is_bit_identical_to_the_pre_change_implementation]: PASS (observed: net max |diff| = 0.000e+00, weights max |diff| = 0.000e+00, expected: 0.0 (bit-identical))
 - [default_simulation_path_is_bit_identical_to_the_pre_change_implementation]: PASS (observed: weights max |diff| = 0.000e+00, vol_scale max |diff| = 0.000e+00, expected: 0.0 (bit-identical))
@@ -557,19 +557,19 @@ git status --porcelain data/ config/
     {
       "expected": ">= 126 sessions",
       "name": "committed_record_loaded",
-      "observed": "485 sessions (last 2026-12-08)",
+      "observed": "486 sessions (last 2026-12-09)",
       "pass": true
     },
     {
       "expected": "all equal",
       "name": "committed_record_series_are_length_consistent",
-      "observed": "returns 485, dates 485, run_history 485",
+      "observed": "returns 486, dates 486, run_history 486",
       "pass": true
     },
     {
       "expected": "every excluded date strictly after the cache's last session",
       "name": "excluded_sessions_are_only_the_post_cache_tail",
-      "observed": "19 excluded session(s) after cache end 2026-11-10: ['2026-11-11', '2026-11-12', '2026-11-13', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-27', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08']",
+      "observed": "20 excluded session(s) after cache end 2026-11-10: ['2026-11-11', '2026-11-12', '2026-11-13', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-27', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08', '2026-12-09']",
       "pass": true
     },
     {
@@ -795,15 +795,15 @@ git status --porcelain data/ config/
         "psr"
       ],
       "gates": {
-        "full_period_sharpe": 1.4855695237228514,
+        "full_period_sharpe": 1.484030129029176,
         "max_drawdown": -0.06562469374042079,
-        "psr": 0.5388383661254253,
+        "psr": 0.5379900574665786,
         "regime_flips": 9.0,
-        "rolling_63d_max_dd": -0.06544463769225384,
-        "rolling_63d_sharpe": -1.8940778375383744,
-        "track_record_length": 485.0
+        "rolling_63d_max_dd": -0.06544463769225373,
+        "rolling_63d_sharpe": -1.6224904069149568,
+        "track_record_length": 486.0
       },
-      "psr_normal": 0.5388383661254253
+      "psr_normal": 0.5379900574665786
     },
     "psr_settings": {
       "block_size": 22,
