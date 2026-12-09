@@ -74,4 +74,28 @@ Temporal: the mutating gate (2026-12-09T22:00:00Z) is unreachable in this sessio
 
 Next distinct investigation: at/after the gate in a new session, re-run `scripts/pre_gate_check.sh`; if GATE_REACHABLE=1, bridge via `post_gate_orchestrator.sh --wait-until-gate` then run the full post-gate cycle; probe the fetch tail to confirm the 2026-12-09 bar is finalized before extending (extend returns 0 honestly if not).
 
+---
+
+# Corrective invocation 86 (this session) — fresh verification confirmation
+
+Date: 2026-12-09T07:36Z (this session)
+
+Problem: no new code change required; the `git checkout HEAD -- tests/` fix from invocation 84 remains durable in the working tree (`git status` clean). This session re-ran the narrow verification suite against the live worktree to obtain fresh evidence.
+
+Verification commands and outputs (all passed, 2026-12-09T07:36Z):
+- `GATE_EPOCH=1796853600 STATE_SHA256=24cc0ea0330130d16b754861296390521c9b18b38cb16173be8ee3e930a491d8 bash scripts/pre_gate_check.sh` → GATE_REACHABLE=0 (T-51804s > heartbeat budget ~10197s; cutoff 2026-12-09T10:26:33Z precedes gate 2026-12-09T22:00:00Z), PRE_GATE_EXIT=0
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=485 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python research/verify_monday_extension_path.py` → RESULT: PASS, canonical state hash unchanged, MONDAY_EXIT=0
+- `sha256sum data/processed/paper_trading_state.yaml` → 24cc0ea0330130d16b754861296390521c9b18b38cb16173be8ee3e930a491d8 (matches baseline); `git status --porcelain -- data/raw` → empty
+- focused pytest (5 modules) → 140 passed, 1 skipped, PYTEST_EXIT=0
+
+No source/state/data/workflow/threshold/gate/cost/universe/clock-gate changes made. No mutating extend attempted (gate unreachable). No manual commit (controller checkpoints).
+
+## Unresolved blocker
+
+Temporal: the mutating gate (2026-12-09T22:00:00Z) is unreachable in this session because the session cutoff (2026-12-09T10:26:33Z) precedes it (T-51804s >> budget ~10197s). No code defect; state verified clean; narrow verification suite passed. Durable mutating progress (extend 485→486) must wait for a session at/after 2026-12-09T22:00:00Z, subject to provider having finalized the 2026-12-09 bar.
+
+Next distinct investigation: at/after the gate in a new session, re-run `scripts/pre_gate_check.sh`; if GATE_REACHABLE=1, bridge via `post_gate_orchestrator.sh --wait-until-gate` then run the full post-gate cycle; probe the fetch tail to confirm the 2026-12-09 bar is finalized before extending (extend returns 0 honestly if not).
+
 CORRECTIVE_VERIFICATION=PASS
