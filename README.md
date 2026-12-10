@@ -18,6 +18,13 @@ decision tree and validation commands live in `NEXT_AGENT_TASK.md`.
   is `research/experiments/reversal_001_evaluation_erratum_001.md`; the frozen
   evaluator (`research/reversal_001_evaluation.py`) and its generated records are
   unaltered.
+## Cycle 48497935299-25 (2026-12-10, session 25 invocation 1) — **PRE-GATE VERIFIED (GATE UNREACHABLE); BASELINE HEALTHY; NO CODE/STATE CHANGE**
+
+- **UTC 2026-12-10T12:07Z (session 25 invocation 1, run 48497935299).** Next MUTATING gate 2026-12-10T22:00:00Z (epoch 1796940000), T-35561s (~9.9h) out. Pre-gate cheap path → exit 0, `GATE_REACHABLE=0` (T-35561s > 5408s remaining budget [controller heartbeat cutoff 2026-12-10T13:37:27Z]). Mutating extend (486→487) not attempted; structurally impossible before gate. Same verdict as folded sessions 7, 9, 13–17, 24 this run.
+- **Baseline verified fresh this session:** `drift_invariant_check.py` EXIT=0 (486/9/9/0.5); `ruff check src` All checks passed; focused 5-module pytest 140 passed/1 skipped EXIT=0; coverage audit OVERALL: PASS (486/466/20 attested=14); reconciliation OVERALL: PASS (attested=0); state sha `628b4d3a…` unchanged (486, last_run_date=2026-12-09); `data/raw` clean; `git status --porcelain` empty before handoff edits.
+- **Supervisor:** recommendation `48497935299-attempt-1-review-0002-b8c2ec286ba6` (STATUS: ATTENTION; run pre-gate cheap path, verify baseline, do not attempt mutating extend/long sleep) dispositioned `in_progress` → `verified` in `.kilo-runtime/worker-disposition.json` (runtime, gitignored).
+- **Handoff:** `NEXT_AGENT_TASK.md` Current status block replaced (not appended) with this session; next task unchanged — at/after 2026-12-10T22:00:00Z run pre-gate then post-gate orchestrator to extend 486→487. No code/state/workflow change; no worker commits (controller checkpoints); `data/raw` untouched.
+
 ## Cycle 48497935299-17 (2026-12-10, session 17 invocation 1) — **PRE-GATE VERIFIED (GATE UNREACHABLE); BASELINE HEALTHY; NO CODE/STATE CHANGE**
 
 - **UTC 2026-12-10T11:17Z (session 17 invocation 1, run 48497935299).** Next MUTATING gate 2026-12-10T22:00:00Z (epoch 1796940000), T-38656s (~10.7h) out. Pre-gate cheap path → exit 0, `GATE_REACHABLE=0` (T-38656s > 8503s remaining budget [controller heartbeat cutoff 2026-12-10T13:37:27Z]). Even a max-length session cannot reach the gate; the mutating cycle (extend 486→487) is structurally impossible before 2026-12-10T22:00:00Z.
