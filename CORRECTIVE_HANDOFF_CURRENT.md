@@ -281,3 +281,29 @@ Unresolved blocker (unchanged, temporal): the mutating post-gate cycle (extend 4
 Files changed: `tests/test_rolling_63d_rolloff_projection.py` (new), `NEXT_AGENT_TASK.md` (status block replaced + durable finding), `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `README.md` (cycle entry). No code/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective Handoff — corrective invocation 156 (2026-12-11T20:57Z)
+
+Gate epoch: 1797026400 (2026-12-11T22:00:00Z). Recovery-155 log (`kilo-session-18-recovery-155.log`) shows only an auth/quota exit 1 (`Sign up for free…`) before any agent work — no durable change was attempted, so the materially different correction below does not repeat a prior failed approach.
+
+## Correction (smallest justified, test-only)
+
+Extended `tests/test_annual_subset_riskparity_vs_oneoverN_932.py` 2→11 (9 new synthetic unit tests; original slow subprocess byte-reproducibility test retained verbatim but deselected this session, not rerun) — first unit coverage for `research/annual_subset_riskparity_vs_oneoverN_932.py` (Cycle-932 annual-subset audit). `run_comparison`/`moving_block_bootstrap_mean`/`fingerprint`/`tracked_artifact_hashes` monkeypatched; `REPO_ROOT`/`REPORTS_DIR`/`OUT_REPORT` redirected to `tmp_path` (required because `main()` computes `OUT_REPORT.relative_to(REPO_ROOT)`); no canonical cache/state read or write, no `data/raw`, no network; no source change required. Pins: frozen constants (seed 20240101, draws (2000,1000)); even-fold selection + excess closed form (diffs [0.6,0.4,0.4] → 0.466667, odd-fold decoys excluded); bootstrap call contract (draws order, seed, block=max(2,n//8): 3 folds→2, 24 folds→3); all three conclusion branches (positive excludes-zero, negative excludes-zero, includes-zero); fail-closed data/config fingerprint and tracked-artifact guards; self-output artifact exclusion; stdout `REPORT|/N_FOLDS|/EXCESS|/CI2000|/EXCLUDES_ZERO|` lines.
+
+## Verification (exact commands and outputs, this invocation)
+
+- `GATE_EPOCH=1797026400 STATE_SHA256=661522e4f3c51d3197d3b7344965bf30fb0bd9226868fc449cda3fd308398939 bash scripts/pre_gate_check.sh` → EXIT=0, `GATE_REACHABLE=0` (T-3764s at 20:57:16Z > heartbeat remaining 2892s, cutoff 2026-12-11T21:45:28Z < gate 22:00Z). Mutating extend 487→488 NOT attempted.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_annual_subset_riskparity_vs_oneoverN_932.py -k "not test_committed_report_is_reproducible"` → 10 passed, 1 deselected, EXIT=0 (after one ruff PIE807 lambda→dict fix in the test helper).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_month_end_candidate_reaudit.py tests/test_annual_subset_riskparity_vs_oneoverN_932.py --deselect tests/test_annual_subset_riskparity_vs_oneoverN_932.py::test_committed_report_is_reproducible_from_a_fresh_run` → 172 passed, 1 deselected, EXIT=0 (38.75s).
+- `/tmp/kilo-venv/bin/ruff check tests/test_annual_subset_riskparity_vs_oneoverN_932.py src scripts` → All checks passed, EXIT=0.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → EXIT=0 (sessions=487, regime_transitions=9, high_turnover_sessions=9, threshold=0.5).
+- `/tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py --extend-before 2026-12-09` → OVERALL: PASS (487/466/21, attested=15), EXIT=0; `/tmp/kilo-venv/bin/python research/paper_trading_artifact_reconciliation_audit.py` → OVERALL: PASS (attested=0), EXIT=0. Audits left no churn.
+- `sha256sum data/processed/paper_trading_state.yaml` → `661522e4f3c51d3197d3b7344965bf30fb0bd9226868fc449cda3fd308398939` unchanged; `git status --porcelain -- data/raw` empty.
+
+## Unresolved blockers
+
+Temporal only: the mutating post-gate cycle (extend 487→488, coverage attested>=3) cannot run before 2026-12-11T22:00:00Z and the session cutoff 21:45:28Z precedes the gate. Next distinct step (unchanged, in `NEXT_AGENT_TASK.md`): at/after the gate, confirm `GATE_REACHABLE=1`, then run `scripts/post_gate_orchestrator.sh` in the background to a log file (~11–12 min; rerun once idempotently if cmd4c FAILs only on the extend cycle). No active `.kilo-runtime/current-supervisor-recommendation.json` was present; the stale `.kilo/supervisor-reports/run-48818102059-attempt-1-review-0003.md` (baseline-verification note from an earlier checkpoint) is superseded by this synthetic-test approach and needed no disposition.
+
+Files changed: `tests/test_annual_subset_riskparity_vs_oneoverN_932.py`, `NEXT_AGENT_TASK.md` (status block replaced + durable finding), `README.md` (cycle entry), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit (controller checkpoints).
