@@ -19,13 +19,19 @@ This test pins the behaviour (forward gate-release scenario -> sessions_extended
 hard-coded date, and runs the script as a subprocess.
 """
 import hashlib
+import shutil
 import subprocess
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pandas as pd
+import pytest
 import yaml
+
+import research.verify_gate_time_forward_bar as mod
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -108,3 +114,241 @@ def test_gate_time_forward_bar_targets_next_session():
     assert result.returncode == 0, result.stdout + result.stderr
     assert f"'target': '{target}'" in result.stdout
     assert f"new last_run_date: {target}" in result.stdout
+
+
+# --- Synthetic unit tests (no canonical cache/state/report read or write) ---
+
+
+@pytest.fixture(autouse=True)
+def _restore_module_globals():
+    saved = (mod.TARGET_DATE, mod.FIXED_NOW)
+    yield
+    mod.TARGET_DATE, mod.FIXED_NOW = saved
+
+
+def _synthetic_raw_frame(base: float) -> pd.DataFrame:
+    idx = pd.DatetimeIndex(
+        ["2026-12-09 00:00:00+00:00", "2026-12-10 00:00:00+00:00"]
+    )
+    return pd.DataFrame(
+        {
+            "Open": [base, base + 1],
+            "High": [base + 2, base + 3],
+            "Low": [base - 1, base],
+            "Close": [base + 0.5, base + 1.5],
+            "Volume": [1000.0, 2000.0],
+        },
+        index=idx,
+    )
+
+
+def test_module_constants_frozen_defaults():
+    assert mod.TARGET_DATE is None
+    assert mod.FIXED_NOW == datetime(2026, 11, 9, 22, 0, 0, tzinfo=UTC)
+    assert mod.TZ == ZoneInfo("America/New_York")
+    assert mod.STATE_PATH.name == "paper_trading_state.yaml"
+    assert mod.REPORT_PATH.name == "paper_trading_rolling.md"
+    assert mod.STATE_PATH.parent.name == "processed"
+    assert mod.REPORT_PATH.parent.name == "reports"
+
+
+def test_build_synthetic_frame_appends_forward_bar_and_skips_vix(
+    tmp_path, monkeypatch
+):
+    raw_dir = tmp_path / "data" / "raw"
+    raw_dir.mkdir(parents=True)
+    _synthetic_raw_frame(100.0).to_parquet(raw_dir / "AAA.parquet")
+    _synthetic_raw_frame(200.0).to_parquet(raw_dir / "BBB.parquet")
+    _synthetic_raw_frame(9999.0).to_parquet(raw_dir / "^VIX.parquet")
+    monkeypatch.setattr(mod, "ROOT", tmp_path)
+    monkeypatch.setattr(mod, "TARGET_DATE", "2026-12-11")
+
+    synth = mod.build_synthetic_frame()
+
+    assert synth.shape[0] == 3
+    assert synth.index.max() == pd.Timestamp("2026-12-11 00:00:00+00:00")
+    assert list(synth.index) == sorted(synth.index)
+    fields = set(synth.columns.get_level_values(0))
+    assert fields == {"Open", "High", "Low", "Close", "Volume"}
+    symbols = set(synth.columns.get_level_values(1))
+    assert symbols == {"AAA", "BBB"}
+    # Forward bar is exactly 1.005x the last committed row, per field/symbol.
+    last = synth.iloc[-2]
+    fwd = synth.iloc[-1]
+    pd.testing.assert_series_equal(fwd, last * 1.005, check_names=False)
+    assert fwd[("Close", "AAA")] == pytest.approx(101.5 * 1.005)
+    assert fwd[("Close", "BBB")] == pytest.approx(201.5 * 1.005)
+    assert fwd[("Volume", "AAA")] == pytest.approx(2000.0 * 1.005)
+
+
+def test_sandboxed_config_redirects_outputs_and_preserves_other_keys(
+    tmp_path, monkeypatch
+):
+    cfg_dir = tmp_path / "config"
+    cfg_dir.mkdir(parents=True)
+    (cfg_dir / "paper_trading_config.yaml").write_text(
+        yaml.safe_dump(
+            {
+                "output_dir": "data/processed/paper_trading",
+                "report_path": "research/reports/paper_trading_rolling.md",
+                "universe": ["SPY"],
+                "history_start": "2020-01-01",
+            }
+        )
+    )
+    seen = {}
+
+    class FakeConfig:
+        @classmethod
+        def from_paper_config_yaml(cls, path):
+            loaded = yaml.safe_load(Path(path).read_text()) or {}
+            seen["path"] = Path(path)
+            seen["loaded"] = loaded
+            return SimpleNamespace(
+                output_dir=loaded.get("output_dir"),
+                report_path=loaded.get("report_path"),
+            )
+
+    monkeypatch.setattr(mod, "ROOT", tmp_path)
+    monkeypatch.setattr(mod, "PaperTradingConfig", FakeConfig)
+    try:
+        cfg, tmp = mod.sandboxed_config()
+    finally:
+        pass
+    try:
+        assert cfg.output_dir == str(tmp / "paper_trading")
+        assert cfg.report_path == str(tmp / "report.md")
+        assert seen["path"] == tmp / "paper_trading_config.yaml"
+        assert seen["path"].is_file()
+        assert seen["loaded"]["universe"] == ["SPY"]
+        assert seen["loaded"]["history_start"] == "2020-01-01"
+        assert seen["loaded"]["output_dir"] == str(tmp / "paper_trading")
+        assert seen["loaded"]["report_path"] == str(tmp / "report.md")
+        # Original config on disk is untouched.
+        orig = yaml.safe_load(
+            (cfg_dir / "paper_trading_config.yaml").read_text()
+        )
+        assert orig["output_dir"] == "data/processed/paper_trading"
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _fake_state_class(states):
+    queue = list(states)
+
+    class FakeState:
+        @classmethod
+        def from_yaml(cls, path):
+            return queue.pop(0)
+
+    return FakeState
+
+
+def _run_main_scenario(
+    tmp_path, monkeypatch, *, result_overrides=None, mutate_report=False
+):
+    state_path = tmp_path / "paper_trading_state.yaml"
+    report_path = tmp_path / "paper_trading_rolling.md"
+    state_path.write_bytes(b"canonical-state")
+    report_path.write_bytes(b"canonical-report")
+    sandbox_tmp = tmp_path / "sandbox"
+    sandbox_tmp.mkdir()
+    cfg = SimpleNamespace(output_dir=str(sandbox_tmp), report_path=str(sandbox_tmp))
+
+    before_state = SimpleNamespace(last_run_date="2026-12-10", current_nav=100.0)
+    after_state = SimpleNamespace(last_run_date="2026-12-11", current_nav=100.5)
+    monkeypatch.setattr(mod, "STATE_PATH", state_path)
+    monkeypatch.setattr(mod, "REPORT_PATH", report_path)
+    monkeypatch.setattr(
+        mod, "PaperTradingState", _fake_state_class([before_state, after_state])
+    )
+    seen_next = {}
+
+    def fake_next(last, tz=None):
+        seen_next["last"] = last
+        seen_next["tz"] = tz
+        return pd.Timestamp("2026-12-11")
+
+    monkeypatch.setattr(mod.ext, "next_trading_session", fake_next)
+    dummy_synth = pd.DataFrame(
+        {"Close": [1.0]},
+        index=pd.DatetimeIndex(["2026-12-11 00:00:00+00:00"]),
+    )
+    monkeypatch.setattr(mod, "build_synthetic_frame", lambda: dummy_synth)
+    monkeypatch.setattr(mod, "sandboxed_config", lambda: (cfg, sandbox_tmp))
+
+    result = {
+        "target": "2026-12-11",
+        "sessions_extended": 1,
+        "state_writes": 1,
+        "nav_before": 100.0,
+        "nav_after": 100.5,
+    }
+    if result_overrides:
+        result.update(result_overrides)
+    seen_run = {}
+
+    def fake_run(config, path, now, fetch, close_hour=None, tz=None):
+        seen_run["config"] = config
+        seen_run["path"] = path
+        seen_run["now"] = now
+        seen_run["fetched_max"] = fetch("2026-12-11").index.max()
+        seen_run["close_hour"] = close_hour
+        seen_run["tz"] = tz
+        Path(path).write_bytes(b"extended-state")  # main must restore this
+        if mutate_report:
+            report_path.write_bytes(b"mutated-report")
+        return dict(result)
+
+    monkeypatch.setattr(mod.ext, "run_extension", fake_run)
+    rc = mod.main()
+    return rc, state_path, report_path, seen_next, seen_run
+
+
+def test_main_success_restores_canonical_state(tmp_path, monkeypatch):
+    rc, state_path, report_path, seen_next, seen_run = _run_main_scenario(
+        tmp_path, monkeypatch
+    )
+    assert rc == 0
+    assert seen_next["last"] == pd.Timestamp("2026-12-10")
+    assert seen_next["tz"] == mod.TZ
+    assert seen_run["path"] == state_path
+    assert seen_run["now"] == datetime(2026, 12, 11, 22, 0, 0, tzinfo=UTC)
+    assert seen_run["close_hour"] == 16
+    assert seen_run["tz"] == mod.TZ
+    assert seen_run["fetched_max"] == pd.Timestamp("2026-12-11 00:00:00+00:00")
+    # finally-block restore: extended write was rolled back, no backup left.
+    assert state_path.read_bytes() == b"canonical-state"
+    assert report_path.read_bytes() == b"canonical-report"
+    assert not Path(str(state_path) + ".gatebak").exists()
+    assert mod.TARGET_DATE == "2026-12-11"
+    assert mod.FIXED_NOW == datetime(2026, 12, 11, 22, 0, 0, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"target": "2026-12-12"},
+        {"sessions_extended": 0},
+        {"state_writes": 0},
+        {"nav_after": 100.0},
+    ],
+)
+def test_main_failure_branches_return_1_and_restore(
+    tmp_path, monkeypatch, overrides
+):
+    rc, state_path, report_path, _, _ = _run_main_scenario(
+        tmp_path, monkeypatch, result_overrides=overrides
+    )
+    assert rc == 1
+    assert state_path.read_bytes() == b"canonical-state"
+    assert report_path.read_bytes() == b"canonical-report"
+
+
+def test_main_report_mutation_fails_and_restores_state(tmp_path, monkeypatch):
+    rc, state_path, report_path, _, _ = _run_main_scenario(
+        tmp_path, monkeypatch, mutate_report=True
+    )
+    assert rc == 1
+    assert state_path.read_bytes() == b"canonical-state"
+    assert report_path.read_bytes() == b"mutated-report"
