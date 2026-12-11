@@ -154,3 +154,38 @@ Temporal: the mutating gate (2026-12-10T22:00:00Z) is unreachable in this sessio
 Next distinct investigation: at/after the gate in a new session, re-run `scripts/pre_gate_check.sh`; if GATE_REACHABLE=1, bridge via `post_gate_orchestrator.sh --wait-until-gate` then run the full post-gate cycle; probe the fetch tail to confirm the 2026-12-10 bar is finalized before extending (extend returns 0 honestly if not).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 66 (this session) — external auth failure recovery + state confirmation
+
+Date: 2026-12-11T01:43:10Z (this session)
+Gate epoch: 1797026400 (2026-12-11T22:00:00Z)
+State sha256: 661522e4f3c51d3197d3b7344965bf30fb0bd9226868fc449cda3fd308398939 (487 sessions)
+
+## Problem
+
+Prior corrective invocation (65) exited with status 1 due to an external model-provider auth prompt ("Sign up for free to continue and explore 500 other models..."). That failure is external to the repository, not a code defect. No repository change is required or possible to resolve it.
+
+## Correction (smallest justified)
+
+No code/state/data/workflow/threshold/gate/cost/universe/clock-gate change. This session confirms the live worktree is clean and baseline-healthy, and records that verdict as a durable tracked-file edit. No mutating extend attempted (gate unreachable; session cutoff precedes gate). No manual commit (controller checkpoints).
+
+## Verification results (all passed; no mutations)
+
+- `date -u` → 2026-12-11T01:43:10Z; T-to-gate = 1797026400 - 1796953390 = 73010s (~20.3h)
+- `GATE_EPOCH=1797026400 STATE_SHA256=661522e4f3c51d3197d3b7344965bf30fb0bd9226868fc449cda3fd308398939 bash scripts/pre_gate_check.sh` → PRE-GATE OK; GATE_REACHABLE=0 (T-73003s > heartbeat budget; cutoff precedes gate 2026-12-11T22:00:00Z), PRE_GATE_EXIT=0
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=487 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → 140 passed, 1 skipped, PYTEST_EXIT=0
+- `/tmp/kilo-venv/bin/python research/verify_monday_extension_path.py` → RESULT: PASS, canonical state hash unchanged, MONDAY_EXIT=0
+- `sha256sum data/processed/paper_trading_state.yaml` → 661522e4f3c51d3197d3b7344965bf30fb0bd9226868fc449cda3fd308398939 (matches baseline); `git status --porcelain -- data/raw` → empty
+- `git status --porcelain` → empty before edit; now shows CORRECTIVE_HANDOFF_CURRENT.md modified (durable tracked change)
+
+## Unresolved blocker
+
+Temporal: the mutating gate (2026-12-11T22:00:00Z) is unreachable in this session (T-73003s ~20.3h >> remaining budget). Model-provider auth is an external dependency, not a repository defect; no code change can resolve it. Extend 487→488, provider_digest_20261211.json, and coverage audit n_attested>=3 must wait for a session at/after 2026-12-11T22:00:00Z, subject to the provider having finalized the 2026-12-11 bar.
+
+Next distinct investigation: at/after the gate in a new session, re-run `scripts/pre_gate_check.sh`; if GATE_REACHABLE=1, bridge via `post_gate_orchestrator.sh --wait-until-gate` then run the full post-gate cycle; probe the fetch tail to confirm the 2026-12-11 bar is finalized before extending (extend returns 0 honestly if not).
+
+CORRECTIVE_VERIFICATION=PASS
