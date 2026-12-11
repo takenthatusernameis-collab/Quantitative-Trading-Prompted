@@ -11,7 +11,7 @@ Diagnose the `rolling_63d_sharpe` promotion-gate failure on the committed paper-
 
 ## Data
 
-- Committed paper-trading record: 486 sessions, 2025-01-02 .. 2026-12-09
+- Committed paper-trading record: 487 sessions, 2025-01-02 .. 2026-12-10
 - Price panel: committed parquet cache `data/raw/*.parquet` (cache-only; the fetcher is never called)
 - Universe: SPY, QQQ, IWM, TLT, GLD, EFA, EEM
 - Cost model: 1.0 bps commission + 2.0 bps slippage = 3.0 bps round-trip
@@ -26,10 +26,10 @@ Diagnose the `rolling_63d_sharpe` promotion-gate failure on the committed paper-
 
 ## Results
 
-- Trailing 63d Sharpe: **-1.622490** (gate 0.9, FAIL); production decision NO-GO (unchanged)
-- Rolling windows: 424; base rate 67.6887% (bootstrap 95% CI [52.1226%, 87.9717%]); current value at percentile 4.72%
-- Distribution: min -2.237965, p10 -0.870316, p25 0.315184, median 1.774332, p75 3.547939, max 6.144063
-- Current failing run: 42 window(s); last passing window ended 2026-10-09
+- Trailing 63d Sharpe: **-1.792124** (gate 0.9, FAIL); production decision NO-GO (unchanged)
+- Rolling windows: 425; base rate 67.5294% (bootstrap 95% CI [51.5294%, 87.5294%]); current value at percentile 4.24%
+- Distribution: min -2.237965, p10 -0.901100, p25 0.307731, median 1.756951, p75 3.543788, max 6.144063
+- Current failing run: 43 window(s); last passing window ended 2026-10-09
 - F1 calendar phase (published fold parity): eta^2 0.353830, permutation p 0.000100, bucket gap -2.919032 (bootstrap 95% CI [-4.506950, +1.061537])
 - F2 SPY trend state at the fold's test-window start: eta^2 0.000000, permutation p 1.000000, bucket gap not estimable (one bucket absent in the record period)
 - F3 SPY trailing 12-month return sign at the fold's test-window start: eta^2 0.000000, permutation p 1.000000, bucket gap not estimable (one bucket absent in the record period)
@@ -37,7 +37,7 @@ Diagnose the `rolling_63d_sharpe` promotion-gate failure on the committed paper-
 - Spearman(rolling Sharpe, spy_ret_12m) = 0.0126
 - Spearman(rolling Sharpe, spy_rv_63) = -0.3862
 - Spearman(rolling Sharpe, spy_sma_gap) = 0.4642
-- Spearman(rolling Sharpe, strategy_window_realised_vol) = -0.1573
+- Spearman(rolling Sharpe, strategy_window_realised_vol) = -0.1579
 - V0_baseline: trailing 63d -1.439417, record 1.583075, full path 1.476044, WF mean OOS 0.947307
 - V1_no_vol_target: trailing 63d -1.323347, record 1.175902, full path 1.329707, WF mean OOS 0.930602
 - V2_vol_estimate_lagged_1d: trailing 63d -1.621363, record 1.410227, full path 1.400029, WF mean OOS 1.318605
@@ -50,15 +50,15 @@ Diagnose the `rolling_63d_sharpe` promotion-gate failure on the committed paper-
 
 ## Verdict
 
-**1. The failing gate value is a tail state of the record's own rolling-window distribution, not a new level.** The trailing 63-session Sharpe -1.622490 sits at the 4.72% percentile of the 424 rolling windows the record has produced; the gate passes in 67.69% of them (bootstrap 95% CI [52.12%, 87.97%]). The current failing run covers 2026-10-12 .. 2026-12-09 (42 window(s)), and the record has produced longer failing runs before (the longest: 42 windows).
+**1. The failing gate value is a tail state of the record's own rolling-window distribution, not a new level.** The trailing 63-session Sharpe -1.792124 sits at the 4.24% percentile of the 425 rolling windows the record has produced; the gate passes in 67.53% of them (bootstrap 95% CI [51.53%, 87.53%]). The current failing run covers 2026-10-12 .. 2026-12-10 (43 window(s)), and the record has produced longer failing runs before (the longest: 43 windows).
 
 **2. The weakness does not cluster in any published observable-state bucket.** The families F2_spy_trend_state, F3_spy_12m_return_sign are one-sided inside the record period (the risk-off / down-trend / high-volatility states that Cycle 923 flagged never occur in the committed record), so their bucket gaps are **not estimable** from this record and are reported as absent rather than imputed; the two-sided F1_calendar_phase, F4_train_63d_realvol_tercile partition the record identically (the published folds that cover it are contiguous in time), i.e. they are a time split of the record rather than an independent state, and their bucket gap CI includes zero. The apparent concentration is therefore consistent with sampling noise at this record's effective sample size -- the same conclusion Cycle 924 reached for the fold-level buckets.
 
-**3. No permitted change clears the gate.** The strongest isolated overlay variant (`V1_no_vol_target`, volatility target disabled (vol_scale == 1)) lifts the trailing window from -1.622490 to -1.323347, still far below the 0.9 gate, and every other variant is below that. The weakness is an overlay-timing outcome -- the volatility target de-risks into the high-volatility sessions that dominate the window -- not evidence that the momentum edge has decayed, and not something a threshold, universe, cost-model or parameter change may fix.
+**3. No permitted change clears the gate.** The strongest isolated overlay variant (`V1_no_vol_target`, volatility target disabled (vol_scale == 1)) lifts the trailing window from -1.792124 to -1.323347, still far below the 0.9 gate, and every other variant is below that. The weakness is an overlay-timing outcome -- the volatility target de-risks into the high-volatility sessions that dominate the window -- not evidence that the momentum edge has decayed, and not something a threshold, universe, cost-model or parameter change may fix.
 
 **4. The gate is a symptom, not the binding constraint.** Per Cycle 866, clearing `rolling_63d_sharpe` alone cannot yield GO on this record: the PSR gate is decisive and the decision stays NO-GO (failed gates: rolling_63d_sharpe, psr).
 
-**5. Separate measurement defect found and quantified (not a fix).** The volatility estimate sets session t's exposure from a trailing window that includes session t itself (same-session feedback, in `research/run_cycle6.py`, `src/simulation/engine.py` and `src/evaluation/risk.py`). Lagging the estimate one session changes the committed record's Sharpe from 1.484030 to 1.410227, the full-path Sharpe from 1.476044 to 1.400029 and the failing window from -1.622490 to -1.621363: it makes the failing window slightly worse, so it is **not** the cause of the gate failure, but it does flatter the published Sharpe statistics of this candidate (the headline walk-forward mean moves the other way only because of the one numerical-artifact fold documented in section 5). It is handed off as a separate, explicitly scoped re-derivation task -- **no production code is changed by this cycle**.
+**5. Separate measurement defect found and quantified (not a fix).** The volatility estimate sets session t's exposure from a trailing window that includes session t itself (same-session feedback, in `research/run_cycle6.py`, `src/simulation/engine.py` and `src/evaluation/risk.py`). Lagging the estimate one session changes the committed record's Sharpe from 1.482496 to 1.410227, the full-path Sharpe from 1.476044 to 1.400029 and the failing window from -1.792124 to -1.621363: it makes the failing window slightly worse, so it is **not** the cause of the gate failure, but it does flatter the published Sharpe statistics of this candidate (the headline walk-forward mean moves the other way only because of the one numerical-artifact fold documented in section 5). It is handed off as a separate, explicitly scoped re-derivation task -- **no production code is changed by this cycle**.
 
 ## Reproduction
 
