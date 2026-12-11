@@ -217,6 +217,44 @@ Files changed: `tests/test_sharpe_convention_audit.py` (new), `NEXT_AGENT_TASK.m
 
 CORRECTIVE_VERIFICATION=PASS
 
+## Corrective invocation 142 (2026-12-11T03:52Z, session 19) — materially different correction
+
+Date: 2026-12-11T03:52Z (corrective invocation 142, this cycle)
+Gate epoch: 1797026400 (2026-12-11T22:00:00Z)
+State sha256: 661522e4f3c51d3197d3b7344965bf30fb0bd9226868fc449cda3fd308398939 (487 sessions)
+
+## Problem
+
+Prior corrective invocation (session 17, invocation 1) added first regression tests for `research/rolling_63d_rolloff_projection.py` and emitted CORRECTIVE_VERIFICATION=PASS, but no further durable change has been made since. The gate at 2026-12-11T22:00:00Z remains unreachable (T-65302s ~18.1h, session cutoff 2026-12-11T06:37:32Z precedes it). Repeating pre-gate-only re-verification churn is disallowed; no mutating extend is possible before gate release.
+
+## Correction (smallest justified, test-only)
+
+Added the first regression tests for `research/psr_feasibility.py`, which had zero test coverage (`grep -rn "psr_feasibility\|TARGET_SHARPE_OBS_CYCLE862\|load_committed_rets_series" tests/ src/ scripts/` → no matches, exit 1) despite being cited by `research/reports/psr_feasibility_001.md` and `research/reports/bootstrap_seed_audit_001.md` as quantifying the PSR numerator requirement (observed Sharpe >= 2.552996 for PSR>=0.95 at current SE) and the gap vs the committed record mean. New file `tests/test_psr_feasibility.py` (7 tests, synthetic seeded series only; no state read, no writes, no `data/raw`, no network; no source change required — pure functions and constants already importable):
+
+- `ANNUAL==252`, `TARGET_PSR==0.95`, `TARGET_SHARPE_OBS_CYCLE862==2.552996` pinned constants.
+- `load_committed_rets_series` round-trips a synthetic tmp_path YAML state (monkeypatched `STATE_PATH`, never the canonical state); empty-missing-key returns empty series.
+- Required-mean closed form `TARGET_SHARPE_OBS_CYCLE862 * std / sqrt(ANNUAL)` verified against independent calculation; scales linearly with std.
+- `compute_psr(sr_target=1.4178, seed=20240101)` result contract (keys, [0,1] PSR ranges, finite SE, n_bootstrap=1000).
+- `main()` runs without error on a synthetic state (integration guard, captures "PSR Feasibility" / "End" stdout).
+
+## Verification commands and outputs (this session, all executed)
+
+- `GATE_EPOCH=1797026400 STATE_SHA256=661522e4f3c51d3197d3b7344965bf30fb0bd9226868fc449cda3fd308398939 bash scripts/pre_gate_check.sh` → PRE-GATE OK, `GATE_REACHABLE=0`, T-65302s remaining, PRE_GATE_EXIT=0 (mutating extend 487→488 NOT attempted; gate unreachable).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_psr_feasibility.py` → 7 passed, exit 0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_sharpe_convention_audit.py tests/test_rolling_63d_rolloff_projection.py tests/test_psr_feasibility.py` → 166 passed, 1 skipped, EXIT=0, 27.83s.
+- `/tmp/kilo-venv/bin/ruff check tests/test_psr_feasibility.py src scripts` → All checks passed, exit 0.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=487 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, exit 0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `661522e4f3c51d3197d3b7344965bf30fb0bd9226868fc449cda3fd308398939` (unchanged baseline); `git status --porcelain -- data/raw` → empty.
+- `git status --porcelain` → shows `tests/test_psr_feasibility.py` (new), `NEXT_AGENT_TASK.md` modified, `CORRECTIVE_HANDOFF_CURRENT.md` modified, `README.md` modified (durable tracked changes).
+
+## Unresolved blocker (unchanged, temporal)
+
+The mutating post-gate cycle (extend 487→488, `provider_digest_20261211.json`, coverage attested>=3) cannot run before 2026-12-11T22:00:00Z. Next distinct investigation: at/after gate epoch 1797026400, re-run `scripts/pre_gate_check.sh` to confirm `GATE_REACHABLE=1`, then run `scripts/post_gate_orchestrator.sh` in the background to a log file per `NEXT_AGENT_TASK.md` (rerun idempotently once if cmd4c FAILs on the extend cycle).
+
+Files changed: `tests/test_psr_feasibility.py` (new), `NEXT_AGENT_TASK.md` (status block replaced + durable finding), `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `README.md` (cycle entry). No code/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
+
 ## Session 17 invocation 1 (2026-12-11T03:06Z) — materially different correction
 
 Problem: sessions 13–16 only re-ran the pre-gate check, re-verified the baseline, and churned the `NEXT_AGENT_TASK.md` status timestamp — no durable project change since session 13's sharpe-audit tests. Repeating that approach unchanged is disallowed.
