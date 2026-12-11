@@ -189,3 +189,30 @@ Temporal: the mutating gate (2026-12-11T22:00:00Z) is unreachable in this sessio
 Next distinct investigation: at/after the gate in a new session, re-run `scripts/pre_gate_check.sh`; if GATE_REACHABLE=1, bridge via `post_gate_orchestrator.sh --wait-until-gate` then run the full post-gate cycle; probe the fetch tail to confirm the 2026-12-11 bar is finalized before extending (extend returns 0 honestly if not).
 
 CORRECTIVE_VERIFICATION=PASS
+
+## Corrective invocation 229 (2026-12-11T02:50Z, session 13) — materially different correction
+
+Problem: invocation 228 (log `kilo-session-13-recovery-228.log`) only re-ran the pre-gate check, re-verified the baseline, and churned the `NEXT_AGENT_TASK.md` status timestamp — it emitted `CORRECTIVE_VERIFICATION=BLOCKED` with no durable project change. Repeating that approach is explicitly disallowed for invocation 229.
+
+Correction (smallest justified, test-only): added the first regression tests for `research/sharpe_convention_audit.py`, which had zero test coverage (`grep -rn "sharpe_convention_audit\|legacy_safe_sharpe\|legacy_mixed_psr\|canonical_psr" tests/ src/ scripts/` → no matches, exit 1) despite being cited by `monitoring_cycle_861.md`, `rolling_63d_gate_refresh_001.md`, `go_no_go_evaluation_002.md`, and `psr_feasibility_001.md` as reproducing the published Sharpe/PSR/promotion-gate numbers from the committed state alone. New file `tests/test_sharpe_convention_audit.py` (9 tests, synthetic seeded series only; no state read, no writes, no `data/raw`, no network; no source change required — the audit's pure functions were already importable):
+
+- `legacy_safe_sharpe` matches the independent closed form (arithmetic, 2% rf, ddof=1, sqrt(252)); returns `None` fail-closed for empty/singleton/constant/NaN input.
+- `legacy_bootstrap_sharpe` is deterministic under `PSR_SEED=20240101` (same seed → identical array) and finite at requested size.
+- `legacy_mixed_psr` observed Sharpe equals the independent geometric formula `(ann_return - 0.02)/ann_vol`; keys and [0,1] PSR ranges pinned.
+- `canonical_psr` observed Sharpe equals `src.evaluation.sharpe.sharpe_ratio`; keys/ranges/CI ordering pinned.
+- Pinned constants: `BACKTEST_TARGET=1.4178`, `PSR_SEED=20240101`, `BOOTSTRAP_SAMPLES=1000`, `BLOCK_SIZE=22`.
+
+Verification commands and outputs (this session, all executed):
+
+- `GATE_EPOCH=1797026400 STATE_SHA256=661522e4f3c51d3197d3b7344965bf30fb0bd9226868fc449cda3fd308398939 bash scripts/pre_gate_check.sh` → PRE-GATE OK, `GATE_REACHABLE=0`, T-69117s remaining, exit 0 (mutating extend 487→488 NOT attempted; gate 2026-12-11T22:00:00Z epoch 1797026400 precedes no session budget — cutoff 2026-12-11T06:37:32Z).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_sharpe_convention_audit.py` → 9 passed, exit 0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_sharpe_convention_audit.py tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → 149 passed, 1 skipped (140 baseline + 9 new), exit 0, 28.81s.
+- `/tmp/kilo-venv/bin/ruff check tests/test_sharpe_convention_audit.py src scripts` → All checks passed, exit 0. (Note: linting `research/sharpe_convention_audit.py` directly flags 3 pre-existing unused `noqa: E402` directives — outside the gated `src scripts` path; left untouched.)
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=487 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, exit 0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `661522e4f3c51d3197d3b7344965bf30fb0bd9226868fc449cda3fd308398939` (unchanged baseline); `git status --porcelain -- data/raw` → empty.
+
+Unresolved blocker (unchanged, temporal): the mutating post-gate cycle (extend 487→488, `provider_digest_20261211.json`, coverage attested>=3) cannot run before 2026-12-11T22:00:00Z. Next distinct investigation: at/after gate epoch 1797026400, re-run `scripts/pre_gate_check.sh` to confirm `GATE_REACHABLE=1`, then run `scripts/post_gate_orchestrator.sh` in the background to a log file per `NEXT_AGENT_TASK.md`.
+
+Files changed: `tests/test_sharpe_convention_audit.py` (new), `NEXT_AGENT_TASK.md` (status block replaced + durable finding), `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `README.md` (cycle entry). No code/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS

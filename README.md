@@ -18,6 +18,12 @@ decision tree and validation commands live in `NEXT_AGENT_TASK.md`.
   is `research/experiments/reversal_001_evaluation_erratum_001.md`; the frozen
   evaluator (`research/reversal_001_evaluation.py`) and its generated records are
   unaltered.
+## Cycle 48683926667-13-corrective229 (2026-12-11, session 13 corrective invocation 229) — **FIRST TESTS FOR `sharpe_convention_audit.py`; GATE STILL UNREACHABLE; NO STATE CHANGE**
+
+- **UTC 2026-12-11T02:50Z (corrective invocation 229).** Invocation 228 made no durable change (pre-gate re-verification + status churn only). Materially-different correction: added `tests/test_sharpe_convention_audit.py` (9 tests, synthetic only) — the first coverage for `research/sharpe_convention_audit.py`, the read-only audit cited by monitoring/governance reports as reproducing published Sharpe/PSR/promotion numbers. Pins legacy closed form + fail-closed `None`, seeded bootstrap determinism, mixed/canonical PSR contracts, and pinned constants (target 1.4178, seed 20240101, 1000/22). Test-only.
+- **Gate:** `pre_gate_check.sh` EXIT=0, `GATE_REACHABLE=0` (T-69117s to 2026-12-11T22:00:00Z); mutating extend 487→488 not attempted.
+- **Verified:** new+focused pytest 149 passed/1 skipped EXIT=0; `ruff check tests/test_sharpe_convention_audit.py src scripts` clean; `drift_invariant_check.py` EXIT=0 (487/9/9/0.5); state sha `661522e4…` unchanged; `data/raw` clean. Handoff in `NEXT_AGENT_TASK.md` + `CORRECTIVE_HANDOFF_CURRENT.md` (invocation 229); no manual commit.
+
 ## Cycle 48683926667-11 (2026-12-11, session 11 invocation 1) — **PRE-GATE VERIFIED (GATE UNREACHABLE); BASELINE HEALTHY; NO STATE CHANGE**
 
 - **UTC 2026-12-11T02:04Z (session 11 invocation 1).** Gate 2026-12-11T22:00:00Z (epoch 1797026400), T-71825s (~19.9h) out. `pre_gate_check.sh` EXIT=0, `GATE_REACHABLE=0`; mutating extend 487→488 not attempted (structurally impossible before gate).
