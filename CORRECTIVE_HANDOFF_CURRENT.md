@@ -216,3 +216,30 @@ Unresolved blocker (unchanged, temporal): the mutating post-gate cycle (extend 4
 Files changed: `tests/test_sharpe_convention_audit.py` (new), `NEXT_AGENT_TASK.md` (status block replaced + durable finding), `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `README.md` (cycle entry). No code/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+## Session 17 invocation 1 (2026-12-11T03:06Z) — materially different correction
+
+Problem: sessions 13–16 only re-ran the pre-gate check, re-verified the baseline, and churned the `NEXT_AGENT_TASK.md` status timestamp — no durable project change since session 13's sharpe-audit tests. Repeating that approach unchanged is disallowed.
+
+Correction (smallest justified, test-only): added the first regression tests for `research/rolling_63d_rolloff_projection.py`, which had zero test coverage (no reference in `tests/ src/ scripts/`) despite being cited by `research/reports/rolling_63d_rolloff_001.md` (Cycle-863 mechanical flat/record-mean path of the trailing-63d Sharpe >= 0.9 gate; generated-by and determinism statements) and `sample_definition_hygiene_001.md`. New file `tests/test_rolling_63d_rolloff_projection.py` (10 tests, synthetic series only; no state read, no writes, no `data/raw`, no network; no source change required — the pure functions were already importable):
+
+- `required_mean_to_reach_sharpe` matches `target*std/sqrt(252)`; returns `inf` fail-closed for zero/negative/NaN/inf std.
+- `compute_window` reproduces mean/std(ddof=1)/canonical Sharpe on the last-63 window, satisfies `sharpe = mean*sqrt(252)/std` and `passes_gate == (mean >= required_mean)`; empty input is the degenerate zero/false/inf case.
+- `project_path` has horizon length, tracked indices (`start = end-62`), does not mutate the base array, and at +63 the window is wholly the assumed future return (flat: mean/std/sharpe 0, gate False, required `inf`; record-mean 0.00066578: ~zero dispersion/required mean, gate True — the report's flagged degenerate limit).
+- Pinned constants: `WINDOW=63`, `ANNUAL=252`, `TARGET_SHARPE=0.9`.
+
+Verification commands and outputs (this session, all executed):
+
+- `GATE_EPOCH=1797026400 STATE_SHA256=661522e4f3c51d3197d3b7344965bf30fb0bd9226868fc449cda3fd308398939 bash scripts/pre_gate_check.sh` → PRE-GATE OK, `GATE_REACHABLE=0`, T-68007s remaining (gate 2026-12-11T22:00:00Z epoch 1797026400; session cutoff 2026-12-11T06:37:32Z), exit 0 (mutating extend 487→488 NOT attempted).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_rolling_63d_rolloff_projection.py` → 10 passed, exit 0 (after correcting one over-strict exact-zero std assertion for the constant-window floating-point tail ~2e-19; test-only fix, no source change).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_sharpe_convention_audit.py tests/test_rolling_63d_rolloff_projection.py` → 159 passed, 1 skipped (140 baseline 5-module + 9 sharpe + 10 rolloff), exit 0, 27.47s.
+- `/tmp/kilo-venv/bin/ruff check tests/test_rolling_63d_rolloff_projection.py src scripts` → All checks passed, exit 0.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=487 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, exit 0.
+- `/tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → `OVERALL: PASS` (487/466/21, attested=15), exit 0; `/tmp/kilo-venv/bin/python research/paper_trading_artifact_reconciliation_audit.py` → `OVERALL: PASS` (attested=0), exit 0. Audits left no dirty files.
+- `sha256sum data/processed/paper_trading_state.yaml` → `661522e4f3c51d3197d3b7344965bf30fb0bd9226868fc449cda3fd308398939` (unchanged baseline); `git status --porcelain -- data/raw` → empty.
+
+Unresolved blocker (unchanged, temporal): the mutating post-gate cycle (extend 487→488, `provider_digest_20261211.json`, coverage attested>=3) cannot run before 2026-12-11T22:00:00Z. Next distinct investigation: at/after gate epoch 1797026400, re-run `scripts/pre_gate_check.sh` to confirm `GATE_REACHABLE=1`, then run `scripts/post_gate_orchestrator.sh` in the background to a log file per `NEXT_AGENT_TASK.md` (rerun idempotently once if cmd4c FAILs on the extend cycle).
+
+Files changed: `tests/test_rolling_63d_rolloff_projection.py` (new), `NEXT_AGENT_TASK.md` (status block replaced + durable finding), `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `README.md` (cycle entry). No code/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
