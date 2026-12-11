@@ -307,3 +307,32 @@ Extended `tests/test_annual_subset_riskparity_vs_oneoverN_932.py` 2→11 (9 new 
 Temporal only: the mutating post-gate cycle (extend 487→488, coverage attested>=3) cannot run before 2026-12-11T22:00:00Z and the session cutoff 21:45:28Z precedes the gate. Next distinct step (unchanged, in `NEXT_AGENT_TASK.md`): at/after the gate, confirm `GATE_REACHABLE=1`, then run `scripts/post_gate_orchestrator.sh` in the background to a log file (~11–12 min; rerun once idempotently if cmd4c FAILs only on the extend cycle). No active `.kilo-runtime/current-supervisor-recommendation.json` was present; the stale `.kilo/supervisor-reports/run-48818102059-attempt-1-review-0003.md` (baseline-verification note from an earlier checkpoint) is superseded by this synthetic-test approach and needed no disposition.
 
 Files changed: `tests/test_annual_subset_riskparity_vs_oneoverN_932.py`, `NEXT_AGENT_TASK.md` (status block replaced + durable finding), `README.md` (cycle entry), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit (controller checkpoints).
+
+---
+
+# Corrective Handoff — session 19 invocation 1 (2026-12-11T21:04Z)
+
+Gate epoch: 1797026400 (2026-12-11T22:00:00Z). State sha256: `661522e4f3c51d3197d3b7344965bf30fb0bd9226868fc449cda3fd308398939` (487 sessions, last_run_date=2026-12-10).
+
+## Problem
+
+The mutating post-gate cycle (extend 487→488) requires gate release at 2026-12-11T22:00:00Z. The session heartbeat-derived cutoff (2026-12-11T21:45:28Z) precedes the gate, so T-3325s (~55 min) exceeds the remaining budget (~2453s). `pre_gate_check.sh` returns GATE_REACHABLE=0. The mutating extend cannot run or be bridged in this session.
+
+## Correction (smallest justified — read-only verification only)
+
+No code/state/config/threshold/gate/cost/universe/workflow/`data/raw` change. Fresh baseline verification against the live worktree:
+
+## Verification commands and outputs (this session, all executed)
+
+- `GATE_EPOCH=1797026400 STATE_SHA256=661522e4f3c51d3197d3b7344965bf30fb0bd9226868fc449cda3fd308398939 bash scripts/pre_gate_check.sh` → PRE-GATE OK, `GATE_REACHABLE=0` (T-3325s > heartbeat budget 2453s; cutoff 2026-12-11T21:45:28Z precedes gate), PRE_GATE_EXIT=0 (mutating extend 487→488 NOT attempted).
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=487 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check tests src scripts` → All checks passed, RUFF_EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_month_end_candidate_reaudit.py tests/test_annual_subset_riskparity_vs_oneoverN_932.py` → 173 passed, EXIT=0 (43.94s).
+- `sha256sum data/processed/paper_trading_state.yaml` → `661522e4f3c51d3197d3b7344965bf30fb0bd9226868fc449cda3fd308398939` unchanged; `git status --porcelain -- data/raw` → empty.
+- `git status --porcelain` → shows only `NEXT_AGENT_TASK.md` modified (durable tracked change: status block replaced + durable finding).
+
+## Unresolved blocker (unchanged, temporal)
+
+The mutating post-gate cycle (extend 487→488, `provider_digest_20261211.json`, coverage attested>=3) cannot run before 2026-12-11T22:00:00Z. Next distinct investigation: at/after gate epoch 1797026400 in a new session, re-run `scripts/pre_gate_check.sh` to confirm `GATE_REACHABLE=1`, then run `scripts/post_gate_orchestrator.sh` in the background to a log file (~11–12 min wall; rerun idempotently once if cmd4c FAILs only on the extend cycle). No active `.kilo-runtime/current-supervisor-recommendation.json` present.
+
+Files changed: `NEXT_AGENT_TASK.md` (status block replaced + durable finding), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit (controller checkpoints).
