@@ -1,8 +1,16 @@
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 import yaml
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from research import paper_trading_record_status_audit as audit_mod
 
 STATE_PATH = Path("data/processed/paper_trading_state.yaml")
 REPORT_PATH = Path("research/reports/paper_trading_record_status_001.md")
@@ -158,3 +166,211 @@ def test_agreeing_session_arrays_still_pass(tmp_path: Path) -> None:
     assert report.read_text() == (
         "# Paper trading record status\n\nsessions: 3\nlast_run_date: 2026-11-17\n"
     )
+
+
+def _bind_tmp_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, state: dict):
+    """Point the audit module at a tmp state/artifacts; return artifact paths."""
+    state_path = tmp_path / "data" / "processed" / "paper_trading_state.yaml"
+    state_path.parent.mkdir(parents=True)
+    state_path.write_text(yaml.safe_dump(state))
+    report_path = tmp_path / "research" / "reports" / "paper_trading_record_status_001.md"
+    experiment_path = (
+        tmp_path / "research" / "experiments" / "paper_trading_record_status_001.md"
+    )
+    monkeypatch.setattr(audit_mod, "STATE_PATH", state_path)
+    monkeypatch.setattr(audit_mod, "REPORT_PATH", report_path)
+    monkeypatch.setattr(audit_mod, "EXPERIMENT_PATH", experiment_path)
+    return state_path, report_path, experiment_path
+
+
+def test_constants_pin_canonical_paths() -> None:
+    assert audit_mod.REPO_ROOT == REPO_ROOT
+    assert audit_mod.STATE_PATH == REPO_ROOT / "data/processed/paper_trading_state.yaml"
+    assert audit_mod.REPORT_PATH == (
+        REPO_ROOT / "research/reports/paper_trading_record_status_001.md"
+    )
+    assert audit_mod.EXPERIMENT_PATH == (
+        REPO_ROOT / "research/experiments/paper_trading_record_status_001.md"
+    )
+
+
+def test_main_single_session_writes_exact_artifacts_and_returns_zero(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _, report, experiment = _bind_tmp_state(
+        tmp_path,
+        monkeypatch,
+        {"cumulative_returns": [0.0], "last_run_date": "2026-11-13"},
+    )
+    assert audit_mod.main() == 0
+    assert capsys.readouterr().out == "OVERALL: PASS\n"
+    assert report.read_text() == (
+        "# Paper trading record status\n\nsessions: 1\nlast_run_date: 2026-11-13\n"
+    )
+    assert experiment.read_text() == (
+        "# Paper trading record status experiment\n\nsessions: 1\n"
+    )
+
+
+def test_main_agreeing_parallel_arrays_report_exact_count(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, report, experiment = _bind_tmp_state(
+        tmp_path,
+        monkeypatch,
+        {
+            "cumulative_returns": [0.0, 0.01, -0.005],
+            "cumulative_dates": ["2026-11-13", "2026-11-14", "2026-11-17"],
+            "run_history": [
+                {"date": "2026-11-13"},
+                {"date": "2026-11-14"},
+                {"date": "2026-11-17"},
+            ],
+            "last_run_date": "2026-11-17",
+        },
+    )
+    assert audit_mod.main() == 0
+    assert "sessions: 3\n" in report.read_text()
+    assert experiment.read_text() == (
+        "# Paper trading record status experiment\n\nsessions: 3\n"
+    )
+
+
+def test_main_absent_parallel_arrays_pass_minimal_state(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Absent cumulative_dates/run_history keys are skipped (state.get -> None),
+    # so a minimal state carrying only cumulative_returns is still valid.
+    _, report, _ = _bind_tmp_state(
+        tmp_path,
+        monkeypatch,
+        {"cumulative_returns": [0.0, 0.01], "last_run_date": "2026-11-14"},
+    )
+    assert audit_mod.main() == 0
+    assert "sessions: 2\n" in report.read_text()
+
+
+def test_main_none_parallel_arrays_are_skipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Explicit nulls take the same `is not None` skip as absent keys.
+    _, report, _ = _bind_tmp_state(
+        tmp_path,
+        monkeypatch,
+        {
+            "cumulative_returns": [0.0],
+            "cumulative_dates": None,
+            "run_history": None,
+            "last_run_date": "2026-11-13",
+        },
+    )
+    assert audit_mod.main() == 0
+    assert "sessions: 1\n" in report.read_text()
+
+
+def test_main_empty_cumulative_returns_fails_closed_without_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, report, experiment = _bind_tmp_state(
+        tmp_path,
+        monkeypatch,
+        {"cumulative_returns": [], "last_run_date": "2026-11-13"},
+    )
+    with pytest.raises(AssertionError):
+        audit_mod.main()
+    assert not report.exists()
+    assert not experiment.exists()
+
+
+def test_main_missing_cumulative_returns_fails_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # state.get("cumulative_returns", []) defaults to [] -> n == 0 assert fires.
+    _bind_tmp_state(tmp_path, monkeypatch, {"last_run_date": "2026-11-13"})
+    with pytest.raises(AssertionError):
+        audit_mod.main()
+
+
+@pytest.mark.parametrize("last_run_date", [None, ""])
+def test_main_missing_or_empty_last_run_date_fails_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, last_run_date: object
+) -> None:
+    _, report, experiment = _bind_tmp_state(
+        tmp_path,
+        monkeypatch,
+        {"cumulative_returns": [0.0], "last_run_date": last_run_date},
+    )
+    with pytest.raises(AssertionError):
+        audit_mod.main()
+    assert not report.exists()
+    assert not experiment.exists()
+
+
+def test_main_longer_parallel_array_fails_closed_with_divergence_message(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, report, experiment = _bind_tmp_state(
+        tmp_path,
+        monkeypatch,
+        {
+            "cumulative_returns": [0.0, 0.01],
+            "cumulative_dates": ["2026-11-13", "2026-11-14", "2026-11-17"],
+            "last_run_date": "2026-11-14",
+        },
+    )
+    with pytest.raises(AssertionError, match="state session-count divergence") as exc:
+        audit_mod.main()
+    assert "3 entries in 'cumulative_dates' != 2 cumulative_returns" in str(exc.value)
+    assert not report.exists()
+    assert not experiment.exists()
+
+
+def test_main_empty_run_history_diverges_from_one_return(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # An empty (present, non-None) run_history is NOT skipped: len 0 != 1.
+    _bind_tmp_state(
+        tmp_path,
+        monkeypatch,
+        {
+            "cumulative_returns": [0.0],
+            "run_history": [],
+            "last_run_date": "2026-11-13",
+        },
+    )
+    with pytest.raises(AssertionError, match="state session-count divergence"):
+        audit_mod.main()
+
+
+def test_main_second_array_divergence_writes_neither_artifact(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # cumulative_dates agrees but run_history diverges: the check loop runs
+    # before any write, so a late divergence leaves no partial artifacts.
+    _, report, experiment = _bind_tmp_state(
+        tmp_path,
+        monkeypatch,
+        {
+            "cumulative_returns": [0.0, 0.01],
+            "cumulative_dates": ["2026-11-13", "2026-11-14"],
+            "run_history": [{"date": "2026-11-13"}],
+            "last_run_date": "2026-11-14",
+        },
+    )
+    with pytest.raises(AssertionError, match="'run_history'"):
+        audit_mod.main()
+    assert not report.exists()
+    assert not experiment.exists()
+
+
+def test_main_never_mutates_state_bytes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state_path, _, _ = _bind_tmp_state(
+        tmp_path,
+        monkeypatch,
+        {"cumulative_returns": [0.0], "last_run_date": "2026-11-13"},
+    )
+    before = hashlib.sha256(state_path.read_bytes()).hexdigest()
+    assert audit_mod.main() == 0
+    assert hashlib.sha256(state_path.read_bytes()).hexdigest() == before
