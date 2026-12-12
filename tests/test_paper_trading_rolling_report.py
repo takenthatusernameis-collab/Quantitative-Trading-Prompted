@@ -145,9 +145,11 @@ def test_committed_rolling_report_matches_state() -> None:
 def test_guard_detects_stale_days_tracked() -> None:
     """A non-vacuity check: a stale Days Tracked cell must fail closed."""
     state = _load_state()
-    stale = REPORT_PATH.read_text().replace("**Days Tracked:** 479",
-                                            "**Days Tracked:** 478")
-    assert stale != REPORT_PATH.read_text()
+    report_text = REPORT_PATH.read_text()
+    days = _grab(r"\*\*Days Tracked:\*\* (\d+)", report_text, int)
+    stale = report_text.replace(f"**Days Tracked:** {days}",
+                                f"**Days Tracked:** {days + 1}")
+    assert stale != report_text
     with pytest.raises(AssertionError, match="Days Tracked"):
         _assert_report_matches_state(stale, state)
 
@@ -175,4 +177,71 @@ def test_guard_detects_stale_run_history_nav() -> None:
     )
     assert stale != text
     with pytest.raises(AssertionError, match="Run History"):
+        _assert_report_matches_state(stale, state)
+
+
+def test_guard_detects_stale_drawdown() -> None:
+    """A non-vacuity check: a stale Paper Drawdown cell must fail closed."""
+    state = _load_state()
+    stale = re.sub(
+        r"Paper Drawdown \| -?[\d.]+%",
+        "Paper Drawdown | -99.00%",
+        REPORT_PATH.read_text(),
+    )
+    assert stale != REPORT_PATH.read_text()
+    with pytest.raises(AssertionError, match="Paper Drawdown"):
+        _assert_report_matches_state(stale, state)
+
+
+def test_guard_detects_stale_rolling_sharpe() -> None:
+    """A non-vacuity check: a stale Rolling 63-day Sharpe cell must fail closed."""
+    state = _load_state()
+    stale = re.sub(
+        r"Rolling 63-day Sharpe:\*\* -?[\d.]+",
+        "Rolling 63-day Sharpe:** 999.0",
+        REPORT_PATH.read_text(),
+    )
+    assert stale != REPORT_PATH.read_text()
+    with pytest.raises(AssertionError, match="Rolling 63-day Sharpe"):
+        _assert_report_matches_state(stale, state)
+
+
+def test_guard_detects_stale_regime_persistence() -> None:
+    """A non-vacuity check: a stale Regime Persistence cell must fail closed."""
+    state = _load_state()
+    stale = re.sub(
+        r"Regime Persistence:\*\* \d+ days",
+        "Regime Persistence:** 999999 days",
+        REPORT_PATH.read_text(),
+    )
+    assert stale != REPORT_PATH.read_text()
+    with pytest.raises(AssertionError, match="Regime Persistence"):
+        _assert_report_matches_state(stale, state)
+
+
+def test_guard_detects_stale_vol_scale_range() -> None:
+    """A non-vacuity check: a stale vol_scale range cell must fail closed."""
+    state = _load_state()
+    stale = re.sub(
+        r"vol_scale range:\*\* \[[\d.]+, [\d.]+\]",
+        "vol_scale range:** [99.0, 99.0]",
+        REPORT_PATH.read_text(),
+    )
+    assert stale != REPORT_PATH.read_text()
+    with pytest.raises(AssertionError, match="vol_scale min"):
+        _assert_report_matches_state(stale, state)
+
+
+def test_guard_detects_missing_run_history_section() -> None:
+    """A missing ``## Run History (Recent)`` section must fail closed."""
+    state = _load_state()
+    text = REPORT_PATH.read_text()
+    stale = re.sub(
+        r"## Run History \(Recent\).*?(?=\n## |\Z)",
+        "",
+        text,
+        flags=re.DOTALL,
+    )
+    assert stale != text
+    with pytest.raises(AssertionError, match=r"Run History \(Recent\)"):
         _assert_report_matches_state(stale, state)
