@@ -1,0 +1,103 @@
+[2026-12-12T07:59:12Z] gate state: released (gate epoch reached)
+[2026-12-12T07:59:12Z] starting post-gate cycle (read_only=0, extend_disabled=0)
+[2026-12-12T07:59:12Z] cmd1: date
+Sat Dec 12 07:59:12 UTC 2026
+Sat Dec 12 02:59:12 EST 2026
+[2026-12-12T07:59:12Z] pre-extend last_run anchor: 2026-12-10 (cmd8c digest requirement active)
+[2026-12-12T07:59:12Z] cmd2: extend_paper_trading_state
+=== paper-trading extension readiness ===
+last processed session:   2026-12-11
+current time (ET):       2026-12-12 02:59:12 EST
+clock gate:              NOT released
+gate checks day after:   2026-12-12
+next expected session:    2026-12-14 (Monday)
+session usable after:     17:00 ET on 2026-12-14 (or the start of the following local day)
+session already complete: False
+candidate available:     no
+candidate reason:        next session 2026-12-14 has not closed yet (in the future (today is 2026-12-12)); no completed candidate bar exists to extend into
+completeness rule:       the clock gate releases once the calendar day after last_run_date has started, or the local clock passes 17:00 ET on a session date; a candidate session is then usable only once it is itself complete
+note:                    weekends are excluded; market holidays are not modelled
+target session: 2026-12-11
+sessions extended: 1
+NAV before: 131189.64902767597
+NAV after: 131189.64902767597
+state write count: 1
+provider digest: /home/runner/work/Quantitative-Trading-Prompted/Quantitative-Trading-Prompted/data/processed/paper_trading/provider_digest_20261211.json
+raw cache: scratch (canonical data/raw untouched)
+[2026-12-12T07:59:20Z] cmd3: drift_persistence_report
+  2026-12-02  -1.8537
+  2026-12-03  -1.9013
+  2026-12-04  -1.9981
+  2026-12-07  -1.9558
+  2026-12-08  -1.8941
+  2026-12-09  -1.6225
+  2026-12-10  -1.7921
+  2026-12-11  -1.5302
+[2026-12-12T07:59:20Z] cmd4: extend idempotency check
+completeness rule:       the clock gate releases once the calendar day after last_run_date has started, or the local clock passes 17:00 ET on a session date; a candidate session is then usable only once it is itself complete
+note:                    weekends are excluded; market holidays are not modelled
+no new completed session
+sessions extended: 0
+NAV before: 131189.64902767597
+NAV after: 131189.64902767597
+state write count: 0
+raw cache: scratch (canonical data/raw untouched)
+[2026-12-12T07:59:21Z] cmd4 idempotency verified: state sha unchanged (c62c06d2c39155a414ada56d0b29b7c750492311477401ea4c9fba8c0c4e44bd)
+[2026-12-12T07:59:21Z] cmd4b: regenerate record-status artifacts
+OVERALL: PASS
+[2026-12-12T07:59:21Z] cmd4c: regenerate derived tsmomentum reports
+incumbent: Credible Candidate (unchanged); promotion decision NO-GO (unchanged)
+report: /home/runner/work/Quantitative-Trading-Prompted/Quantitative-Trading-Prompted/research/reports/tsmomentum_rolling63_weakness_diagnosis_001.md
+incumbent: Credible Candidate (unchanged); promotion decision NO-GO (unchanged)
+report: /home/runner/work/Quantitative-Trading-Prompted/Quantitative-Trading-Prompted/research/reports/tsmomentum_same_session_vol_correction_001.md
+decision: published NO-GO, corrected NO-GO
+report: /home/runner/work/Quantitative-Trading-Prompted/Quantitative-Trading-Prompted/research/reports/tsmomentum_vol_estimate_consolidation_001.md
+[2026-12-12T08:03:53Z] cmd5: 6-module pytest
+........................................................................ [100%]
+72 passed in 35.24s
+[2026-12-12T08:04:29Z] cmd6: git status
+ M data/processed/paper_trading_state.yaml
+ M research/experiments/paper_trading_record_status_001.md
+ M research/experiments/tsmomentum_rolling63_weakness_diagnosis_001.md
+ M research/experiments/tsmomentum_same_session_vol_correction_001.md
+ M research/reports/paper_trading_record_status_001.md
+ M research/reports/paper_trading_rolling.md
+ M research/reports/tsmomentum_rolling63_weakness_diagnosis_001.md
+ M research/reports/tsmomentum_same_session_vol_correction_001.md
+ M research/reports/tsmomentum_vol_estimate_consolidation_001.md
+?? data/processed/paper_trading/daily_pnl_20261211.parquet
+?? data/processed/paper_trading/positions_20261211.parquet
+?? data/processed/paper_trading/provider_digest_20261211.json
+?? data/processed/paper_trading/regime_20261211.parquet
+?? data/processed/paper_trading/risk_state_20261211.parquet
+?? orchestrator_run_20261212.log
+[2026-12-12T08:04:29Z] cmd7a: data_cost_inventory_001
+experiment: /home/runner/work/Quantitative-Trading-Prompted/Quantitative-Trading-Prompted/research/experiments/data_cost_inventory_001.md
+inventory: 35 raw files, 180279 rows, 0 missing prices, 0 duplicate timestamps
+cost model: commission 1.0 bps, slippage 2.0 bps, round trip 3.0 bps, risk-free 0.0200
+crypto manifest: 8/8 digests match
+shortlist: 1. TSMOM incumbent 31/35; 2. Long-only cross-sectional momentum, broad 18-ETF universe 26/35; 3. Sector rotation 25/35; 4. Calendar / rebalancing effects 25/35; 5. TSMOM parameter variants 25/35; 6. Macro regime overlay extension 22/35; 7. Crypto perpetual funding-rate carry 22/35; 8. Commodity/rate futures basis and roll yield 21/35; 9. Volatility risk premium 18/35; 10. Intraday session / time-of-day effects 17/35
+[2026-12-12T08:04:33Z] cmd7b: data_cost_inventory_002
+MEMBERSHIP|complete_folds|41|mean_sharpe|0.787522
+MEMBERSHIP|complete_without_artefact|41|mean_sharpe|0.787522
+NOTE|no fold is dropped: the lowest-Sharpe fold is a genuine observation, not a numerical artefact; complete_without_artefact == complete
+DECISION|NO-GO|incumbent tsmomentum_spytrend_001 unchanged
+OVERALL: PASS
+[2026-12-12T08:04:40Z] cmd7c: inventory pytest
+...........................................                              [100%]
+43 passed in 62.62s (0:01:02)
+[2026-12-12T08:05:43Z] cmd8: ruff
+All checks passed!
+[2026-12-12T08:05:43Z] cmd8b: drift_invariant_check
+OK   high turnover implies regime transition
+OK   stored flags reproduce from state
+OK   recorded exposure matches artifact
+SUMMARY sessions=488 regime_transitions=9 high_turnover_sessions=9 threshold=0.5
+[2026-12-12T08:05:43Z] cmd8c: paper_record_raw_coverage_audit
+SUMMARY sessions=488 covered=466 unverified=22 attested=16 coverage_end=2026-11-10 stored_sharpe=-1.5301550614322148 covered_sharpe=-1.4394168982987599
+OVERALL: PASS
+[2026-12-12T08:05:44Z] cmd8d: paper_trading_artifact_reconciliation_audit
+SUMMARY sessions=488 attested=0 unattested=0 window=2025-01-02..2026-12-11
+OVERALL: PASS
+[2026-12-12T08:05:46Z] writing durable handoff: CORRECTIVE_HANDOFF_POSTGATE_20261211.md
+[2026-12-12T08:05:47Z] cycle complete

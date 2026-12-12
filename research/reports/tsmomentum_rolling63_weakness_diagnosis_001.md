@@ -4,10 +4,10 @@
 
 - Candidate: `tsmomentum_spytrend_001` (the incumbent)
 - Sharpe convention: `arithmetic_annualized_rf0`
-- Committed record: 487 sessions, 2025-01-02 .. 2026-12-10
-- Trailing 63d Sharpe (gate under diagnosis): **-1.792124** vs gate 0.9 (FAIL); production decision **NO-GO** (failed gates: rolling_63d_sharpe, psr)
-- Rolling windows on the record: 425 | gate base rate 67.5294% (287/425) | current value at percentile 4.24%
-- Distribution: min -2.237965 | p10 -0.901100 | p25 0.307731 | median 1.756951 | p75 3.543788 | max 6.144063
+- Committed record: 488 sessions, 2025-01-02 .. 2026-12-11
+- Trailing 63d Sharpe (gate under diagnosis): **-1.530155** vs gate 0.9 (FAIL); production decision **NO-GO** (failed gates: rolling_63d_sharpe, psr)
+- Rolling windows on the record: 426 | gate base rate 67.3709% (287/426) | current value at percentile 5.40%
+- Distribution: min -2.237965 | p10 -0.933177 | p25 0.279029 | median 1.753384 | p75 3.543047 | max 6.144063
 - Read-only: `data/` and `config/` byte-identical before and after the run (**yes**); no committed artifact modified (**yes**).
 - Data source: committed parquet cache in `data/raw/` and the committed paper-trading state; the fetcher is never called.
 - No gate, threshold, parameter, universe, cost model, drift flag or verdict is changed by this tool.
@@ -18,42 +18,42 @@ The trailing 63-session Sharpe of the committed record is reproduced three ways 
 
 | Quantity | Value |
 |---|---|
-| From the committed state file | -1.792123880750 |
-| Stored `low_rolling_sharpe` drift flag | -1.7921238807495885 |
-| Production `evaluate_go_no_go` gate table | -1.792123880750 (identical) |
+| From the committed state file | -1.530155061432 |
+| Stored `low_rolling_sharpe` drift flag | -1.5301550614322148 |
+| Production `evaluate_go_no_go` gate table | -1.530155061432 (identical) |
 | Offline recomputation of the strategy path | identical to 1e-12 |
 
 ### Overlay state realised on the committed record
 
 | Quantity | Value |
 |---|---|
-| Sessions | 487 |
-| Risk-off sessions (SPY trend filter fired, regime_exposure < 1) | **68** |
+| Sessions | 488 |
+| Risk-off sessions (SPY trend filter fired, regime_exposure < 1) | **69** |
 | Sessions with the drawdown overlay active (dd_scale < 1) | **0** |
-| vol_scale range / mean | [0.4373, 1.0000] / 0.7380 |
-| Positions held (min / max / mean) | 0 / 4 / 3.44 |
+| vol_scale range / mean | [0.4373, 1.0000] / 0.7376 |
+| Positions held (min / max / mean) | 0 / 4 / 3.43 |
 
-The volatility target was the only overlay that acted continuously (vol_scale between 0.4373 and 1.0000, mean 0.7380); the drawdown overlay never bound (0 sessions with dd_scale < 1) and the SPY trend filter fired on 68 of 487 sessions.
+The volatility target was the only overlay that acted continuously (vol_scale between 0.4373 and 1.0000, mean 0.7376); the drawdown overlay never bound (0 sessions with dd_scale < 1) and the SPY trend filter fired on 69 of 488 sessions.
 
 ## 2. Distribution of the rolling 63d Sharpe on the committed record
 
 | Statistic | Value |
 |---|---|
-| Windows | 425 |
+| Windows | 426 |
 | Minimum | -2.237965 |
-| p05 | -1.570036 |
-| p10 | -0.901100 |
-| p25 | 0.307731 |
-| Median | 1.756951 |
-| Mean | 1.875789 |
-| p75 | 3.543788 |
-| p90 | 4.525777 |
+| p05 | -1.576334 |
+| p10 | -0.933177 |
+| p25 | 0.279029 |
+| Median | 1.753384 |
+| Mean | 1.867794 |
+| p75 | 3.543047 |
+| p90 | 4.524876 |
 | Maximum | 6.144063 |
-| Std (ddof=1) | 2.016480 |
+| Std (ddof=1) | 2.020855 |
 
-- Gate base rate on the record itself: **67.5294%** (287/425 windows at Sharpe >= 0.9); moving-block bootstrap 95% CI [51.5294%, 87.5294%] (2000 resamples over the rolling-window series in blocks of 21 windows, seed 925).
-- Current value -1.792124 sits at percentile **4.24%** of the record's own rolling-window distribution (bootstrap 95% CI [2.35%, 98.59%]).
-- Failing runs (lengths): [43, 36, 25, 11, 8, 7, 3, 2, 1, 1, 1]; the current run is **43 window(s)** covering 2026-10-12 .. 2026-12-10; the last passing window ended **2026-10-09** (43 windows ago).
+- Gate base rate on the record itself: **67.3709%** (287/426 windows at Sharpe >= 0.9); moving-block bootstrap 95% CI [51.4085%, 87.3298%] (2000 resamples over the rolling-window series in blocks of 21 windows, seed 925).
+- Current value -1.530155 sits at percentile **5.40%** of the record's own rolling-window distribution (bootstrap 95% CI [2.11%, 98.36%]).
+- Failing runs (lengths): [44, 36, 25, 11, 8, 7, 3, 2, 1, 1, 1]; the current run is **44 window(s)** covering 2026-10-12 .. 2026-12-11; the last passing window ended **2026-10-09** (44 windows ago).
 - Recovery lag (failing window -> next pass): median 9.0, mean 11.93, max 36.
 - Non-overlapping windows (every 63th session, n=7, no window overlap): mean 2.239434, median 1.719354, min 0.317668, max 5.743801, pass rate 85.7143%.
 
@@ -71,7 +71,7 @@ The volatility target was the only overlay that acted continuously (vol_scale be
 | 7 window(s) | 2026-09-11 | 2026-09-21 |
 | 8 window(s) | 2026-09-23 | 2026-10-02 |
 | 2 window(s) | 2026-10-07 | 2026-10-08 |
-| 43 window(s) | 2026-10-12 | 2026-12-10 |
+| 44 window(s) | 2026-10-12 | 2026-12-11 |
 
 ### Calendar-month profile of the rolling series
 
@@ -97,7 +97,7 @@ The volatility target was the only overlay that acted continuously (vol_scale be
 | 2026-09 | 21 | 0.393223 | -0.491937 | 0.7619 |
 | 2026-10 | 22 | 0.234516 | -0.768973 | 0.8636 |
 | 2026-11 | 20 | -1.727680 | -2.237965 | 1.0000 |
-| 2026-12 | 8 | -1.840937 | -1.998060 | 1.0000 |
+| 2026-12 | 9 | -1.806406 | -1.998060 | 1.0000 |
 
 ### Worst 10 rolling windows
 
@@ -116,9 +116,9 @@ The volatility target was the only overlay that acted continuously (vol_scale be
 
 ## 3. Overlap with the published folds' Cycle-923 buckets
 
-Each rolling window is mapped onto the published walk-forward fold that contains its end date (the latest-starting fold when two overlap) and inherits that fold's Cycle-923 bucket labels. 289 of 425 windows fall inside a published fold's test window (folds [47, 48]); 136 fall outside every fold -- the last published fold (#48) ends its test window on 2026-05-28 -- and 169 windows fall inside two folds.
+Each rolling window is mapped onto the published walk-forward fold that contains its end date (the latest-starting fold when two overlap) and inherits that fold's Cycle-923 bucket labels. 289 of 426 windows fall inside a published fold's test window (folds [47, 48]); 137 fall outside every fold -- the last published fold (#48) ends its test window on 2026-05-28 -- and 169 windows fall inside two folds.
 
-**Reading the two tests together.** The permutation p-value shuffles the bucket labels across the 425 windows and therefore treats them as independent observations; consecutive rolling windows overlap by 62 sessions, so that p-value is anticonservative by construction. The moving-block bootstrap CI on the bucket gap is the dependence-aware test and is the one the verdict uses.
+**Reading the two tests together.** The permutation p-value shuffles the bucket labels across the 426 windows and therefore treats them as independent observations; consecutive rolling windows overlap by 62 sessions, so that p-value is anticonservative by construction. The moving-block bootstrap CI on the bucket gap is the dependence-aware test and is the one the verdict uses.
 
 ### F1 calendar phase (published fold parity)
 
@@ -126,7 +126,7 @@ Each rolling window is mapped onto the published walk-forward fold that contains
 |---|---|---|---|---|
 | phase_A | 47 | 0.228400 | -0.282805 | 0.7872 |
 | phase_B | 242 | 3.147431 | 3.295418 | 0.0165 |
-| no_fold | 136 | 0.182332 | 0.231586 | 0.7132 |
+| no_fold | 137 | 0.169833 | 0.229443 | 0.7153 |
 
 - Dispersion share (eta^2) over the 289 covered windows: 0.353830; permutation p-value (10000 permutations, seed 925): **0.000100**
 - Bucket gap (phase_A - phase_B): -2.919032; moving-block bootstrap 95% CI [-4.506950, +1.061537] -- includes zero
@@ -138,7 +138,7 @@ Each rolling window is mapped onto the published walk-forward fold that contains
 |---|---|---|---|---|
 | risk_on | 289 | 2.672710 | 2.943380 | 0.1419 |
 | risk_off | 0 | not estimable (bucket absent in the record period) | - | - |
-| no_fold | 136 | 0.182332 | 0.231586 | 0.7132 |
+| no_fold | 137 | 0.169833 | 0.229443 | 0.7153 |
 
 - **This family is one-sided inside the committed record**: only one of its buckets occurs, so its bucket gap is **not estimable** from this record (the absence is reported, not imputed).
 
@@ -152,7 +152,7 @@ Each rolling window is mapped onto the published walk-forward fold that contains
 |---|---|---|---|---|
 | up | 289 | 2.672710 | 2.943380 | 0.1419 |
 | down | 0 | not estimable (bucket absent in the record period) | - | - |
-| no_fold | 136 | 0.182332 | 0.231586 | 0.7132 |
+| no_fold | 137 | 0.169833 | 0.229443 | 0.7153 |
 
 - **This family is one-sided inside the committed record**: only one of its buckets occurs, so its bucket gap is **not estimable** from this record (the absence is reported, not imputed).
 
@@ -167,7 +167,7 @@ Each rolling window is mapped onto the published walk-forward fold that contains
 | low_vol | 242 | 3.147431 | 3.295418 | 0.0165 |
 | med_vol | 47 | 0.228400 | -0.282805 | 0.7872 |
 | high_vol | 0 | not estimable (bucket absent in the record period) | - | - |
-| no_fold | 136 | 0.182332 | 0.231586 | 0.7132 |
+| no_fold | 137 | 0.169833 | 0.229443 | 0.7153 |
 
 - Dispersion share (eta^2) over the 289 covered windows: 0.353830; permutation p-value (10000 permutations, seed 925): **0.000100**
 - Bucket gap (low_vol - med_vol): +2.919032; moving-block bootstrap 95% CI [-1.061537, +4.506950] -- includes zero
@@ -179,10 +179,10 @@ Spearman rank correlations between the rolling 63d Sharpe and window-level obser
 
 | State variable | Windows | Spearman rho | 95% CI | Excludes zero |
 |---|---|---|---|---|
-| spy_ret_12m | 404 | 0.0126 | [-0.3817, +0.5653] | no |
-| spy_rv_63 | 404 | -0.3862 | [-0.6403, +0.3814] | no |
-| spy_sma_gap | 404 | 0.4642 | [-0.1887, +0.7116] | no |
-| strategy_window_realised_vol | 425 | -0.1579 | [-0.7007, +0.3273] | no |
+| spy_ret_12m | 404 | 0.0126 | [-0.4005, +0.5628] | no |
+| spy_rv_63 | 404 | -0.3862 | [-0.6408, +0.3706] | no |
+| spy_sma_gap | 404 | 0.4642 | [-0.1889, +0.7122] | no |
+| strategy_window_realised_vol | 426 | -0.1583 | [-0.7032, +0.3116] | no |
 
 ## 5. Isolated overlay counterfactuals (scratch paths, no production change)
 
@@ -212,43 +212,43 @@ The committed overlay sets the exposure of session *t* from a realised-volatilit
 
 | Quantity | Same-session estimate (committed) | Estimate lagged 1 session |
 |---|---|---|
-| Committed-record Sharpe | 1.482496 | 1.410227 |
+| Committed-record Sharpe | 1.480966 | 1.410227 |
 | Committed-record return sum | +0.280834 | +0.268943 |
-| Trailing 63d Sharpe | -1.792124 | -1.621363 |
+| Trailing 63d Sharpe | -1.530155 | -1.621363 |
 | vol_scale range on the record | [0.4373, 1.0000] | [0.4373, 1.0000] |
 
 This is a **measurement** finding, not a fix: lagging the estimate makes the failing window slightly worse, so it is not the cause of the gate failure, and it changes every published artifact of the candidate.
 
 ## 6. Verdict
 
-**1. The failing gate value is a tail state of the record's own rolling-window distribution, not a new level.** The trailing 63-session Sharpe -1.792124 sits at the 4.24% percentile of the 425 rolling windows the record has produced; the gate passes in 67.53% of them (bootstrap 95% CI [51.53%, 87.53%]). The current failing run covers 2026-10-12 .. 2026-12-10 (43 window(s)), and the record has produced longer failing runs before (the longest: 43 windows).
+**1. The failing gate value is a tail state of the record's own rolling-window distribution, not a new level.** The trailing 63-session Sharpe -1.530155 sits at the 5.40% percentile of the 426 rolling windows the record has produced; the gate passes in 67.37% of them (bootstrap 95% CI [51.41%, 87.33%]). The current failing run covers 2026-10-12 .. 2026-12-11 (44 window(s)), and the record has produced longer failing runs before (the longest: 44 windows).
 
 **2. The weakness does not cluster in any published observable-state bucket.** The families F2_spy_trend_state, F3_spy_12m_return_sign are one-sided inside the record period (the risk-off / down-trend / high-volatility states that Cycle 923 flagged never occur in the committed record), so their bucket gaps are **not estimable** from this record and are reported as absent rather than imputed; the two-sided F1_calendar_phase, F4_train_63d_realvol_tercile partition the record identically (the published folds that cover it are contiguous in time), i.e. they are a time split of the record rather than an independent state, and their bucket gap CI includes zero. The apparent concentration is therefore consistent with sampling noise at this record's effective sample size -- the same conclusion Cycle 924 reached for the fold-level buckets.
 
-**3. No permitted change clears the gate.** The strongest isolated overlay variant (`V1_no_vol_target`, volatility target disabled (vol_scale == 1)) lifts the trailing window from -1.792124 to -1.323347, still far below the 0.9 gate, and every other variant is below that. The weakness is an overlay-timing outcome -- the volatility target de-risks into the high-volatility sessions that dominate the window -- not evidence that the momentum edge has decayed, and not something a threshold, universe, cost-model or parameter change may fix.
+**3. No permitted change clears the gate.** The strongest isolated overlay variant (`V1_no_vol_target`, volatility target disabled (vol_scale == 1)) lifts the trailing window from -1.530155 to -1.323347, still far below the 0.9 gate, and every other variant is below that. The weakness is an overlay-timing outcome -- the volatility target de-risks into the high-volatility sessions that dominate the window -- not evidence that the momentum edge has decayed, and not something a threshold, universe, cost-model or parameter change may fix.
 
 **4. The gate is a symptom, not the binding constraint.** Per Cycle 866, clearing `rolling_63d_sharpe` alone cannot yield GO on this record: the PSR gate is decisive and the decision stays NO-GO (failed gates: rolling_63d_sharpe, psr).
 
-**5. Separate measurement defect found and quantified (not a fix).** The volatility estimate sets session t's exposure from a trailing window that includes session t itself (same-session feedback, in `research/run_cycle6.py`, `src/simulation/engine.py` and `src/evaluation/risk.py`). Lagging the estimate one session changes the committed record's Sharpe from 1.482496 to 1.410227, the full-path Sharpe from 1.476044 to 1.400029 and the failing window from -1.792124 to -1.621363: it makes the failing window slightly worse, so it is **not** the cause of the gate failure, but it does flatter the published Sharpe statistics of this candidate (the headline walk-forward mean moves the other way only because of the one numerical-artifact fold documented in section 5). It is handed off as a separate, explicitly scoped re-derivation task -- **no production code is changed by this cycle**.
+**5. Separate measurement defect found and quantified (not a fix).** The volatility estimate sets session t's exposure from a trailing window that includes session t itself (same-session feedback, in `research/run_cycle6.py`, `src/simulation/engine.py` and `src/evaluation/risk.py`). Lagging the estimate one session changes the committed record's Sharpe from 1.480966 to 1.410227, the full-path Sharpe from 1.476044 to 1.400029 and the failing window from -1.530155 to -1.621363: it makes the failing window slightly worse, so it is **not** the cause of the gate failure, but it does flatter the published Sharpe statistics of this candidate (the headline walk-forward mean moves the other way only because of the one numerical-artifact fold documented in section 5). It is handed off as a separate, explicitly scoped re-derivation task -- **no production code is changed by this cycle**.
 
 ## 7. Checks
 
-- [committed_record_loaded]: PASS (observed: 487 sessions, expected: > 63 sessions)
+- [committed_record_loaded]: PASS (observed: 488 sessions, expected: > 63 sessions)
 - [gate_threshold_read_from_config]: PASS (observed: 0.9, expected: 0.9)
-- [trailing_63d_sharpe_matches_stored_drift_flag]: PASS (observed: -1.792123880750 vs stored -1.7921238807495885, expected: )
-- [trailing_63d_sharpe_matches_production_gate_table]: PASS (observed: production -1.792123880750, expected: )
+- [trailing_63d_sharpe_matches_stored_drift_flag]: PASS (observed: -1.530155061432 vs stored -1.5301550614322148, expected: )
+- [trailing_63d_sharpe_matches_production_gate_table]: PASS (observed: production -1.530155061432, expected: )
 - [local_baseline_path_bit_identical_to_run_cycle6_overlay]: PASS (observed: max |diff| = 0.000e+00, expected: 0.0 (bit-identical))
 - [offline_path_reproduces_every_committed_session]: PASS (observed: max |diff| = 5.421e-20 over 466 sessions, expected: <= 1e-12)
 - [offline_path_reproduces_trailing_63d_sharpe]: PASS (observed: -1.439416898299 vs -1.439416898299, expected: )
-- [committed_record_run_history_matches_the_session_count]: PASS (observed: 487 entries, expected: 487)
-- [rolling_window_count]: PASS (observed: 425 windows, expected: 425)
-- [rolling_series_last_value_matches_production_sharpe]: PASS (observed: -1.792123880750, expected: )
+- [committed_record_run_history_matches_the_session_count]: PASS (observed: 488 entries, expected: 488)
+- [rolling_window_count]: PASS (observed: 426 windows, expected: 426)
+- [rolling_series_last_value_matches_production_sharpe]: PASS (observed: -1.530155061432, expected: )
 - [bootstrap_is_deterministic]: PASS (observed: 2000 resamples, seed 925, expected: fixed seed)
 - [published_fold_buckets_reused_from_cycle_923]: PASS (observed: 48 folds, expected: 48 folds)
-- [bucket_family_F1_calendar_phase_absent_buckets_are_reported_not_estimable]: PASS (observed: n=[47, 242, 136], expected: every bucket either has windows or is reported as not estimable)
-- [bucket_family_F2_spy_trend_state_absent_buckets_are_reported_not_estimable]: PASS (observed: n=[289, 0, 136], expected: every bucket either has windows or is reported as not estimable)
-- [bucket_family_F3_spy_12m_return_sign_absent_buckets_are_reported_not_estimable]: PASS (observed: n=[289, 0, 136], expected: every bucket either has windows or is reported as not estimable)
-- [bucket_family_F4_train_63d_realvol_tercile_absent_buckets_are_reported_not_estimable]: PASS (observed: n=[242, 47, 0, 136], expected: every bucket either has windows or is reported as not estimable)
+- [bucket_family_F1_calendar_phase_absent_buckets_are_reported_not_estimable]: PASS (observed: n=[47, 242, 137], expected: every bucket either has windows or is reported as not estimable)
+- [bucket_family_F2_spy_trend_state_absent_buckets_are_reported_not_estimable]: PASS (observed: n=[289, 0, 137], expected: every bucket either has windows or is reported as not estimable)
+- [bucket_family_F3_spy_12m_return_sign_absent_buckets_are_reported_not_estimable]: PASS (observed: n=[289, 0, 137], expected: every bucket either has windows or is reported as not estimable)
+- [bucket_family_F4_train_63d_realvol_tercile_absent_buckets_are_reported_not_estimable]: PASS (observed: n=[242, 47, 0, 137], expected: every bucket either has windows or is reported as not estimable)
 - [counterfactual_baseline_reproduces_the_published_walk_forward]: PASS (observed: 0.947307, expected: 0.947307 (published))
 - [drawdown_control_contributes_exactly_zero_on_this_record]: PASS (observed: V3 == V0 on the record, expected: )
 - [no_counterfactual_variant_clears_the_rolling_gate]: PASS (observed: V0_baseline=-1.4394, V1_no_vol_target=-1.3233, V2_vol_estimate_lagged_1d=-1.6214, V3_no_drawdown_control=-1.4394, V4_no_overlay=-1.3233, expected: every variant below the 0.9 gate)
@@ -280,7 +280,7 @@ git status --porcelain data/ config/
     {
       "expected": "> 63 sessions",
       "name": "committed_record_loaded",
-      "observed": "487 sessions",
+      "observed": "488 sessions",
       "pass": true
     },
     {
@@ -292,13 +292,13 @@ git status --porcelain data/ config/
     {
       "expected": "",
       "name": "trailing_63d_sharpe_matches_stored_drift_flag",
-      "observed": "-1.792123880750 vs stored -1.7921238807495885",
+      "observed": "-1.530155061432 vs stored -1.5301550614322148",
       "pass": true
     },
     {
       "expected": "",
       "name": "trailing_63d_sharpe_matches_production_gate_table",
-      "observed": "production -1.792123880750",
+      "observed": "production -1.530155061432",
       "pass": true
     },
     {
@@ -320,21 +320,21 @@ git status --porcelain data/ config/
       "pass": true
     },
     {
-      "expected": "487",
+      "expected": "488",
       "name": "committed_record_run_history_matches_the_session_count",
-      "observed": "487 entries",
+      "observed": "488 entries",
       "pass": true
     },
     {
-      "expected": "425",
+      "expected": "426",
       "name": "rolling_window_count",
-      "observed": "425 windows",
+      "observed": "426 windows",
       "pass": true
     },
     {
       "expected": "",
       "name": "rolling_series_last_value_matches_production_sharpe",
-      "observed": "-1.792123880750",
+      "observed": "-1.530155061432",
       "pass": true
     },
     {
@@ -352,25 +352,25 @@ git status --porcelain data/ config/
     {
       "expected": "every bucket either has windows or is reported as not estimable",
       "name": "bucket_family_F1_calendar_phase_absent_buckets_are_reported_not_estimable",
-      "observed": "n=[47, 242, 136]",
+      "observed": "n=[47, 242, 137]",
       "pass": true
     },
     {
       "expected": "every bucket either has windows or is reported as not estimable",
       "name": "bucket_family_F2_spy_trend_state_absent_buckets_are_reported_not_estimable",
-      "observed": "n=[289, 0, 136]",
+      "observed": "n=[289, 0, 137]",
       "pass": true
     },
     {
       "expected": "every bucket either has windows or is reported as not estimable",
       "name": "bucket_family_F3_spy_12m_return_sign_absent_buckets_are_reported_not_estimable",
-      "observed": "n=[289, 0, 136]",
+      "observed": "n=[289, 0, 137]",
       "pass": true
     },
     {
       "expected": "every bucket either has windows or is reported as not estimable",
       "name": "bucket_family_F4_train_63d_realvol_tercile_absent_buckets_are_reported_not_estimable",
-      "observed": "n=[242, 47, 0, 136]",
+      "observed": "n=[242, 47, 0, 137]",
       "pass": true
     },
     {
@@ -413,8 +413,8 @@ git status --porcelain data/ config/
   "correlations": [
     {
       "ci95": [
-        -0.38170412129090847,
-        0.5653364643378802
+        -0.40048541881247895,
+        0.5627950820670892
       ],
       "excludes_zero": false,
       "n": 404,
@@ -423,8 +423,8 @@ git status --porcelain data/ config/
     },
     {
       "ci95": [
-        -0.6402763075776412,
-        0.38135822188809815
+        -0.6407751048586157,
+        0.3706480527696301
       ],
       "excludes_zero": false,
       "n": 404,
@@ -433,8 +433,8 @@ git status --porcelain data/ config/
     },
     {
       "ci95": [
-        -0.18865974199442462,
-        0.7115922575227077
+        -0.18888450811519283,
+        0.712225536484117
       ],
       "excludes_zero": false,
       "n": 404,
@@ -443,37 +443,37 @@ git status --porcelain data/ config/
     },
     {
       "ci95": [
-        -0.700701379327052,
-        0.32731720730981834
+        -0.7031790359565687,
+        0.31158764635278924
       ],
       "excludes_zero": false,
-      "n": 425,
-      "spearman": -0.1578540276062591,
+      "n": 426,
+      "spearman": -0.15829852790804616,
       "variable": "strategy_window_realised_vol"
     }
   ],
   "cycle": "925",
   "data_source": "committed parquet cache in data/raw/ and the committed paper-trading state (fetcher never called)",
   "distribution": {
-    "base_rate": 0.6752941176470588,
+    "base_rate": 0.6737089201877934,
     "base_rate_ci95": [
-      0.5152941176470588,
-      0.8752941176470588
+      0.5140845070422535,
+      0.8732981220657273
     ],
-    "current": -1.792123880749589,
-    "current_failing_run": 43,
+    "current": -1.530155061432216,
+    "current_failing_run": 44,
     "current_failing_run_detail": {
       "first_window_end": "2026-10-12",
-      "last_window_end": "2026-12-10",
-      "length": 43
+      "last_window_end": "2026-12-11",
+      "length": 44
     },
-    "current_percentile_rank": 0.042352941176470586,
+    "current_percentile_rank": 0.0539906103286385,
     "current_rank_ci95": [
-      0.023529411764705882,
-      0.9858823529411764
+      0.02112676056338028,
+      0.9836267605633799
     ],
     "failing_runs": [
-      43,
+      44,
       36,
       25,
       11,
@@ -538,28 +538,28 @@ git status --porcelain data/ config/
       },
       {
         "first_window_end": "2026-10-12",
-        "last_window_end": "2026-12-10",
-        "length": 43
+        "last_window_end": "2026-12-11",
+        "length": 44
       }
     ],
     "last_passing_window_end": "2026-10-09",
     "max": 6.14406336732776,
-    "mean": 1.8757891921058254,
-    "median": 1.7569514020092043,
+    "mean": 1.8677940178017456,
+    "median": 1.7533844396057323,
     "min": -2.2379649609922145,
-    "n_fail": 138,
+    "n_fail": 139,
     "n_pass": 287,
-    "n_windows": 425,
-    "p05": -1.570035792504265,
-    "p10": -0.901100092368996,
-    "p25": 0.3077309893835023,
-    "p75": 3.5437884397337727,
-    "p90": 4.525777279715854,
+    "n_windows": 426,
+    "p05": -1.5763344292692991,
+    "p10": -0.9331770756091717,
+    "p25": 0.27902933012341147,
+    "p75": 3.5430474786793384,
+    "p90": 4.524875738776329,
     "recovery_lag_max": 36,
     "recovery_lag_mean": 11.926315789473684,
     "recovery_lag_median": 9.0,
-    "std": 2.0164801011295035,
-    "windows_since_last_pass": 43
+    "std": 2.0208551669142816,
+    "windows_since_last_pass": 44
   },
   "families": {
     "F1_calendar_phase": {
@@ -588,10 +588,10 @@ git status --porcelain data/ config/
         {
           "bucket": "no_fold",
           "estimable": true,
-          "fail_rate": 0.7132352941176471,
-          "mean_rolling_sharpe": 0.18233246599517763,
-          "median_rolling_sharpe": 0.23158592869293976,
-          "n": 136
+          "fail_rate": 0.7153284671532847,
+          "mean_rolling_sharpe": 0.1698325570358536,
+          "median_rolling_sharpe": 0.2294429285704933,
+          "n": 137
         }
       ],
       "dispersion_share": 0.35383012261975,
@@ -629,10 +629,10 @@ git status --porcelain data/ config/
         {
           "bucket": "no_fold",
           "estimable": true,
-          "fail_rate": 0.7132352941176471,
-          "mean_rolling_sharpe": 0.18233246599517763,
-          "median_rolling_sharpe": 0.23158592869293976,
-          "n": 136
+          "fail_rate": 0.7153284671532847,
+          "mean_rolling_sharpe": 0.1698325570358536,
+          "median_rolling_sharpe": 0.2294429285704933,
+          "n": 137
         }
       ],
       "dispersion_share": 0.0,
@@ -670,10 +670,10 @@ git status --porcelain data/ config/
         {
           "bucket": "no_fold",
           "estimable": true,
-          "fail_rate": 0.7132352941176471,
-          "mean_rolling_sharpe": 0.18233246599517763,
-          "median_rolling_sharpe": 0.23158592869293976,
-          "n": 136
+          "fail_rate": 0.7153284671532847,
+          "mean_rolling_sharpe": 0.1698325570358536,
+          "median_rolling_sharpe": 0.2294429285704933,
+          "n": 137
         }
       ],
       "dispersion_share": 0.0,
@@ -719,10 +719,10 @@ git status --porcelain data/ config/
         {
           "bucket": "no_fold",
           "estimable": true,
-          "fail_rate": 0.7132352941176471,
-          "mean_rolling_sharpe": 0.18233246599517763,
-          "median_rolling_sharpe": 0.23158592869293976,
-          "n": 136
+          "fail_rate": 0.7153284671532847,
+          "mean_rolling_sharpe": 0.1698325570358536,
+          "median_rolling_sharpe": 0.2294429285704933,
+          "n": 137
         }
       ],
       "dispersion_share": 0.35383012261975,
@@ -801,7 +801,7 @@ git status --porcelain data/ config/
   "fold_overlap": {
     "n_windows_in_two_folds": 169,
     "n_windows_with_a_fold": 289,
-    "n_windows_without_a_fold": 136
+    "n_windows_without_a_fold": 137
   },
   "fold_structure": {
     "folds_covering_the_record": [
@@ -957,10 +957,10 @@ git status --porcelain data/ config/
     },
     {
       "fail_rate": 1.0,
-      "mean_rolling_sharpe": -1.8409368442170702,
+      "mean_rolling_sharpe": -1.806405535018753,
       "min_rolling_sharpe": -1.9980603810404631,
       "month": "2026-12",
-      "n": 8
+      "n": 9
     }
   ],
   "non_overlapping": {
@@ -981,18 +981,18 @@ git status --porcelain data/ config/
   },
   "record": {
     "first_session": "2025-01-02",
-    "full_period_sharpe": 1.48249551003571,
-    "last_session": "2026-12-10",
-    "n_sessions": 487,
+    "full_period_sharpe": 1.4809656421000283,
+    "last_session": "2026-12-11",
+    "n_sessions": 488,
     "overlay_state": {
       "n_drawdown_overlay_sessions": 0,
       "n_positions_max": 4,
-      "n_positions_mean": 3.4414784394250515,
+      "n_positions_mean": 3.4344262295081966,
       "n_positions_min": 0,
-      "n_risk_off_sessions": 68,
-      "n_run_history": 487,
+      "n_risk_off_sessions": 69,
+      "n_run_history": 488,
       "vol_scale_max": 1.0,
-      "vol_scale_mean": 0.7379882407331251,
+      "vol_scale_mean": 0.7375746262380934,
       "vol_scale_min": 0.43731674589035896
     },
     "production_decision": "NO-GO",
@@ -1000,15 +1000,15 @@ git status --porcelain data/ config/
       "rolling_63d_sharpe",
       "psr"
     ],
-    "stored_drift_flag": -1.7921238807495885,
-    "trailing_63d_sharpe": -1.7921238807495885
+    "stored_drift_flag": -1.5301550614322148,
+    "trailing_63d_sharpe": -1.5301550614322148
   },
   "same_session_feedback": {
     "record_return_sum_base": 0.2808335704144579,
     "record_return_sum_lagged": 0.2689425288005978,
-    "record_sharpe_base": 1.48249551003571,
+    "record_sharpe_base": 1.4809656421000283,
     "record_sharpe_lagged": 1.4102271780414941,
-    "trailing_63d_base": -1.7921238807495885,
+    "trailing_63d_base": -1.5301550614322148,
     "trailing_63d_lagged": -1.6213634935218275,
     "vol_scale_base_max": 1.0,
     "vol_scale_base_min": 0.43731674589035896,
@@ -1138,7 +1138,7 @@ git status --porcelain data/ config/
       "wf_worst_fold_test_start": "2008-01-22"
     }
   },
-  "verdict": "**1. The failing gate value is a tail state of the record's own rolling-window distribution, not a new level.** The trailing 63-session Sharpe -1.792124 sits at the 4.24% percentile of the 425 rolling windows the record has produced; the gate passes in 67.53% of them (bootstrap 95% CI [51.53%, 87.53%]). The current failing run covers 2026-10-12 .. 2026-12-10 (43 window(s)), and the record has produced longer failing runs before (the longest: 43 windows).\n\n**2. The weakness does not cluster in any published observable-state bucket.** The families F2_spy_trend_state, F3_spy_12m_return_sign are one-sided inside the record period (the risk-off / down-trend / high-volatility states that Cycle 923 flagged never occur in the committed record), so their bucket gaps are **not estimable** from this record and are reported as absent rather than imputed; the two-sided F1_calendar_phase, F4_train_63d_realvol_tercile partition the record identically (the published folds that cover it are contiguous in time), i.e. they are a time split of the record rather than an independent state, and their bucket gap CI includes zero. The apparent concentration is therefore consistent with sampling noise at this record's effective sample size -- the same conclusion Cycle 924 reached for the fold-level buckets.\n\n**3. No permitted change clears the gate.** The strongest isolated overlay variant (`V1_no_vol_target`, volatility target disabled (vol_scale == 1)) lifts the trailing window from -1.792124 to -1.323347, still far below the 0.9 gate, and every other variant is below that. The weakness is an overlay-timing outcome -- the volatility target de-risks into the high-volatility sessions that dominate the window -- not evidence that the momentum edge has decayed, and not something a threshold, universe, cost-model or parameter change may fix.\n\n**4. The gate is a symptom, not the binding constraint.** Per Cycle 866, clearing `rolling_63d_sharpe` alone cannot yield GO on this record: the PSR gate is decisive and the decision stays NO-GO (failed gates: rolling_63d_sharpe, psr).\n\n**5. Separate measurement defect found and quantified (not a fix).** The volatility estimate sets session t's exposure from a trailing window that includes session t itself (same-session feedback, in `research/run_cycle6.py`, `src/simulation/engine.py` and `src/evaluation/risk.py`). Lagging the estimate one session changes the committed record's Sharpe from 1.482496 to 1.410227, the full-path Sharpe from 1.476044 to 1.400029 and the failing window from -1.792124 to -1.621363: it makes the failing window slightly worse, so it is **not** the cause of the gate failure, but it does flatter the published Sharpe statistics of this candidate (the headline walk-forward mean moves the other way only because of the one numerical-artifact fold documented in section 5). It is handed off as a separate, explicitly scoped re-derivation task -- **no production code is changed by this cycle**.",
+  "verdict": "**1. The failing gate value is a tail state of the record's own rolling-window distribution, not a new level.** The trailing 63-session Sharpe -1.530155 sits at the 5.40% percentile of the 426 rolling windows the record has produced; the gate passes in 67.37% of them (bootstrap 95% CI [51.41%, 87.33%]). The current failing run covers 2026-10-12 .. 2026-12-11 (44 window(s)), and the record has produced longer failing runs before (the longest: 44 windows).\n\n**2. The weakness does not cluster in any published observable-state bucket.** The families F2_spy_trend_state, F3_spy_12m_return_sign are one-sided inside the record period (the risk-off / down-trend / high-volatility states that Cycle 923 flagged never occur in the committed record), so their bucket gaps are **not estimable** from this record and are reported as absent rather than imputed; the two-sided F1_calendar_phase, F4_train_63d_realvol_tercile partition the record identically (the published folds that cover it are contiguous in time), i.e. they are a time split of the record rather than an independent state, and their bucket gap CI includes zero. The apparent concentration is therefore consistent with sampling noise at this record's effective sample size -- the same conclusion Cycle 924 reached for the fold-level buckets.\n\n**3. No permitted change clears the gate.** The strongest isolated overlay variant (`V1_no_vol_target`, volatility target disabled (vol_scale == 1)) lifts the trailing window from -1.530155 to -1.323347, still far below the 0.9 gate, and every other variant is below that. The weakness is an overlay-timing outcome -- the volatility target de-risks into the high-volatility sessions that dominate the window -- not evidence that the momentum edge has decayed, and not something a threshold, universe, cost-model or parameter change may fix.\n\n**4. The gate is a symptom, not the binding constraint.** Per Cycle 866, clearing `rolling_63d_sharpe` alone cannot yield GO on this record: the PSR gate is decisive and the decision stays NO-GO (failed gates: rolling_63d_sharpe, psr).\n\n**5. Separate measurement defect found and quantified (not a fix).** The volatility estimate sets session t's exposure from a trailing window that includes session t itself (same-session feedback, in `research/run_cycle6.py`, `src/simulation/engine.py` and `src/evaluation/risk.py`). Lagging the estimate one session changes the committed record's Sharpe from 1.480966 to 1.410227, the full-path Sharpe from 1.476044 to 1.400029 and the failing window from -1.530155 to -1.621363: it makes the failing window slightly worse, so it is **not** the cause of the gate failure, but it does flatter the published Sharpe statistics of this candidate (the headline walk-forward mean moves the other way only because of the one numerical-artifact fold documented in section 5). It is handed off as a separate, explicitly scoped re-derivation task -- **no production code is changed by this cycle**.",
   "worst_windows": [
     {
       "rolling_sharpe": -2.2379649609922145,

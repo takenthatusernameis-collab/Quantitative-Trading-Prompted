@@ -97,13 +97,13 @@ PSR settings (the repository's own): `n_bootstrap=1000`, `block_size=22`, `seed=
 
 | Gate | Published record | Corrected record | Threshold |
 |---|---|---|---|
-| `track_record_length` | 487.000000 | 466.000000 | >= 126 |
-| `full_period_sharpe` | 1.482496 | 1.410227 | >= 0.9 |
-| `rolling_63d_sharpe` | -1.792124 | -1.621363 | >= 0.9 |
+| `track_record_length` | 488.000000 | 466.000000 | >= 126 |
+| `full_period_sharpe` | 1.480966 | 1.410227 | >= 0.9 |
+| `rolling_63d_sharpe` | -1.530155 | -1.621363 | >= 0.9 |
 | `max_drawdown` | -0.065625 | -0.078141 | >= -0.15 |
 | `rolling_63d_max_dd` | -0.065445 | -0.073811 | >= -0.15 |
 | `regime_flips` | 9.000000 | 9.000000 | >= 1 |
-| `psr` | 0.537235 | 0.495713 | >= 0.95 |
+| `psr` | 0.536101 | 0.495713 | >= 0.95 |
 | **decision** | **NO-GO** | **NO-GO** | failed gates: rolling_63d_sharpe, psr |
 
 The corrected record's gate table is computed by the production code (`src/simulation/evaluation.py::evaluate_go_no_go`) on the corrected return series with the committed configuration; only the return series and the dates are substituted, because the promotion gates consume only the returns, the dates, the run-history turnover and the run-history regime exposure.
@@ -144,16 +144,17 @@ The published test-period reference **1.417752** is reproduced together with all
 
 ### 5.2 Committed artefacts that quote the affected statistics
 
-Measured by searching the committed tree for the published numeric markers, so the inventory cannot drift from the repository's content: 90 distinct committed files quote at least one of them.
+Measured by searching the committed tree for the published numeric markers, so the inventory cannot drift from the repository's content: 91 distinct committed files quote at least one of them.
 
 | Marker | Statistic | Committed files quoting it |
 |---|---|---|
-| `0.9473` | published 48-fold walk-forward mean OOS Sharpe | 72 |
+| `0.9473` | published 48-fold walk-forward mean OOS Sharpe | 73 |
 | `1.771084` | committed record's canonical Sharpe | 7 |
 | `-2.120279` | committed record's trailing 63-session Sharpe (drift flag) | 17 |
 | `1.486941` | full-path Sharpe of the committed record's path | 5 |
 
 - `0.9473` (published 48-fold walk-forward mean OOS Sharpe):
+  - `README.md`
   - `config/simulation_candidate_001.yaml`
   - `research/cost_admissibility_screen.py`
   - `research/cost_gate_break_even_audit.py`
@@ -286,9 +287,9 @@ The same-session estimate is a point-in-time error in the live path, so a new li
 
 ## 8. Checks
 
-- [committed_record_loaded]: PASS (observed: 487 sessions (last 2026-12-10), expected: >= 126 sessions)
-- [committed_record_series_are_length_consistent]: PASS (observed: returns 487, dates 487, run_history 487, expected: all equal)
-- [excluded_sessions_are_only_the_post_cache_tail]: PASS (observed: 21 excluded session(s) after cache end 2026-11-10: ['2026-11-11', '2026-11-12', '2026-11-13', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-27', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'], expected: every excluded date strictly after the cache's last session)
+- [committed_record_loaded]: PASS (observed: 488 sessions (last 2026-12-11), expected: >= 126 sessions)
+- [committed_record_series_are_length_consistent]: PASS (observed: returns 488, dates 488, run_history 488, expected: all equal)
+- [excluded_sessions_are_only_the_post_cache_tail]: PASS (observed: 22 excluded session(s) after cache end 2026-11-10: ['2026-11-11', '2026-11-12', '2026-11-13', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-27', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'], expected: every excluded date strictly after the cache's last session)
 - [default_path_reproduces_every_committed_session]: PASS (observed: max |diff| = 5.421e-20 over 466 sessions, expected: <= 1e-12)
 - [default_research_path_is_bit_identical_to_the_pre_change_implementation]: PASS (observed: net max |diff| = 0.000e+00, weights max |diff| = 0.000e+00, expected: 0.0 (bit-identical))
 - [default_simulation_path_is_bit_identical_to_the_pre_change_implementation]: PASS (observed: weights max |diff| = 0.000e+00, vol_scale max |diff| = 0.000e+00, expected: 0.0 (bit-identical))
@@ -423,6 +424,7 @@ git status --porcelain data/ config/
       {
         "description": "published 48-fold walk-forward mean OOS Sharpe",
         "files": [
+          "README.md",
           "config/simulation_candidate_001.yaml",
           "research/cost_admissibility_screen.py",
           "research/cost_gate_break_even_audit.py",
@@ -497,7 +499,7 @@ git status --porcelain data/ config/
           "research/tsmomentum_walkforward_mean_robustness_audit.py"
         ],
         "marker": "0.9473",
-        "n_files": 72
+        "n_files": 73
       },
       {
         "description": "committed record's canonical Sharpe",
@@ -550,26 +552,26 @@ git status --porcelain data/ config/
         "n_files": 5
       }
     ],
-    "n_distinct_affected_files": 90
+    "n_distinct_affected_files": 91
   },
   "candidate": "tsmomentum_spytrend_001",
   "checks": [
     {
       "expected": ">= 126 sessions",
       "name": "committed_record_loaded",
-      "observed": "487 sessions (last 2026-12-10)",
+      "observed": "488 sessions (last 2026-12-11)",
       "pass": true
     },
     {
       "expected": "all equal",
       "name": "committed_record_series_are_length_consistent",
-      "observed": "returns 487, dates 487, run_history 487",
+      "observed": "returns 488, dates 488, run_history 488",
       "pass": true
     },
     {
       "expected": "every excluded date strictly after the cache's last session",
       "name": "excluded_sessions_are_only_the_post_cache_tail",
-      "observed": "21 excluded session(s) after cache end 2026-11-10: ['2026-11-11', '2026-11-12', '2026-11-13', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-27', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10']",
+      "observed": "22 excluded session(s) after cache end 2026-11-10: ['2026-11-11', '2026-11-12', '2026-11-13', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-27', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11']",
       "pass": true
     },
     {
@@ -795,15 +797,15 @@ git status --porcelain data/ config/
         "psr"
       ],
       "gates": {
-        "full_period_sharpe": 1.48249551003571,
+        "full_period_sharpe": 1.4809656421000283,
         "max_drawdown": -0.06562469374042079,
-        "psr": 0.5372349899046083,
+        "psr": 0.5361008054285488,
         "regime_flips": 9.0,
         "rolling_63d_max_dd": -0.06544463769225417,
-        "rolling_63d_sharpe": -1.7921238807495885,
-        "track_record_length": 487.0
+        "rolling_63d_sharpe": -1.5301550614322148,
+        "track_record_length": 488.0
       },
-      "psr_normal": 0.5372349899046083
+      "psr_normal": 0.5361008054285488
     },
     "psr_settings": {
       "block_size": 22,
@@ -888,7 +890,7 @@ git status --porcelain data/ config/
     "name": "lag_vol_estimate",
     "semantics": "When True the realised-volatility estimate for session t is computed from sessions up to and including t-1 only (no same-session feedback). When False (the default) the trailing 63-session window includes session t, which is the committed behaviour."
   },
-  "verdict": "**1. The defect is real, quantified and now correctable, but it is not a cause of the gate failure and it does not rescue anything.** The same-session volatility estimate (session *t*'s own return moves session *t*'s exposure) is present in the published research path, in the shared simulation / live paper-trading path and in both overlay helpers of `src/evaluation/risk.py`. With the estimate lagged one session the committed record's canonical Sharpe moves from 1.583075 to 1.410227, its trailing 63-session Sharpe from -1.439417 to -1.621363 and its PSR against the fixed backtest baseline 1.4178 from 0.592754 to 0.495713. The corrected path is **worse on every record-level statistic** and the promotion decision stays **NO-GO** (failed gates: rolling_63d_sharpe, psr).\n\n**2. The corrected 48-fold walk-forward mean looks better only because a numerical artefact disappears.** On the default path the published mean OOS Sharpe is 0.947307 and it contains one pathological fold (fold 12, -21.829879: 242 of 244 flat sessions, so the backtest-scale estimator divides a near-zero numerator by a near-zero dispersion, Cycle 925 section 5). Excluding that fold the default path's mean is 1.431928. On the corrected path the same segment is entirely flat, so the estimator returns 0.000000 instead of a pathology, the mean over all 48 folds is 1.318605, and the strictest comparable statistic - both paths with fold 12 excluded - is **lower** on the corrected path (1.346660 vs 1.431928); excluding each path's own worst fold it is also lower (1.357135 vs 1.431928). The corrected path is not a recovery, and the higher headline mean must never be quoted without the fold-level table.\n\n**3. The default path is unchanged, bit-for-bit.** The opt-in switch (`lag_vol_estimate`, default off) is available in all three code paths; every default-path comparison in this report is a max |diff| of exactly 0.0 against a frozen copy of the pre-change implementation (research path, simulation path and both risk-overlay helpers). No gate, threshold, universe, cost model, Sharpe convention, parameter, hypothesis or drift flag was changed, the published walk-forward record and the committed paper-trading state were **not** overwritten, and `data/` and `config/` are byte-identical before and after the run.\n\n**4. Decision recommendation: adopt only for new live paper-trading records.** The defect is a genuine point-in-time error in the **live** path (the exposure for session *t* is set with information that is only fully observable after session *t*'s close, at the price the trade is executed at), so a **new** live record must not be produced with it. But the published backtest artefacts are frozen, are quoted by 90 committed files, and the correction **lowers** every record-level statistic of the only credible candidate in the repository while leaving the decision NO-GO: adopting it everywhere would invalidate a large body of published evidence in exchange for no decision-relevant gain. The published record therefore stays as it is, and a clearly labelled successor record is the right vehicle for the corrected backtest (plan in section 7, not executed here). Two consequences must be stated. (i) A corrected live record is measured on a different path from the published backtest baseline 1.4178, so its PSR comparison against that unchanged reference is **conservative**: the corrected path's own 2018-2026 test-period Sharpe is 1.335983 against the published 1.417752. (ii) A corrected live record must be **started fresh** rather than appended to the committed one, because a record that mixes the two paths measures neither; the `track_record_length` gate needs 126 sessions, so the promotion evidence would restart from zero while the committed record stays published and NO-GO.\n\n**5. The incumbent's published verdict is unchanged.** It remains a **Credible Candidate** by its published verdict and **NO-GO** for promotion, live deployment remains unsupported, and this cycle publishes a measurement and a plan - not an edge, not a recovery and not a promotion.",
+  "verdict": "**1. The defect is real, quantified and now correctable, but it is not a cause of the gate failure and it does not rescue anything.** The same-session volatility estimate (session *t*'s own return moves session *t*'s exposure) is present in the published research path, in the shared simulation / live paper-trading path and in both overlay helpers of `src/evaluation/risk.py`. With the estimate lagged one session the committed record's canonical Sharpe moves from 1.583075 to 1.410227, its trailing 63-session Sharpe from -1.439417 to -1.621363 and its PSR against the fixed backtest baseline 1.4178 from 0.592754 to 0.495713. The corrected path is **worse on every record-level statistic** and the promotion decision stays **NO-GO** (failed gates: rolling_63d_sharpe, psr).\n\n**2. The corrected 48-fold walk-forward mean looks better only because a numerical artefact disappears.** On the default path the published mean OOS Sharpe is 0.947307 and it contains one pathological fold (fold 12, -21.829879: 242 of 244 flat sessions, so the backtest-scale estimator divides a near-zero numerator by a near-zero dispersion, Cycle 925 section 5). Excluding that fold the default path's mean is 1.431928. On the corrected path the same segment is entirely flat, so the estimator returns 0.000000 instead of a pathology, the mean over all 48 folds is 1.318605, and the strictest comparable statistic - both paths with fold 12 excluded - is **lower** on the corrected path (1.346660 vs 1.431928); excluding each path's own worst fold it is also lower (1.357135 vs 1.431928). The corrected path is not a recovery, and the higher headline mean must never be quoted without the fold-level table.\n\n**3. The default path is unchanged, bit-for-bit.** The opt-in switch (`lag_vol_estimate`, default off) is available in all three code paths; every default-path comparison in this report is a max |diff| of exactly 0.0 against a frozen copy of the pre-change implementation (research path, simulation path and both risk-overlay helpers). No gate, threshold, universe, cost model, Sharpe convention, parameter, hypothesis or drift flag was changed, the published walk-forward record and the committed paper-trading state were **not** overwritten, and `data/` and `config/` are byte-identical before and after the run.\n\n**4. Decision recommendation: adopt only for new live paper-trading records.** The defect is a genuine point-in-time error in the **live** path (the exposure for session *t* is set with information that is only fully observable after session *t*'s close, at the price the trade is executed at), so a **new** live record must not be produced with it. But the published backtest artefacts are frozen, are quoted by 91 committed files, and the correction **lowers** every record-level statistic of the only credible candidate in the repository while leaving the decision NO-GO: adopting it everywhere would invalidate a large body of published evidence in exchange for no decision-relevant gain. The published record therefore stays as it is, and a clearly labelled successor record is the right vehicle for the corrected backtest (plan in section 7, not executed here). Two consequences must be stated. (i) A corrected live record is measured on a different path from the published backtest baseline 1.4178, so its PSR comparison against that unchanged reference is **conservative**: the corrected path's own 2018-2026 test-period Sharpe is 1.335983 against the published 1.417752. (ii) A corrected live record must be **started fresh** rather than appended to the committed one, because a record that mixes the two paths measures neither; the `track_record_length` gate needs 126 sessions, so the promotion evidence would restart from zero while the committed record stays published and NO-GO.\n\n**5. The incumbent's published verdict is unchanged.** It remains a **Credible Candidate** by its published verdict and **NO-GO** for promotion, live deployment remains unsupported, and this cycle publishes a measurement and a plan - not an edge, not a recovery and not a promotion.",
   "walk_forward": {
     "corrected": {
       "artefact_fold": 12,
