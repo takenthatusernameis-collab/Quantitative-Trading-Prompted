@@ -278,3 +278,166 @@ def test_real_path_leaves_canonical_cache_untouched(real_cfg, committed_state):
         for p in sorted(raw_dir.glob("*.parquet"))
     }
     assert after == before
+
+
+def test_pinned_now_and_canonical_paths_are_frozen():
+    assert NOW == datetime(2026, 11, 5, 23, 0, tzinfo=UTC)
+    assert NOW.weekday() == 3
+    assert NOW.tzinfo is UTC
+    assert CONFIG_PATH == ROOT / "config" / "paper_trading_config.yaml"
+    assert COMMITTED_STATE_PATH == (
+        ROOT / "data" / "processed" / "paper_trading_state.yaml"
+    )
+    assert CONFIG_PATH.is_file()
+    assert COMMITTED_STATE_PATH.is_file()
+
+
+def test_tmp_cfg_overrides_only_output_report_and_state_paths(tmp_path, real_cfg):
+    before = dict(real_cfg.__dict__)
+    cfg = _tmp_cfg(real_cfg, tmp_path)
+    assert isinstance(cfg, PaperTradingConfig)
+    assert cfg.output_dir == str(tmp_path / "paper_trading")
+    assert cfg.report_path == str(tmp_path / "report.md")
+    assert cfg.state_path == str(tmp_path / "state.yaml")
+    overridden = {"output_dir", "report_path", "state_path"}
+    for key, value in before.items():
+        if key not in overridden:
+            assert cfg.__dict__[key] == value
+    assert real_cfg.__dict__ == before
+
+
+def test_tmp_cfg_rejects_str_tmp_path(tmp_path, real_cfg):
+    with pytest.raises(TypeError):
+        _tmp_cfg(real_cfg, str(tmp_path))
+
+
+def _install_fake_fetch(monkeypatch, raw_sentinel, captured):
+    def fake_fetch_universe(universe, start, end, *, raw_dir, force, append_only):
+        captured["fetch_args"] = (universe, start, end)
+        captured["fetch_kwargs"] = {
+            "raw_dir": raw_dir,
+            "force": force,
+            "append_only": append_only,
+        }
+        return raw_sentinel
+
+    def fake_complete(raw, now, *, close_hour, tz):
+        captured["complete_args"] = (raw, now)
+        captured["complete_kwargs"] = {"close_hour": close_hour, "tz": tz}
+        return "completed-sentinel"
+
+    monkeypatch.setattr(sys.modules[__name__], "fetch_universe", fake_fetch_universe)
+    monkeypatch.setattr(ext, "complete_session_view", fake_complete)
+
+
+def test_real_fetch_call_contract_with_fake_provider(monkeypatch, real_cfg):
+    captured = {}
+    raw_sentinel = object()
+    _install_fake_fetch(monkeypatch, raw_sentinel, captured)
+    fetch, cleanup = _real_fetch(real_cfg)
+    try:
+        assert fetch("2026-11-06") == "completed-sentinel"
+    finally:
+        cleanup()
+    assert captured["fetch_args"] == (
+        real_cfg.universe,
+        real_cfg.history_start,
+        "2026-11-06",
+    )
+    assert captured["fetch_kwargs"]["force"] is True
+    assert captured["fetch_kwargs"]["append_only"] is False
+    scratch = Path(captured["fetch_kwargs"]["raw_dir"])
+    assert scratch.name.startswith("test-real-ext-raw-")
+    assert not scratch.exists()
+    assert captured["complete_args"] == (raw_sentinel, NOW)
+    assert captured["complete_kwargs"]["close_hour"] == (
+        real_cfg.data_refresh_market_close_hour
+    )
+    assert captured["complete_kwargs"]["tz"] == ZoneInfo(
+        real_cfg.data_refresh_timezone
+    )
+
+
+def test_real_fetch_cleanup_removes_parquet_and_scratch_dir(monkeypatch, real_cfg):
+    captured = {}
+
+    def fake_fetch_universe(universe, start, end, *, raw_dir, force, append_only):
+        captured["raw_dir"] = raw_dir
+        Path(raw_dir, "SPY.parquet").write_bytes(b"synthetic")
+        Path(raw_dir, "QQQ.parquet").write_bytes(b"synthetic")
+        return {}
+
+    monkeypatch.setattr(sys.modules[__name__], "fetch_universe", fake_fetch_universe)
+    monkeypatch.setattr(ext, "complete_session_view", lambda *a, **k: "done")
+    fetch, cleanup = _real_fetch(real_cfg)
+    assert fetch("2026-01-01") == "done"
+    scratch = Path(captured["raw_dir"])
+    assert sorted(p.name for p in scratch.glob("*.parquet")) == [
+        "QQQ.parquet",
+        "SPY.parquet",
+    ]
+    cleanup()
+    assert not scratch.exists()
+
+
+def test_real_fetch_cleanup_empty_scratch_dir(monkeypatch, real_cfg):
+    captured = {}
+
+    def fake_fetch_universe(universe, start, end, *, raw_dir, force, append_only):
+        captured["raw_dir"] = raw_dir
+        return {}
+
+    monkeypatch.setattr(sys.modules[__name__], "fetch_universe", fake_fetch_universe)
+    monkeypatch.setattr(ext, "complete_session_view", lambda *a, **k: "done")
+    fetch, cleanup = _real_fetch(real_cfg)
+    assert fetch("2026-01-01") == "done"
+    cleanup()
+    assert not Path(captured["raw_dir"]).exists()
+
+
+def test_real_fetch_distinct_scratch_dirs_per_closure(monkeypatch, real_cfg):
+    dirs = []
+
+    def fake_fetch_universe(universe, start, end, *, raw_dir, force, append_only):
+        dirs.append(raw_dir)
+        return {}
+
+    monkeypatch.setattr(sys.modules[__name__], "fetch_universe", fake_fetch_universe)
+    monkeypatch.setattr(ext, "complete_session_view", lambda *a, **k: "done")
+    fetch_a, cleanup_a = _real_fetch(real_cfg)
+    fetch_b, cleanup_b = _real_fetch(real_cfg)
+    try:
+        assert fetch_a("2026-01-01") == "done"
+        assert fetch_b("2026-01-02") == "done"
+        assert dirs[0] != dirs[1]
+        assert all(Path(d).is_dir() for d in dirs)
+    finally:
+        cleanup_a()
+        cleanup_b()
+    assert all(not Path(d).exists() for d in dirs)
+
+
+def test_real_fetch_cleanup_deletes_parquet_before_failing_on_extra_files(
+    monkeypatch, real_cfg
+):
+    captured = {}
+
+    def fake_fetch_universe(universe, start, end, *, raw_dir, force, append_only):
+        captured["raw_dir"] = raw_dir
+        Path(raw_dir, "SPY.parquet").write_bytes(b"synthetic")
+        Path(raw_dir, "keep.txt").write_text("keep")
+        return {}
+
+    monkeypatch.setattr(sys.modules[__name__], "fetch_universe", fake_fetch_universe)
+    monkeypatch.setattr(ext, "complete_session_view", lambda *a, **k: "done")
+    fetch, cleanup = _real_fetch(real_cfg)
+    assert fetch("2026-01-01") == "done"
+    with pytest.raises(OSError):
+        cleanup()
+    scratch = Path(captured["raw_dir"])
+    try:
+        assert not Path(scratch, "SPY.parquet").exists()
+        assert Path(scratch, "keep.txt").is_file()
+    finally:
+        Path(scratch, "keep.txt").unlink(missing_ok=True)
+        scratch.rmdir()
