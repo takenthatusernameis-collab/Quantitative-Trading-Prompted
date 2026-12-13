@@ -123,3 +123,96 @@ def test_the_readme_states_the_measured_figures():
     assert "reversal_001_evaluation_erratum_001.md" in text, (
         "the README must point at the erratum"
     )
+
+
+class _FakeCompletedProcess:
+    def __init__(self, returncode, stdout):
+        self.returncode = returncode
+        self.stdout = stdout
+
+
+def test_the_cycle_commit_and_published_artifact_list_are_pinned():
+    assert CYCLE_COMMIT == "1612851"
+    assert PUBLISHED_ARTIFACTS == [
+        "research/reversal_001_evaluation.py",
+        "research/candidate_shortlist_934.py",
+        "research/experiments/reversal_001_evaluation.md",
+        "research/reports/reversal_001_evaluation.md",
+        "research/experiments/candidate_shortlist_934.md",
+        "research/reports/candidate_shortlist_934.md",
+    ]
+    assert ERRATUM == (
+        REPO_ROOT
+        / "research"
+        / "experiments"
+        / "reversal_001_evaluation_erratum_001.md"
+    )
+
+
+def test_all_published_artifacts_exist_on_disk():
+    for path in PUBLISHED_ARTIFACTS:
+        assert (REPO_ROOT / path).is_file(), path
+
+
+def test_git_show_returns_stdout_on_success_with_exact_call_contract(monkeypatch):
+    captured = {}
+
+    def fake_run(args, **kwargs):
+        captured["args"] = args
+        captured["kwargs"] = kwargs
+        return _FakeCompletedProcess(0, b"committed-bytes\x00")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    path = "research/reversal_001_evaluation.py"
+    assert _git_show(path) == b"committed-bytes\x00"
+    assert captured["args"] == ["git", "show", f"{CYCLE_COMMIT}:{path}"]
+    assert captured["kwargs"] == {
+        "cwd": REPO_ROOT,
+        "check": False,
+        "capture_output": True,
+        "timeout": 120,
+    }
+
+
+def test_git_show_returns_none_on_nonzero_exit(monkeypatch):
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *args, **kwargs: _FakeCompletedProcess(128, b"ignored-stdout"),
+    )
+    assert _git_show("research/reversal_001_evaluation.py") is None
+
+
+def test_git_show_returns_empty_bytes_not_none_on_empty_success(monkeypatch):
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *args, **kwargs: _FakeCompletedProcess(0, b""),
+    )
+    result = _git_show("research/reversal_001_evaluation.py")
+    assert result == b""
+    assert result is not None
+
+
+def test_the_erratum_states_the_verdict_is_unchanged():
+    text = ERRATUM.read_text()
+    assert "**Effect on the verdict:** **none**" in text
+    assert "conditions **i, iii, iv, vi** fired" in text
+    assert "conditions **(ii)** and **(v)** did not fire" in text
+    assert "Rejected/Failed (a pre-registered" in text
+    assert "`1612851`" in text
+
+
+def test_the_erratum_states_the_arithmetic_behind_the_corrections():
+    text = ERRATUM.read_text()
+    for figure in (
+        "100.766355",
+        "3.022991%/yr",
+        "1.399674%",
+        "50.4112",
+        "70.5593%",
+        "29.4x",
+        "62.8x",
+        "0.741795",
+    ):
+        assert figure in text, figure
