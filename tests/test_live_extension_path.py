@@ -55,3 +55,79 @@ def test_live_extension_path_runs_and_passes():
     assert "state_writes: 1" in result.stdout
     assert "canonical state hash unchanged: True" in result.stdout
     assert "canonical data/raw unchanged: True" in result.stdout
+
+
+class _FakeCompletedProcess:
+    def __init__(self, returncode, stdout, stderr=""):
+        self.returncode = returncode
+        self.stdout = stdout
+        self.stderr = stderr
+
+
+_PASS_OUTPUT = (
+    "RESULT: PASS\n"
+    "sessions_extended: 1\n"
+    "state_writes: 1\n"
+    "canonical state hash unchanged: True\n"
+    "canonical data/raw unchanged: True\n"
+)
+
+
+def _run_live(monkeypatch, returncode, stdout, stderr=""):
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *args, **kwargs: _FakeCompletedProcess(returncode, stdout, stderr),
+    )
+    return subprocess.run(
+        [sys.executable, str(SCRIPT)],
+        capture_output=True,
+        text=True,
+        timeout=900,
+        check=False,
+    )
+
+
+def _is_network_skip(result):
+    combined = (result.stdout + result.stderr).lower()
+    return (
+        result.returncode != 0
+        and "RESULT: FAIL" in (result.stdout + result.stderr)
+        and (
+            "network" in combined
+            or "connection" in combined
+            or "timeout" in combined
+        )
+    )
+
+
+def test_live_extension_path_mocked_pass_branch(monkeypatch):
+    result = _run_live(monkeypatch, 0, _PASS_OUTPUT)
+    assert result.returncode == 0
+    assert "RESULT: PASS" in result.stdout
+    assert "sessions_extended: 1" in result.stdout
+    assert "state_writes: 1" in result.stdout
+    assert "canonical state hash unchanged: True" in result.stdout
+    assert "canonical data/raw unchanged: True" in result.stdout
+
+
+def test_live_extension_path_mocked_network_skip(monkeypatch):
+    result = _run_live(
+        monkeypatch,
+        1,
+        "RESULT: FAIL\ncannot reach provider: network error",
+        "connection timeout",
+    )
+    if _is_network_skip(result):
+        pytest.skip(f"live provider unreachable:\n{result.stdout}\n{result.stderr}")
+    pytest.fail("expected network-driven skip")
+
+
+def test_live_extension_path_mocked_non_network_routes_to_fail(monkeypatch):
+    result = _run_live(
+        monkeypatch,
+        1,
+        "RESULT: FAIL\nscript assertion error",
+        "",
+    )
+    assert not _is_network_skip(result)
