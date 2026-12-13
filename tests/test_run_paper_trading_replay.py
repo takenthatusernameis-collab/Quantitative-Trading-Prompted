@@ -150,3 +150,158 @@ def test_main_no_recorded_returns_skips_summary(monkeypatch, capsys):
     # State still saved per day and report still generated.
     assert len(rec["states"][0].saved_paths) == 3
     assert len(rec["report"]) == 1
+
+
+def _install_custom(monkeypatch, market_df, specs):
+    """Monkeypatch main()'s seams for a custom frame/per-day spec list.
+
+    ``specs`` is a 1-based list (index 0 unused conceptually): each entry is
+    either ``{}`` (SKIPPED day) or a dict with ``nav``/``ret``/``positions``.
+    Recording fake state starts from ``_FakeState`` defaults.
+    """
+    rec = {"fetch": [], "slices": [], "report": [], "states": []}
+
+    def fake_fetch(universe, start, end, force=False):
+        rec["fetch"].append((list(universe), start, end, force))
+        return market_df
+
+    def fake_update(config, state, market_data=None):
+        rec["slices"].append(market_data)
+        day = len(rec["slices"])
+        spec = specs[day - 1] if day - 1 < len(specs) else {}
+        if not spec:
+            return state, {}
+        state.cumulative_dates.append(str(market_data.index.max().date()))
+        state.cumulative_returns.append(spec.get("ret", 0.01))
+        state.current_nav = spec["nav"]
+        state.max_drawdown = spec.get("dd", 0.02)
+        artifacts = {
+            "nav": spec["nav"],
+            "daily_return": spec.get("ret", 0.01),
+            "max_drawdown": spec.get("dd", 0.02),
+            "positions": spec.get("positions", {"SPY": 1.0}),
+        }
+        return state, artifacts
+
+    def fake_state():
+        st = _FakeState()
+        rec["states"].append(st)
+        return st
+
+    monkeypatch.setattr(mod, "PaperTradingConfig", _FakeConfig)
+    monkeypatch.setattr(mod, "fetch_universe", fake_fetch)
+    monkeypatch.setattr(mod, "PaperTradingState", fake_state)
+    monkeypatch.setattr(mod, "run_daily_paper_update", fake_update)
+    monkeypatch.setattr(
+        mod, "generate_paper_report", lambda s, c: rec["report"].append((s, c))
+    )
+    return rec
+
+
+def test_main_no_replay_dates_still_reports_without_summary(monkeypatch, capsys):
+    # Only a pre-2025 day and a Saturday: the replay-date filter (weekday and
+    # >= 2025-01-01) leaves zero days, so the loop never runs.
+    idx = pd.to_datetime(["2024-12-31", "2025-01-04"])  # Tue, Sat
+    df = pd.DataFrame({"SPY": [100.0, 101.0]}, index=idx)
+    rec = _install_custom(monkeypatch, df, [])
+    mod.main()
+    out = capsys.readouterr().out
+    assert rec["fetch"] == [(["SPY"], "2024-01-01", "2026-11-30", False)]
+    assert "(0 trading days)" in out
+    assert rec["slices"] == []
+    assert len(rec["states"]) == 1
+    assert rec["states"][0].saved_paths == []  # no per-day save without days
+    assert len(rec["report"]) == 1
+    assert "Track record length: 0 unique days" in out
+    assert "=== SUMMARY ===" not in out
+    # Config is loaded from the canonical repo config path.
+    assert str(_FakeConfig.seen_path).endswith(
+        "config/paper_trading_config.yaml"
+    )
+
+
+def test_main_positions_count_filters_tiny_weights(monkeypatch, capsys):
+    # Only 2025-01-01 (Wed) replays from the default synthetic frame's other
+    # days being SKIPPED; positions line counts |w| > 1e-9 strictly.
+    specs = [
+        {
+            "nav": 101000.0,
+            "ret": 0.01,
+            "dd": 0.02,
+            "positions": {"SPY": 1.0, "FLAT": 0.0, "TINY": 1e-10, "NEG": -0.5},
+        },
+        {},
+        {},
+    ]
+    rec = _install_custom(monkeypatch, _market_data(), specs)
+    mod.main()
+    out = capsys.readouterr().out
+    # SPY (1.0) and NEG (-0.5) count; FLAT (0.0) and TINY (1e-10) do not.
+    assert "Positions=2" in out
+    assert "Ret=1.0000%" in out
+    assert "DD=2.00%" in out
+    assert len(rec["states"][0].saved_paths) == 3
+
+
+def test_main_varying_returns_vol_sharpe_and_ann_ret_closed_form(monkeypatch, capsys):
+    import math
+
+    specs = [
+        {"nav": 101000.0, "ret": 0.01},
+        {"nav": 99000.0, "ret": -0.02},
+        {"nav": 102000.0, "ret": 0.03},
+    ]
+    _install_custom(monkeypatch, _market_data(), specs)
+    mod.main()
+    out = capsys.readouterr().out
+
+    returns = [0.01, -0.02, 0.03]
+    days = 3
+    total_ret = 102000.0 / 100000.0 - 1.0
+    ann_ret = (1.0 + total_ret) ** (252.0 / days) - 1.0
+    mean = sum(returns) / len(returns)
+    var_pop = sum((r - mean) ** 2 for r in returns) / len(returns)  # np.std ddof=0
+    vol = math.sqrt(var_pop) * math.sqrt(252.0)
+    sharpe = ann_ret / vol if vol > 0 else 0.0
+    assert vol > 0 and sharpe > 0
+    assert "Days tracked: 3" in out
+    assert "Total Return: 2.00%" in out
+    assert f"Annualized Return: {ann_ret:.2%}" in out
+    assert f"Volatility (ann.): {vol:.2%}" in out
+    assert f"Sharpe Ratio: {sharpe:.4f}" in out
+    assert "Go/No-Go Gate (63 days): NOT YET REACHED" in out
+
+
+def test_main_zero_vol_multi_day_sharpe_is_zero(monkeypatch, capsys):
+    # Two recorded days with identical returns: np.std == 0, so the
+    # ``vol > 0`` guard forces Sharpe to 0.0 rather than dividing by zero.
+    specs = [
+        {"nav": 101000.0, "ret": 0.01},
+        {"nav": 102010.0, "ret": 0.01},
+        {},
+    ]
+    _install_custom(monkeypatch, _market_data(), specs)
+    mod.main()
+    out = capsys.readouterr().out
+    assert "Days tracked: 2" in out
+    assert "Volatility (ann.): 0.00%" in out
+    assert "Sharpe Ratio: 0.0000" in out
+
+
+def test_main_63_day_gate_passed_at_exactly_63_days(monkeypatch, capsys):
+    idx = pd.bdate_range("2025-01-01", periods=63)
+    df = pd.DataFrame({"SPY": [100.0] * 63}, index=idx)
+    specs = [{"nav": 100000.0 + 100.0 * i, "ret": 0.001} for i in range(1, 64)]
+    rec = _install_custom(monkeypatch, df, specs)
+    mod.main()
+    out = capsys.readouterr().out
+    assert "(63 trading days)" in out
+    assert len(rec["slices"]) == 63
+    assert len(rec["states"][0].saved_paths) == 63
+    # Point-in-time: each slice's max date equals that replay day, never beyond.
+    for j, sl in enumerate(rec["slices"]):
+        assert sl.index.max() == idx[j]
+    assert "Track record length: 63 unique days" in out
+    assert "Days tracked: 63" in out
+    assert "Go/No-Go Gate (63 days): PASSED" in out
+    assert len(rec["report"]) == 1
