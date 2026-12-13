@@ -336,3 +336,19 @@ No code/state/config/threshold/gate/cost/universe/workflow/`data/raw` change. Fr
 The mutating post-gate cycle (extend 487→488, `provider_digest_20261211.json`, coverage attested>=3) cannot run before 2026-12-11T22:00:00Z. Next distinct investigation: at/after gate epoch 1797026400 in a new session, re-run `scripts/pre_gate_check.sh` to confirm `GATE_REACHABLE=1`, then run `scripts/post_gate_orchestrator.sh` in the background to a log file (~11–12 min wall; rerun idempotently once if cmd4c FAILs only on the extend cycle). No active `.kilo-runtime/current-supervisor-recommendation.json` present.
 
 Files changed: `NEXT_AGENT_TASK.md` (status block replaced + durable finding), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit (controller checkpoints).
+
+## Corrective invocation 326 (2026-12-13T00:41Z) — SMA175 test extension
+
+Blocker: recovery-325 log (`/home/runner/work/_temp/kilo-session-4-recovery-325.log`) is only `Sign up for free…` exit 1 before agent work; clean tree at start. Materially different correction: did not re-attempt gate-blocked extend; extended a thin test file.
+
+Change: `tests/test_tsmomentum_sma175_promoted_candidate_audit.py` 5→15 tests (original 5 retained) pinning candidate definition/cost/PIT, experiment identity, phase-mean average, fold/trade counts, thin-trade fold, future-only migration, Cycle-915 decision, Cycle-920 gate-eval numbers, incumbent `run_cycle6.py` frozen design (`SPY_SMA_WINDOW=200`, never 175). Docs updated: `NEXT_AGENT_TASK.md`, `README.md`, this file. No source/state/config/threshold/cost/universe/workflow/data change, no network, no manual commit.
+
+Verification (exact):
+- `GATE_EPOCH=1797285600 STATE_SHA256=c62c06d2c39155a414ada56d0b29b7c750492311477401ea4c9fba8c0c4e44bd bash scripts/pre_gate_check.sh` → EXIT=0, `GATE_REACHABLE=0`, T-163607s at 2026-12-13T00:33Z, cutoff 2026-12-13T05:25:47Z.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_tsmomentum_sma175_promoted_candidate_audit.py` → 15 passed (after fixing one tuple-assignment assertion), EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check tests/test_tsmomentum_sma175_promoted_candidate_audit.py src scripts` → clean.
+- Focused pytest (5-module gate suite + extended) → 155 passed, 1 skipped, EXIT=0.
+- `research/drift_invariant_check.py` EXIT=0 (488/9/9/0.5); coverage audit OVERALL: PASS (488/466/22, attested=16); reconciliation OVERALL: PASS (attested=0).
+- `sha256sum data/processed/paper_trading_state.yaml` unchanged `c62c06d2…c4e44bd`; `git status --porcelain -- data/raw` empty.
+
+Unresolved: mutating extend 488→489 remains blocked until 2026-12-14T22:00:00Z; next session at/after gate must run pre-gate then background `post_gate_orchestrator.sh`.
