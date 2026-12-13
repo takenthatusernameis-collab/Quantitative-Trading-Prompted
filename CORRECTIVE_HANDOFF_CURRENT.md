@@ -386,3 +386,21 @@ Temporal: the mutating gate (2026-12-14T22:00:00Z) is unreachable in this sessio
 Next distinct investigation: at/after the gate in a new session, re-run `scripts/pre_gate_check.sh`; if GATE_REACHABLE=1, bridge via `post_gate_orchestrator.sh --wait-until-gate` then run the full post-gate cycle; probe the fetch tail to confirm the 2026-12-14 bar is finalized before extending (extend returns 0 honestly if not).
 
 CORRECTIVE_VERIFICATION=PASS
+
+## Corrective invocation 1 (2026-12-13T14:55Z, session-10 recovery) — `psr_continuation_horizon` test extension
+
+Blocker: session-10 log (`/home/runner/work/_temp/kilo-session-10.log`) shows a pass that only re-verified the unreachable gate/deps (141 passed) and wrote `.kilo-runtime/worker-disposition.json`; that path is gitignored (`git check-ignore` confirms), so the invocation produced no durable tracked change. Materially different correction: did not repeat verification-only work; extended a thin test file (pattern of prior durable cycles) instead.
+
+Change: `tests/test_psr_continuation_horizon.py` 7→19 functions (original 7 retained verbatim) with 12 synthetic tests — canonical `STATE_PATH`, `load_rets` missing-file fail-closed / missing-key-empty / numeric-string coercion+order / null-value 0-d NaN quirk, `compute_psr` observed-Sharpe closed form + CI ordering/bootstrap count + different-seed divergence + constant-series `TypeError`, extension-mean closed form, and `main` with faked `load_rets`/`compute_psr` + captured `Path.write_text` (min-N=63 and min-N=None branches, 13 pinned-kwargs calls, SE-floor line, report content; canonical report never written). Docs: `NEXT_AGENT_TASK.md` status replaced, `README.md` corrective-1 cycle, this section. Test/docs only; no source/state/config/threshold/cost/universe/workflow/`data/raw` change, no network, no manual commit.
+
+Verification (exact):
+- `GATE_EPOCH=1797285600 STATE_SHA256=c62c06d2c39155a414ada56d0b29b7c750492311477401ea4c9fba8c0c4e44bd bash scripts/pre_gate_check.sh` → EXIT=0, `GATE_REACHABLE=0`, T-112135s at 2026-12-13T14:51:05Z, heartbeat cutoff 2026-12-13T16:07:34Z; STOP/no mutating extend.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_psr_continuation_horizon.py` → 19 passed, EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_psr_continuation_horizon.py` → 160 passed, EXIT=0 (22.47s).
+- `/tmp/kilo-venv/bin/ruff check tests/test_psr_continuation_horizon.py src scripts` → All checks passed, EXIT=0.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → EXIT=0 (sessions=488 regime_transitions=9 high_turnover_sessions=9 threshold=0.5).
+- `/tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → OVERALL: PASS (488/466/22, attested=16), EXIT=0.
+- `/tmp/kilo-venv/bin/python research/paper_trading_artifact_reconciliation_audit.py` → OVERALL: PASS (attested=0), EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `c62c06d2c39155a414ada56d0b29b7c750492311477401ea4c9fba8c0c4e44bd` unchanged; `git status --porcelain -- data/raw` → empty; audits left no churn beyond the four intended files.
+
+Unresolved blocker (temporal, unchanged): mutating extend 488→489 (provider digest 20261214, coverage attested>=3) cannot run before 2026-12-14T22:00:00Z. Next distinct investigation: at/after gate epoch 1797285600 in a new session, run `pre_gate_check.sh` to confirm `GATE_REACHABLE=1`, then background `post_gate_orchestrator.sh` (~11–12 min, log to file; idempotent rerun if cmd4c FAILs only on the extend). After that, remaining thin candidates at 7: `bootstrap_seed_audit`, `csmomentum_common_inception_audit`, `long_sample_overlay_attribution`, `rolling_63d_rolloff_projection`, `run_mom121_microcap_exploratory`, `sectorrotation_long_sample_feasibility`, `tsmomentum_sma175_phase_stability_audit`.
