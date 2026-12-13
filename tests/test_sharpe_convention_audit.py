@@ -110,3 +110,29 @@ def test_pinned_baseline_constants() -> None:
     assert audit.PSR_SEED == 20240101
     assert audit.BOOTSTRAP_SAMPLES == 1000
     assert audit.BLOCK_SIZE == 22
+
+
+def test_legacy_safe_sharpe_near_constant_std_below_threshold() -> None:
+    # std > 0 but < 1e-12 triggers the near-degenerate guard (line ~70)
+    sample = np.array([0.01, 0.01 + 5e-13])
+    assert audit.legacy_safe_sharpe(sample) is None
+
+
+@pytest.mark.parametrize("n_samples", [1, 5])
+def test_legacy_bootstrap_sharpe_all_degenerate_pads_to_count(n_samples: int) -> None:
+    # every bootstrap block is constant -> legacy_safe_sharpe returns None ->
+    # the padding branch extends the result list to n_samples entries
+    result = audit.legacy_bootstrap_sharpe(np.full(50, 0.01), n_samples=n_samples)
+    assert len(result) == n_samples
+    assert all(v is None for v in result)
+
+
+def test_legacy_safe_sharpe_negative_mean_closed_form() -> None:
+    sample = np.array([-0.02, -0.01, -0.03, -0.02, -0.01, -0.025])
+    rf_daily = 0.02 / 252.0
+    expected = (sample.mean() - rf_daily) * 252 / (
+        sample.std(ddof=1) * math.sqrt(252)
+    )
+    result = audit.legacy_safe_sharpe(sample)
+    assert result == pytest.approx(expected, rel=1e-12)
+    assert result < 0
