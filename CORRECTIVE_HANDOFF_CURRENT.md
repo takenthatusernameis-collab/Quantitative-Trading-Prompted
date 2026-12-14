@@ -428,3 +428,26 @@ Verification results (exact; all passed):
 Unresolved blocker (temporal, unchanged): mutating extend 488→489 (provider digest 20261214, coverage attested>=3) cannot run before 2026-12-14T22:00:00Z. Next distinct investigation: at/after gate epoch 1797285600 in a new session, run `pre_gate_check.sh` to confirm `GATE_REACHABLE=1`, then background `post_gate_orchestrator.sh` (~11–12 min, log to file; idempotent rerun if cmd4c FAILs only on the extend).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 270 (this session) — pre-gate re-verification + stale supervisor recommendation disposition
+
+Problem: supervisor review-0030 (run 49194912642 attempt 1 session 7) reported an invalid identifier `test_compounded_empty_returns_zero-ish` in `tests/test_long_sample_overlay_attribution.py` blocking collection. Re-verification shows the identifier is already valid (`test_compounded_empty_returns_zeroish`, line 103); the recommendation is stale.
+
+Action: recorded disposition `rejected_with_reason` in `.kilo-runtime/worker-disposition.json`; updated the single folded status block in `NEXT_AGENT_TASK.md` (no other sections added).
+
+Verification results (exact; all passed):
+- `GATE_EPOCH=1797285600 STATE_SHA256=c62c06d2c39155a414ada56d0b29b7c750492311477401ea4c9fba8c0c4e44bd bash scripts/pre_gate_check.sh` → PRE-GATE OK, EXIT=0, `GATE_REACHABLE=0` (T-52563s > heartbeat cutoff 07:50:37Z; remaining budget ~1600s); state sha matches; `data/raw` clean.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_run_mom121_microcap_exploratory.py tests/test_long_sample_overlay_attribution.py` → 172 passed in 26.80s, EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check tests/test_run_mom121_microcap_exploratory.py tests/test_long_sample_overlay_attribution.py src scripts` → All checks passed, EXIT=0.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → EXIT=0 (sessions=488 regime_transitions=9 threshold=0.5).
+- `/tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → OVERALL: PASS (attested=16), EXIT=0.
+- `/tmp/kilo-venv/bin/python research/paper_trading_artifact_reconciliation_audit.py` → OVERALL: PASS (attested=0), EXIT=0.
+- `grep -n "def test_compounded" tests/test_long_sample_overlay_attribution.py` → line 103: `def test_compounded_empty_returns_zeroish():` (valid identifier); pytest collection of the file: 14 passed, no SyntaxError.
+- `sha256sum data/processed/paper_trading_state.yaml` → `c62c06d2c39155a414ada56d0b29b7c750492311477401ea4c9fba8c0c4e44bd` unchanged; `git status --porcelain -- data/raw` → empty.
+- Handoff hygiene tests: `pytest -q tests/test_handoff_hygiene.py tests/test_post_gate_handoff_consistency.py` → 34 passed.
+
+Unresolved blocker (temporal, unchanged): mutating extend 488→489 (provider digest 20261214, coverage attested>=3) cannot run before 2026-12-14T22:00:00Z. Next distinct investigation: at/after gate epoch 1797285600 in a new session, run `pre_gate_check.sh` to confirm `GATE_REACHABLE=1`, then background `post_gate_orchestrator.sh` (~11–12 min, log to file; idempotent rerun if cmd4c FAILs only on the extend). After that, remaining thin candidates at 7: `sectorrotation_long_sample_feasibility`, then 8s (`csmomentum_walkforward_embargo_audit`, `eval_cryptofunding_001`, `state_aggregate_audit`, `trailing_window_attribution`, `verify_gate_time_forward_bar`).
+
+CORRECTIVE_VERIFICATION=PASS
