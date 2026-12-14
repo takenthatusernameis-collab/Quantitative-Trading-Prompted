@@ -123,3 +123,155 @@ def test_main_synthetic_basket_completes_mechanics_only(monkeypatch, capsys):
     assert "Observations: 400 trading days" in out
     assert "DIAGNOSTIC COMPLETE - CODE MECHANICS VERIFIED" in out
     assert "No performance metrics reported as evidence of edge." in out
+
+
+def test_imported_seams_are_canonical_momentum_functions():
+    from src.features import momentum as momentum_mod
+
+    assert mod.compute_momentum is momentum_mod.compute_momentum
+    assert mod.build_weights is momentum_mod.build_weights
+    assert mod.select_top_decile is momentum_mod.select_top_decile
+    assert mod.rank_assets is momentum_mod.rank_assets
+    from pathlib import Path
+
+    expected = Path(mod.__file__).resolve().parent.parent / "data" / "raw"
+    assert mod.DATA_DIR.resolve() == expected
+
+
+def test_compute_monthly_momentum_declining_closed_form():
+    idx = pd.to_datetime(MONTH_ENDS)
+    prices = pd.DataFrame(
+        {"A": [100.0 * 0.9**k for k in range(len(idx))]}, index=idx
+    )
+    mom = mod.compute_monthly_momentum(prices)
+    assert mom["A"].iloc[12:].tolist() == pytest.approx(
+        [0.9**11 - 1.0] * 3
+    )
+
+
+def test_compute_monthly_momentum_nan_poisons_only_numerator_row():
+    idx = pd.to_datetime(MONTH_ENDS)
+    prices = pd.DataFrame(
+        {"A": [100.0 * 0.9**k for k in range(len(idx))]}, index=idx
+    )
+    prices.iloc[12] = np.nan  # 2021-01-31 month-end price missing
+    defined = mod.compute_monthly_momentum(prices)["A"].iloc[12:]
+    # Row 12 is unaffected (Jan-21 is neither its t-1 nor t-12 base);
+    # row 13 uses Jan-21 as numerator -> NaN; row 14 is unaffected.
+    assert defined.iloc[0] == pytest.approx(0.9**11 - 1.0)
+    assert np.isnan(defined.iloc[1])
+    assert defined.iloc[2] == pytest.approx(0.9**11 - 1.0)
+
+
+def test_compute_monthly_momentum_missing_month_counts_in_shift():
+    idx = pd.to_datetime(MONTH_ENDS)
+    prices = pd.DataFrame(
+        {"A": [100.0 * 0.9**k for k in range(len(idx))]}, index=idx
+    )
+    mom = mod.compute_monthly_momentum(prices.drop(index=idx[1]))
+    # Resampling still creates the empty 2020-02 row, so the 12-row
+    # shift counts it: only 2 defined rows instead of 3.
+    assert [str(d)[:7] for d in mom.index[:3]] == [
+        "2020-01", "2020-02", "2020-03",
+    ]
+    assert int(mom["A"].notna().sum()) == 2
+    assert mom["A"].dropna().tolist() == pytest.approx(
+        [0.9**11 - 1.0] * 2
+    )
+
+
+def test_compute_monthly_momentum_midmonth_inputs_get_month_end_labels():
+    idx = pd.to_datetime(
+        ["2020-01-15", "2020-02-15", "2020-03-15", "2020-04-15",
+         "2020-05-15", "2020-06-15", "2020-07-15", "2020-08-15",
+         "2020-09-15", "2020-10-15", "2020-11-15", "2020-12-15",
+         "2021-01-15", "2021-02-15", "2021-03-15"]
+    )
+    prices = pd.DataFrame(
+        {"A": [100.0 * 1.1**k for k in range(len(idx))]}, index=idx
+    )
+    mom = mod.compute_monthly_momentum(prices)
+    assert [str(d.date()) for d in mom.index[:2]] == [
+        "2020-01-31", "2020-02-29",
+    ]
+    assert str(mom.index[-1].date()) == "2021-03-31"
+    assert mom["A"].iloc[12:].tolist() == pytest.approx(
+        [1.1**11 - 1.0] * 3
+    )
+
+
+def test_compute_monthly_momentum_preserves_columns_and_empty_frame():
+    idx = pd.to_datetime(MONTH_ENDS)
+    prices = pd.DataFrame({"B": [2.0] * len(idx), "A": [100.0] * len(idx)},
+                          index=idx)
+    assert list(mod.compute_monthly_momentum(prices).columns) == ["B", "A"]
+    empty = pd.DataFrame(
+        {"A": pd.Series(dtype=float)}, index=pd.DatetimeIndex([])
+    )
+    out = mod.compute_monthly_momentum(empty)
+    assert out.shape == (0, 1)
+    assert list(out.columns) == ["A"]
+
+
+def test_load_test_basket_fixed_symbol_order_and_ignores_decoys(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(mod, "DATA_DIR", tmp_path)
+    dates = pd.to_datetime(["2024-01-02", "2024-01-03"])
+    # EEM parquet created first: output order must follow the fixed
+    # symbol list in load_test_basket, not filesystem creation order.
+    pd.DataFrame({"Close": [1.0, 2.0]}, index=dates).to_parquet(
+        tmp_path / "EEM.parquet"
+    )
+    pd.DataFrame({"Close": [3.0, 4.0]}, index=dates).to_parquet(
+        tmp_path / "SPY.parquet"
+    )
+    (tmp_path / "notes.txt").write_text("decoy")
+    out = mod.load_test_basket()
+    assert list(out.columns) == ["SPY", "EEM"]
+    assert out["SPY"].tolist() == [3.0, 4.0]
+
+
+def test_load_test_basket_missing_close_fails_closed(tmp_path, monkeypatch):
+    monkeypatch.setattr(mod, "DATA_DIR", tmp_path)
+    dates = pd.to_datetime(["2024-01-02", "2024-01-03"])
+    pd.DataFrame({"Open": [1.0, 2.0]}, index=dates).to_parquet(
+        tmp_path / "SPY.parquet"
+    )
+    with pytest.raises(KeyError, match="Close"):
+        mod.load_test_basket()
+
+
+def _short_basket(n: int = 60) -> pd.DataFrame:
+    idx = pd.bdate_range("2020-01-01", periods=n)
+    return pd.DataFrame(
+        {
+            "SPY": np.linspace(100.0, 110.0, n),
+            "QQQ": np.linspace(100.0, 90.0, n),
+            "IWM": np.full(n, 50.0),
+        },
+        index=idx,
+    )
+
+
+def test_main_short_basket_completes_with_empty_signal_shapes(
+    monkeypatch, capsys
+):
+    monkeypatch.setattr(mod, "load_test_basket", _short_basket)
+    assert mod.main() is None
+    out = capsys.readouterr().out
+    assert "Test universe: ['SPY', 'QQQ', 'IWM']" in out
+    assert "Date range: 2020-01-01 to 2020-03-24" in out
+    assert "Observations: 60 trading days" in out
+    # 60 days < 273-day daily span and < 13 month-ends: no signals.
+    assert "Shape (after dropna): (0, 3)" in out
+    assert "Weights shape (periods with active weights): (0, 3)" in out
+    assert "Small universe test: passed" in out
+    assert "DIAGNOSTIC COMPLETE - CODE MECHANICS VERIFIED" in out
+
+
+def test_main_missing_spy_column_raises_keyerror(monkeypatch):
+    basket = _short_basket().drop(columns=["SPY"])
+    monkeypatch.setattr(mod, "load_test_basket", lambda: basket)
+    with pytest.raises(KeyError, match="SPY"):
+        mod.main()
