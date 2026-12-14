@@ -245,7 +245,13 @@ def _fake_state_class(states):
 
 
 def _run_main_scenario(
-    tmp_path, monkeypatch, *, result_overrides=None, mutate_report=False
+    tmp_path,
+    monkeypatch,
+    *,
+    result_overrides=None,
+    mutate_report=False,
+    after_last="2026-12-11",
+    raise_exc=False,
 ):
     state_path = tmp_path / "paper_trading_state.yaml"
     report_path = tmp_path / "paper_trading_rolling.md"
@@ -256,7 +262,7 @@ def _run_main_scenario(
     cfg = SimpleNamespace(output_dir=str(sandbox_tmp), report_path=str(sandbox_tmp))
 
     before_state = SimpleNamespace(last_run_date="2026-12-10", current_nav=100.0)
-    after_state = SimpleNamespace(last_run_date="2026-12-11", current_nav=100.5)
+    after_state = SimpleNamespace(last_run_date=after_last, current_nav=100.5)
     monkeypatch.setattr(mod, "STATE_PATH", state_path)
     monkeypatch.setattr(mod, "REPORT_PATH", report_path)
     monkeypatch.setattr(
@@ -296,6 +302,8 @@ def _run_main_scenario(
         seen_run["close_hour"] = close_hour
         seen_run["tz"] = tz
         Path(path).write_bytes(b"extended-state")  # main must restore this
+        if raise_exc:
+            raise RuntimeError("boom-run-extension")
         if mutate_report:
             report_path.write_bytes(b"mutated-report")
         return dict(result)
@@ -352,3 +360,92 @@ def test_main_report_mutation_fails_and_restores_state(tmp_path, monkeypatch):
     assert rc == 1
     assert state_path.read_bytes() == b"canonical-state"
     assert report_path.read_bytes() == b"mutated-report"
+
+
+def test_main_written_date_mismatch_fails_and_restores(tmp_path, monkeypatch):
+    # Result dict is otherwise a pass, but the re-loaded written state
+    # still carries the pre-extension date: the last ok=False branch in
+    # main() not covered by the parametrized result overrides above.
+    rc, state_path, report_path, _, _ = _run_main_scenario(
+        tmp_path, monkeypatch, after_last="2026-12-10"
+    )
+    assert rc == 1
+    assert state_path.read_bytes() == b"canonical-state"
+    assert report_path.read_bytes() == b"canonical-report"
+    assert not Path(str(state_path) + ".gatebak").exists()
+
+
+def test_main_run_extension_raise_restores_state_and_cleans_sandbox(
+    tmp_path, monkeypatch
+):
+    # Exception must propagate, but the finally block still has to roll
+    # the canonical state back, drop the backup, and remove the sandbox.
+    with pytest.raises(RuntimeError, match="boom-run-extension"):
+        _run_main_scenario(tmp_path, monkeypatch, raise_exc=True)
+    state_path = tmp_path / "paper_trading_state.yaml"
+    assert state_path.read_bytes() == b"canonical-state"
+    assert not Path(str(state_path) + ".gatebak").exists()
+    assert not (tmp_path / "sandbox").exists()
+
+
+def test_build_synthetic_frame_missing_field_fails_closed(tmp_path, monkeypatch):
+    raw_dir = tmp_path / "data" / "raw"
+    raw_dir.mkdir(parents=True)
+    _synthetic_raw_frame(100.0).drop(columns=["Volume"]).to_parquet(
+        raw_dir / "AAA.parquet"
+    )
+    monkeypatch.setattr(mod, "ROOT", tmp_path)
+    monkeypatch.setattr(mod, "TARGET_DATE", "2026-12-11")
+    with pytest.raises(KeyError, match="Volume"):
+        mod.build_synthetic_frame()
+
+
+def test_build_synthetic_frame_sorts_unsorted_input(tmp_path, monkeypatch):
+    raw_dir = tmp_path / "data" / "raw"
+    raw_dir.mkdir(parents=True)
+    frame = _synthetic_raw_frame(100.0).iloc[::-1]  # 12-10 row first
+    frame.to_parquet(raw_dir / "AAA.parquet")
+    monkeypatch.setattr(mod, "ROOT", tmp_path)
+    monkeypatch.setattr(mod, "TARGET_DATE", "2026-12-11")
+
+    synth = mod.build_synthetic_frame()
+
+    assert list(synth.index) == sorted(synth.index)
+    assert synth.index.max() == pd.Timestamp("2026-12-11 00:00:00+00:00")
+    # Forward bar scales the chronologically last (2026-12-10) row, not
+    # the positionally last row of the unsorted source frame.
+    assert synth.iloc[-1][("Close", "AAA")] == pytest.approx(101.5 * 1.005)
+    assert synth.iloc[-2][("Close", "AAA")] == pytest.approx(101.5)
+
+
+def test_sandboxed_config_empty_yaml_yields_only_overrides(tmp_path, monkeypatch):
+    cfg_dir = tmp_path / "config"
+    cfg_dir.mkdir(parents=True)
+    (cfg_dir / "paper_trading_config.yaml").write_text("")
+    seen = {}
+
+    class FakeConfig:
+        @classmethod
+        def from_paper_config_yaml(cls, path):
+            loaded = yaml.safe_load(Path(path).read_text()) or {}
+            seen["loaded"] = loaded
+            return SimpleNamespace(
+                output_dir=loaded.get("output_dir"),
+                report_path=loaded.get("report_path"),
+            )
+
+    monkeypatch.setattr(mod, "ROOT", tmp_path)
+    monkeypatch.setattr(mod, "PaperTradingConfig", FakeConfig)
+    cfg, tmp = mod.sandboxed_config()
+    try:
+        assert set(seen["loaded"]) == {"output_dir", "report_path"}
+        assert cfg.output_dir == str(tmp / "paper_trading")
+        assert cfg.report_path == str(tmp / "report.md")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_sandboxed_config_missing_config_fails_closed(tmp_path, monkeypatch):
+    monkeypatch.setattr(mod, "ROOT", tmp_path)
+    with pytest.raises(FileNotFoundError):
+        mod.sandboxed_config()
