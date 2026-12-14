@@ -451,3 +451,26 @@ Verification results (exact; all passed):
 Unresolved blocker (temporal, unchanged): mutating extend 488→489 (provider digest 20261214, coverage attested>=3) cannot run before 2026-12-14T22:00:00Z. Next distinct investigation: at/after gate epoch 1797285600 in a new session, run `pre_gate_check.sh` to confirm `GATE_REACHABLE=1`, then background `post_gate_orchestrator.sh` (~11–12 min, log to file; idempotent rerun if cmd4c FAILs only on the extend). After that, remaining thin candidates at 7: `sectorrotation_long_sample_feasibility`, then 8s (`csmomentum_walkforward_embargo_audit`, `eval_cryptofunding_001`, `state_aggregate_audit`, `trailing_window_attribution`, `verify_gate_time_forward_bar`).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 1 (run 49339304584 session 1, 2026-12-14) — Kilo DB-migration infra failure; test extension + gate bridge
+
+Problem: prior invocation failed before any agent work (`/home/runner/work/_temp/kilo-session-1.log`: Kilo DB migration `CREATE TABLE workspace` query error, Bun/Effect stack; clean tree at `8272be1`, no durable project changes). Infrastructure failure, not a project-code defect; no project file can fix the Kilo-internal DB. Smallest justified correction (materially different from verification-only/no-op sessions): extend one documented thin test candidate with synthetic closed-form tests, then bridge to the reachable gate.
+
+Changes:
+- `tests/test_state_aggregate_audit.py` 8→16 functions (original 8 retained verbatim) with 8 synthetic tests: drift-default constants/`STATE_PATH` pins; `_nav_series` string coercion/order + missing-`nav` `KeyError`; `_returns_from_nav` closed form/baseline quirk/empty `IndexError`/immutability; synthetic 4-session closed-form `audit()` shape/key-order/values; trailing-only regime persistence; float-tolerance boundary + int exactness (`diff=None`); missing stored field fail-closed; `main()` mismatch branch (monkeypatched). In-memory only; no network; no canonical state/`data/raw` write. One new assertion corrected from exact `0.0` to `pytest.approx(0.0, abs=1e-12)` after observed 5.4e-15 float residual (15 passed/1 failed → 16 passed).
+- `NEXT_AGENT_TASK.md` Current status block replaced; `README.md` corrective-1 cycle section added. Test/docs only; no source/state/data/workflow/threshold/gate/cost/universe/clock-gate changes; no manual commit.
+- Supervisor review-0006 (`49339304584-attempt-1-review-0006-af701aef730f`) dispositioned `verified` in `.kilo-runtime/worker-disposition.json` (runtime/gitignored): assertion diagnosis confirmed by evidence; gate-wait accepted per `GATE_REACHABLE=1` and pre-registered acceptance criteria.
+
+Verification (exact; all EXIT=0 unless noted):
+- `GATE_EPOCH=1797285600 STATE_SHA256=c62c06d2c39155a414ada56d0b29b7c750492311477401ea4c9fba8c0c4e44bd bash scripts/pre_gate_check.sh` (2026-12-14T16:58:32Z) → PRE-GATE OK, T-18088s, `GATE_REACHABLE=1` (heartbeat cutoff 2026-12-14T22:42:24Z > gate 22:00Z); state sha matches; `data/raw` clean.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_state_aggregate_audit.py` → 16 passed in 1.38s (venv recreated per documented recipe; absent on entry).
+- Focused: `pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_state_aggregate_audit.py` → 157 passed in 26.55s.
+- `/tmp/kilo-venv/bin/ruff check tests/test_state_aggregate_audit.py src scripts` → All checks passed.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=488 regime_transitions=9 threshold=0.5.
+- Coverage `--extend-before 2026-11-30` → OVERALL: PASS (488/466/22, attested=16); reconciliation → OVERALL: PASS (attested=0); no audit churn; state sha `c62c06d2…` unchanged pre-gate; `git status --porcelain -- data/raw` empty.
+
+Unresolved blocker (temporal, unchanged pre-gate): mutating extend 488→489 requires gate 2026-12-14T22:00:00Z. This session is `GATE_REACHABLE=1` (cutoff 22:42:24Z), so the bridge is launched: background `post_gate_orchestrator.sh --wait-until-gate` (log to `orchestrator_run_20261214_corrective1.log`); verify after gate per NEXT_AGENT_TASK acceptance criteria (ORCH_EXIT=0, sessions 489 or honest 0 if provider bar unfinalized, idempotent rerun shows extended: 0, `data/raw` clean). Remaining thin candidates at 8: `eval_cryptofunding_001`, `trailing_window_attribution`, `verify_gate_time_forward_bar`.
+
+Post-gate outcome: PENDING at time of writing (pre-gate, 2026-12-14T17:0xZ); updated after orchestrator completes.

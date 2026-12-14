@@ -197,3 +197,170 @@ def test_rolling_max_dd_is_trailing_63d_not_full_history():
     result = audit.audit(state=state)
     assert result["all_match"] is False
     assert "rolling_max_dd_63d" in result["mismatches"]
+
+
+# ---------------------------------------------------------------------------
+# Synthetic closed-form tests (corrective-1, 2026-12-14). All inputs are
+# in-memory dicts/arrays; nothing reads or writes canonical state.
+# ---------------------------------------------------------------------------
+
+
+def _synthetic_state():
+    """Four-session history with hand-computable aggregates.
+
+    nav 100000/100000/110000/99000 -> returns [0, 0, 0.1, -0.1] (mean 0),
+    trailing regime run (0.5 x3) = 3, peak 110000, max dd -0.1.
+    """
+    rows = [
+        ("2026-01-01", 100000.0, 1.0, 1.2, 1.0, 0.0),
+        ("2026-01-02", 100000.0, 0.5, 0.8, 1.0, 0.2),
+        ("2026-01-03", 110000.0, 0.5, 1.0, 0.7, 0.4),
+        ("2026-01-04", 99000.0, 0.5, 0.9, 0.85, 0.9),
+    ]
+    run_history = [
+        {
+            "date": d,
+            "nav": nav,
+            "daily_return": 0.0,
+            "daily_pnl": 0.0,
+            "turnover": turnover,
+            "vol_scale": vol,
+            "dd_scale": dd,
+            "regime_exposure": regime,
+            "n_positions": 1,
+        }
+        for d, nav, regime, vol, dd, turnover in rows
+    ]
+    return {
+        "run_history": run_history,
+        "rolling_sharpe_63d": 0.0,
+        "rolling_max_dd_63d": -0.1,
+        "regime_persistence_days": 3,
+        "vol_scale_min": 0.8,
+        "vol_scale_max": 1.2,
+        "dd_scale_min": 0.7,
+        "dd_scale_max": 1.0,
+        "turnover_median": 0.3,
+        "turnover_p95": 0.825,
+        "peak_nav": 110000.0,
+        "max_drawdown": -0.1,
+    }
+
+
+def test_audit_defaults_mirror_drift_constants_and_state_path():
+    from src.evaluation.drift import DEFAULT_MIN_PERIODS, DEFAULT_SHARPE_THRESHOLD
+
+    assert audit.DEFAULT_SHARPE_THRESHOLD == DEFAULT_SHARPE_THRESHOLD == 0.5
+    assert audit.DEFAULT_MIN_PERIODS == DEFAULT_MIN_PERIODS == 20
+    assert audit.STATE_PATH == STATE_PATH
+
+
+def test_nav_series_coerces_numeric_strings_and_preserves_order():
+    rh = [{"nav": "100000.0"}, {"nav": 110000}, {"nav": 99000.5}]
+    nav = audit._nav_series(rh)
+    assert nav.dtype == float
+    assert list(nav) == [100000.0, 110000.0, 99000.5]
+    with pytest.raises(KeyError):
+        audit._nav_series([{"nav": 1.0}, {"turnover": 0.0}])
+
+
+def test_returns_from_nav_closed_form_baseline_and_immutability():
+    nav = np.array([100000.0, 110000.0, 99000.0])
+    original = nav.copy()
+    rets = audit._returns_from_nav(nav)
+    assert list(rets) == pytest.approx([0.0, 0.1, -0.1])
+    assert np.array_equal(nav, original)
+    # Single-element quirk: return is measured against the 100000 baseline.
+    assert list(audit._returns_from_nav(np.array([50000.0]))) == [-0.5]
+    with pytest.raises(IndexError):
+        audit._returns_from_nav(np.empty(0))
+
+
+def test_audit_synthetic_closed_form_all_match_and_shape():
+    result = audit.audit(state=_synthetic_state())
+    assert set(result) == {
+        "sessions",
+        "date_range",
+        "recomputed",
+        "stored",
+        "mismatches",
+        "all_match",
+    }
+    assert list(result["recomputed"]) == [
+        "rolling_sharpe_63d",
+        "rolling_max_dd_63d",
+        "regime_persistence_days",
+        "vol_scale_min",
+        "vol_scale_max",
+        "dd_scale_min",
+        "dd_scale_max",
+        "turnover_median",
+        "turnover_p95",
+        "peak_nav",
+        "max_drawdown",
+    ]
+    assert result["sessions"] == 4
+    assert result["date_range"] == "2026-01-01 -> 2026-01-04"
+    assert result["all_match"] is True, result["mismatches"]
+    rec = result["recomputed"]
+    assert rec["rolling_sharpe_63d"] == pytest.approx(0.0, abs=1e-12)
+    assert rec["rolling_max_dd_63d"] == pytest.approx(-0.1)
+    assert rec["regime_persistence_days"] == 3
+    assert rec["turnover_median"] == pytest.approx(0.3)
+    assert rec["turnover_p95"] == pytest.approx(0.825)
+    assert rec["peak_nav"] == 110000.0
+    assert rec["max_drawdown"] == pytest.approx(-0.1)
+
+
+def test_audit_regime_persistence_counts_only_trailing_run():
+    state = _synthetic_state()
+    state["run_history"][-1]["regime_exposure"] = 1.0
+    state["regime_persistence_days"] = 1
+    result = audit.audit(state=state)
+    assert result["recomputed"]["regime_persistence_days"] == 1
+    assert result["all_match"] is True, result["mismatches"]
+
+
+def test_audit_float_tolerance_boundary_and_int_exactness():
+    # peak_nav tol = max(1e-6, 110000*1e-9) = 1.1e-4: +5e-5 passes, +1e-3 fails.
+    state = _synthetic_state()
+    state["peak_nav"] = 110000.0 + 5e-5
+    assert audit.audit(state=state)["all_match"] is True
+    state["peak_nav"] = 110000.0 + 1e-3
+    result = audit.audit(state=state)
+    assert result["all_match"] is False
+    assert result["mismatches"]["peak_nav"]["diff"] == pytest.approx(-1e-3)
+    # Integer fields compare exactly and report diff=None.
+    state = _synthetic_state()
+    state["regime_persistence_days"] = 4
+    result = audit.audit(state=state)
+    assert result["mismatches"]["regime_persistence_days"] == {
+        "recomputed": 3,
+        "stored": 4,
+        "diff": None,
+    }
+
+
+def test_audit_missing_stored_field_fails_closed():
+    state = _synthetic_state()
+    del state["peak_nav"]
+    with pytest.raises(KeyError):
+        audit.audit(state=state)
+
+
+def test_audit_main_mismatch_branch(monkeypatch, capsys):
+    fake = {
+        "sessions": 4,
+        "date_range": "2026-01-01 -> 2026-01-04",
+        "recomputed": {"peak_nav": 110000.0},
+        "stored": {"peak_nav": 1.0},
+        "mismatches": {
+            "peak_nav": {"recomputed": 110000.0, "stored": 1.0, "diff": 109999.0}
+        },
+        "all_match": False,
+    }
+    monkeypatch.setattr(audit, "audit", lambda: fake)
+    assert audit.main() == 1
+    out = capsys.readouterr().out
+    assert "MISMATCHES:" in out
+    assert "peak_nav" in out
