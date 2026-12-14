@@ -265,3 +265,181 @@ def test_build_report_renders_failing_check_rows():
     text = m.build_report(**kw)
     assert "OVERALL: FAIL" in text
     assert "| `some_check` | FAIL | detail text |" in text
+
+
+def test_frozen_incumbent_and_long_sample_constants_pinned():
+    assert m.INCUMBENT_REFERENCE_END == "2026-10-16"
+    assert m.INCUMBENT_REFERENCE_SESSIONS == 8487
+    assert m.INCUMBENT_SHARPE == 0.5646255767978904
+    assert m.INCUMBENT_MAX_DD == -0.6224126346564325
+    assert m.INCUMBENT_PSR == 2.2219753177036448e-08
+    assert m.INCUMBENT_FAILED_GATES == [
+        "full_period_sharpe",
+        "rolling_63d_sharpe",
+        "max_drawdown",
+        "psr",
+    ]
+    assert m.LONG_SAMPLE_SHARPE == 0.472367
+    assert m.CONFIG_CAND.name == "sectorrotation_candidate_001.yaml"
+    assert m.CONFIG_INCUMBENT.name == "simulation_candidate_001.yaml"
+    assert m.REPORT_MD.name == "rebalance_schedule_001.md"
+    assert m.RAW_DIR.name == "raw"
+    assert m.REPORTS_DIR.name == "reports"
+
+
+def test_sha256_file_empty_and_multichunk_vectors(tmp_path):
+    empty = tmp_path / "empty.bin"
+    empty.write_bytes(b"")
+    assert (
+        m.sha256_file(empty)
+        == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    )
+    # >1 MiB forces the chunked-read loop past a single read.
+    payload = (b"rebalance-schedule!" * 70000)[: (1 << 20) + 12345]
+    big = tmp_path / "big.bin"
+    big.write_bytes(payload)
+    assert m.sha256_file(big) == hashlib.sha256(payload).hexdigest()
+    try:
+        m.sha256_file(tmp_path)
+    except IsADirectoryError:
+        return
+    raise AssertionError("expected IsADirectoryError for a directory path")
+
+
+def test_load_yaml_empty_scalar_list_and_bad_yaml(tmp_path):
+    empty = tmp_path / "empty.yaml"
+    empty.write_text("")
+    assert m.load_yaml(empty) is None
+    scalar = tmp_path / "scalar.yaml"
+    scalar.write_text("42\n")
+    assert m.load_yaml(scalar) == 42
+    seq = tmp_path / "seq.yaml"
+    seq.write_text("- 1\n- 2\n")
+    assert m.load_yaml(seq) == [1, 2]
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("a: [1, 2\n")
+    try:
+        m.load_yaml(bad)
+    except m.yaml.YAMLError:
+        return
+    raise AssertionError("expected yaml.YAMLError for malformed YAML")
+
+
+def test_path_metrics_partially_invested_closed_form():
+    idx = pd.date_range("2021-01-01", periods=4, freq="D")
+    net_ret = pd.Series([0.50, -0.50, 0.01, -0.01], index=idx)
+    weights = pd.DataFrame(
+        {"A": [0.0, 0.0, 1.0, 1.0], "B": [0.0, 0.0, 0.0, 0.0]}, index=idx
+    )
+    turnover = pd.Series([9.0, 9.0, 0.25, 0.75], index=idx)
+    out = m.path_metrics(net_ret, weights, turnover)
+    # Only the two invested rows count; the 50% moves in the flat rows are
+    # excluded from every metric, including the turnover annualisation.
+    assert out["invested_sessions"] == 2
+    assert out["trade_days"] == 1
+    assert out["rebalances"] == 1
+    assert out["annualized_turnover"] == (0.25 + 0.75) * 252.0 / 2
+    assert out["total_return"] == 1.01 * 0.99 - 1.0
+    invested_ret = net_ret.iloc[2:]
+    assert out["sharpe_canonical"] == float(m.sharpe_ratio(invested_ret))
+    assert out["max_drawdown"] == float(m.max_drawdown(invested_ret))
+
+
+def test_path_metrics_all_flat_weights_are_degenerate():
+    idx = pd.date_range("2021-02-01", periods=3, freq="D")
+    net_ret = pd.Series([0.01, -0.02, 0.03], index=idx)
+    weights = pd.DataFrame({"A": [0.0, 0.0, 0.0]}, index=idx)
+    turnover = pd.Series([1.0, 1.0, 1.0], index=idx)
+    out = m.path_metrics(net_ret, weights, turnover)
+    assert out["invested_sessions"] == 0
+    assert out["trade_days"] == 0
+    assert out["rebalances"] == 0
+    assert out["annualized_turnover"] == 0.0
+    assert out["sharpe_canonical"] == 0.0
+    assert out["max_drawdown"] == 0.0
+    assert out["total_return"] == 0.0
+
+
+def test_path_metrics_single_invested_row():
+    idx = pd.DatetimeIndex(["2021-03-01"])
+    net_ret = pd.Series([0.02], index=idx)
+    weights = pd.DataFrame({"A": [1.0]}, index=idx)
+    turnover = pd.Series([0.3], index=idx)
+    out = m.path_metrics(net_ret, weights, turnover)
+    assert out["invested_sessions"] == 1
+    # diff() of a single row is NaN, which never exceeds the 1e-10 threshold.
+    assert out["trade_days"] == 0
+    assert out["rebalances"] == 0
+    assert out["annualized_turnover"] == 0.3 * 252.0
+    assert out["total_return"] == float((1.0 + net_ret).prod() - 1.0)
+    assert out["sharpe_canonical"] == float(m.sharpe_ratio(net_ret))
+    assert out["max_drawdown"] == float(m.max_drawdown(net_ret))
+
+
+def test_build_report_formatting_details():
+    kw = _synthetic_kw()
+    kw["daily_stats"] = {
+        "trade_days": 24,
+        "annualized_turnover": 12.5,
+        "sharpe_canonical": 0.11,
+        "max_drawdown": -0.20,
+        "total_return": 0.30,
+    }
+    kw["month_stats"] = {
+        "trade_days": 12,
+        "annualized_turnover": 4.0,
+        "sharpe_canonical": 0.22,
+        "max_drawdown": -0.10,
+        "total_return": 0.05,
+    }
+    kw["months_with_rebalance"] = 9
+    kw["months_without_rebalance"] = 3
+    text = m.build_report(**kw)
+    assert "Universe: XLC, XLY; sample 2020-01-01 .. 2020-12-31" in text
+    assert "(252 sessions); signal lookback 126, skip 21" in text
+    assert "top_fraction 0.1; cost 2.0 bps round-trip" in text
+    assert (
+        "| A. default engine (daily re-rank, the defect) | 24 | 12.5000x "
+        "| 0.110000 | -20.0000% | 30.0000% |"
+    ) in text
+    assert "| B. opt-in `rebalance_schedule=\"month_end\"` (the fix) | 12 |" in text
+    assert "~2.0x\n(24 -> 12 trade days)" in text
+    assert "unchanged Sharpe (0.110000 -> 0.220000)" in text
+    assert "formed on 2020-01-31 and becomes effective on 2020-02-03" in text
+    assert "last is formed on 2020-12-31 and effective on 2021-01-04" in text
+    assert "**9 of 12 months** contain such a session" in text
+    assert "in the remaining **3 months (25.0%)**" in text
+    assert "| canonical Sharpe | 0.5646255767978904 | 0.5646255767978904 |" in text
+    assert "| max drawdown | -0.6224126346564325 | -0.6224126346564325 |" in text
+    assert "| PSR | 2.2219753177036448e-08 | 2.2219753177036448e-08 |" in text
+    assert "full sample (8487 sessions, through 2020-12-31)" in text
+    assert m.INCUMBENT_FAILED_GATES.__repr__() in text
+    assert "`src/backtest/rebalance.py`: `" + "a" * 64 + "`" in text
+    assert "`src/backtest/engine.py`: `" + "b" * 64 + "`" in text
+    assert "python research/rebalance_schedule_audit.py     # this report; OVERALL: PASS" in text
+
+
+def test_build_report_zero_month_trade_days_guards_ratio():
+    kw = _synthetic_kw()
+    kw["month_stats"] = {**kw["month_stats"], "trade_days": 0}
+    text = m.build_report(**kw)
+    # daily/max(month, 1): the guard divides by 1 instead of raising.
+    assert "~12.0x" in text
+
+
+def test_build_report_missing_keys_fail_closed():
+    kw = _synthetic_kw()
+    del kw["checks"]
+    try:
+        m.build_report(**kw)
+    except KeyError:
+        pass
+    else:
+        raise AssertionError("expected KeyError for missing checks")
+    kw = _synthetic_kw()
+    kw["n_months"] = 0
+    try:
+        m.build_report(**kw)
+    except ZeroDivisionError:
+        return
+    raise AssertionError("expected ZeroDivisionError for n_months=0")

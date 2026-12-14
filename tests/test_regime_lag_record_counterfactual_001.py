@@ -195,7 +195,10 @@ def test_committed_report_matches_committed_state() -> None:
 def test_guard_detects_stale_record_count() -> None:
     """Non-vacuity: a stale Record sessions cell must fail closed."""
     text = REPORT_PATH.read_text()
-    stale = text.replace("| Record sessions | 479 |", "| Record sessions | 478 |")
+    n_sessions = len(rlag.load_record(STATE_PATH))
+    stale = text.replace(
+        f"| Record sessions | {n_sessions} |", f"| Record sessions | {n_sessions - 1} |"
+    )
     assert stale != text
     with pytest.raises(AssertionError, match="Record sessions"):
         _assert_report_consistent(stale)

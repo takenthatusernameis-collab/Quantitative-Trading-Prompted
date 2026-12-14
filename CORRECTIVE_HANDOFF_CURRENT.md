@@ -564,3 +564,22 @@ Verification (exact, all passed):
 Unresolved (temporal, unchanged): next task in `NEXT_AGENT_TASK.md` unchanged — at/after 2026-12-14T22:00:00Z first check whether a bridge already ran the cycle, otherwise run pre-gate then background post-gate orchestrator to extend 488→489. Pre-existing stale-report failures noted by session 19 (promotion `regime_flips 7→9`, regime_lag report at 479-era) remain outside the gate suite; regenerate both after 489 in a bounded follow-up. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 341 (2026-12-14T21:50–22:13Z, session 21) — post-gate cycle executed via session-2 bridge; `rebalance_schedule_audit` tests 10→19; duplicate bridge stopped
+
+Diagnosis: assigned task was the 2026-12-14 mutating post-gate cycle (488→489) with gate 22:00:00Z (epoch 1797285600) reachable in-session (T-576s at 21:50:24Z, GATE_REACHABLE=1). Two `--wait-until-gate` bridges were waiting (pid 19765 session-2/repo log; pid 214706 from 20:00Z/`/tmp` log), sessions 18–20 had left both running, but `scripts/post_gate_orchestrator.sh` has no lock — both would have run the mutating cycle concurrently at the gate. Materially different from repeating pre-gate verification: (1) extended the next thin green test file pre-gate, (2) stopped only the duplicate bridge tree, (3) monitored the kept bridge through the gate and independently verified every acceptance criterion post-gate. Session-6 wakeup-verification edits to `README.md`/`NEXT_AGENT_TASK.md` in the shared tree were integrated, not overwritten.
+
+Change (test-only pre-gate): `tests/test_rebalance_schedule_audit.py` 10→19 functions (+9 synthetic tests vs `research/rebalance_schedule_audit.py`): frozen incumbent/long-sample constants+paths, `sha256_file` empty/multichunk/directory, `load_yaml` empty/scalar/list/bad-YAML, `path_metrics` partially-invested/all-flat/single-row, `build_report` formatting/zero-guard/missing-key fail-closed. One in-session float test bug fixed (`(1+r).prod()-1` vs literal 0.02). No source/state change pre-gate.
+
+Gate execution: TERM-stopped duplicate bridge pids 214706/214691 at 21:52Z (verified gone, pid 19765 kept). Kept bridge released 22:00:00Z, completed 22:08:32Z (`cycle complete`, `orchestrator_run_20261214_session2.log`): cmd2 extended 2026-12-14, cmd4 idempotency `sessions extended: 0` with unchanged sha, cmd8b drift 489/9/9/0.5, cmd8c coverage PASS attested=17, cmd8d reconciliation PASS. `CORRECTIVE_HANDOFF_POSTGATE_20261214.md`: Status: OK, Mode: full cycle (extend included). State sha `c62c06d2…c4e44bd` → `c28305c5f810035fd362506c0a3efc2d028f2f6a9caec7be20b7e0ef96cd473f`; `provider_digest_20261214.json` created; `data/raw` untouched.
+
+Verification (exact, this invocation, all executed):
+- `GATE_EPOCH=1797285600 STATE_SHA256=c62c06d2…c4e44bd bash scripts/pre_gate_check.sh` → EXIT=0 PRE-GATE OK T-576s GATE_REACHABLE=1 at 2026-12-14T21:50:24Z.
+- Pre-gate: extended synthetic subset 18 passed/1 deselected (slow subprocess original deselected); focused pytest (5-module gate suite + extended file, same deselection) 177 passed/1 deselected in 24.92s; `ruff check tests/test_rebalance_schedule_audit.py src scripts` clean; drift/coverage(attested=16)/reconciliation PASS at 488.
+- Post-gate independent rerun: `drift_invariant_check.py` EXIT=0 (489/9/9/0.5); `paper_record_raw_coverage_audit.py --extend-before 2026-11-30` OVERALL: PASS attested=17 EXIT=0; `paper_trading_artifact_reconciliation_audit.py` OVERALL: PASS EXIT=0; focused 5-module pytest 158 passed/1 skipped EXIT=0; extended synthetic subset 18 passed/1 deselected; `git status --porcelain -- data/raw` empty. Supervisor review-0006 dispositioned `verified` in `.kilo-runtime/worker-disposition.json` (runtime, not committed).
+
+Unresolved (pre-existing, outside gate suite/orchestrator): promotion report `regime_flips 7.0→9.0`; `test_regime_lag_record_counterfactual_001.py` report stale at 479-era (7 passed/2 failed). Next bounded task in `NEXT_AGENT_TASK.md`: regenerate both reports at 489 (report-only), then the 2026-12-15T22:00:00Z gate cycle (489→490, epoch 1797372000). No threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS

@@ -1,6 +1,6 @@
 # Paper record under point-in-time regime exposure (record-level counterfactual)
 
-*Generated: 2026-12-06T11:04:37Z*
+*Generated: 2026-12-14T22:14:21Z*
 *Candidate: `tsmomentum_spytrend_001` (incumbent). Nothing is promoted, re-fit or re-ranked.*
 *Reproduction: `/tmp/kilo-venv/bin/python research/regime_lag_record_counterfactual_001.py`*
 
@@ -21,8 +21,8 @@ committed opt-in switch `lag_regime_exposure=True`.
 
 | Quantity | Value |
 | --- | --- |
-| Record sessions | 479 |
-| Record sessions the current cache cannot produce | 13 (2026-11-11 .. 2026-11-30) |
+| Record sessions | 489 |
+| Record sessions the current cache cannot produce | 23 (2026-11-11 .. 2026-12-14) |
 | Common sessions | 466 |
 | Reproducible trailing window | 2025-03-27 .. 2026-11-10 (409 sessions) |
 | Excluded earlier sessions (cache revision) | 57 (2025-01-02 .. 2025-03-26) |
@@ -52,8 +52,8 @@ Sessions whose applied exposure differs between the two paths:
 ## 4. Exposure-flip census (record only, cache-independent)
 
 A session can only be gated on its own close if its exposure differs from the
-previous session's exposure. The record has 7 such sessions out of
-479:
+previous session's exposure. The record has 9 such sessions out of
+489:
 
 | Session | Exposure at t-1 | Exposure at t |
 | --- | --- | --- |
@@ -64,8 +64,10 @@ previous session's exposure. The record has 7 such sessions out of
 | 2026-03-19 | 1 | 0 |
 | 2026-04-08 | 0 | 1 |
 | 2026-11-18 | 1 | 0 |
+| 2026-12-01 | 0 | 1 |
+| 2026-12-04 | 1 | 0 |
 
-All 63 zero-exposure record sessions are entered and
+All 70 zero-exposure record sessions are entered and
 exited on these sessions, so every one of them was decided with same-session
 information. The point-in-time record would have moved one session later on
 each, which is exactly what the window table above prices.
@@ -101,5 +103,5 @@ each, which is exactly what the window table above prices.
 /tmp/kilo-venv/bin/ruff check research/regime_lag_record_counterfactual_001.py tests/test_regime_lag_record_counterfactual_001.py
 ```
 
-data/ digest before/after: `eedcd70d6cdea728d1b14bb18896db89908a87545d3eed15e328b13afd676fcd` (unchanged)
+data/ digest before/after: `576e06156e5f08d4917de49b8c61c83ce3fc811f1ee8a093071f30f61a15edf5` (unchanged)
 config/ digest before/after: `1d0b6aae818c8595211ef50c3ba3215c6cb5c21135b9f7714a3b7964cb614ec1` (unchanged)
