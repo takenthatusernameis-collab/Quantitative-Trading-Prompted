@@ -14,6 +14,7 @@ from __future__ import annotations
 from typing import ClassVar
 
 import pandas as pd
+import pytest
 
 from research import run_paper_trading_replay as mod
 
@@ -305,3 +306,230 @@ def test_main_63_day_gate_passed_at_exactly_63_days(monkeypatch, capsys):
     assert "Days tracked: 63" in out
     assert "Go/No-Go Gate (63 days): PASSED" in out
     assert len(rec["report"]) == 1
+
+
+def test_main_header_fetch_and_loaded_range_lines(monkeypatch, capsys):
+    _install_custom(monkeypatch, _market_data(), [{}, {}, {}])
+    mod.main()
+    out = capsys.readouterr().out
+    assert out.startswith("=== Paper-Trading Historical Replay ===")
+    config_line = next(line for line in out.splitlines() if line.startswith("Config: "))
+    assert config_line.endswith("config/paper_trading_config.yaml")
+    state_line = next(line for line in out.splitlines() if line.startswith("State: "))
+    assert state_line.endswith("data/processed/paper_trading_state.yaml")
+    assert "Fetching market data from 2024-01-01 to 2026-11-30..." in out
+    assert "Loaded market data: 6 rows, 2024-12-31 to 2025-01-06" in out
+    assert "Starting with fresh state (last_run_date: None)" in out
+    assert "State saved to " in out and "paper_trading_state.yaml" in out
+    assert "Report saved to synthetic-report.md" in out
+
+
+def test_main_config_and_state_identity_flow_through(monkeypatch, capsys):
+    seen = {"configs": [], "states": [], "report": []}
+
+    def fake_fetch(universe, start, end, force=False):
+        return _market_data()
+
+    def fake_update(config, state, market_data=None):
+        seen["configs"].append(config)
+        seen["states"].append(state)
+        return state, {}
+
+    st = _FakeState()
+    monkeypatch.setattr(mod, "PaperTradingConfig", _FakeConfig)
+    monkeypatch.setattr(mod, "fetch_universe", fake_fetch)
+    monkeypatch.setattr(mod, "PaperTradingState", lambda: st)
+    monkeypatch.setattr(mod, "run_daily_paper_update", fake_update)
+    monkeypatch.setattr(
+        mod, "generate_paper_report", lambda s, c: seen["report"].append((s, c))
+    )
+    mod.main()
+    capsys.readouterr()
+    assert len(seen["configs"]) == 3
+    assert all(c is seen["configs"][0] for c in seen["configs"])
+    assert isinstance(seen["configs"][0], _FakeConfig)
+    assert str(_FakeConfig.seen_path).endswith("config/paper_trading_config.yaml")
+    assert all(s is st for s in seen["states"])
+    assert seen["report"] == [(st, seen["configs"][0])]
+
+
+def test_main_slices_include_pre_replay_history_and_grow(monkeypatch, capsys):
+    rec = _install_custom(monkeypatch, _market_data(), [{}, {}, {}])
+    mod.main()
+    capsys.readouterr()
+    # loc[:target] keeps the pre-2025 history row on day 1 (no look-ahead, but
+    # also no trimming to the replay start): lengths 2, 3, then all 6 rows.
+    assert [len(s) for s in rec["slices"]] == [2, 3, 6]
+    assert str(rec["slices"][0].index[0].date()) == "2024-12-31"
+
+
+def test_main_friday_included_weekend_excluded_boundary(monkeypatch, capsys):
+    idx = pd.to_datetime(
+        ["2025-01-03", "2025-01-04", "2025-01-05", "2025-01-06", "2025-01-07"]
+    )  # Fri, Sat, Sun, Mon, Tue
+    df = pd.DataFrame({"SPY": [100.0] * 5}, index=idx)
+    rec = _install_custom(
+        monkeypatch, df, [{"nav": 101000.0, "ret": 0.01}, {"nav": 102000.0, "ret": 0.01}]
+    )
+    mod.main()
+    out = capsys.readouterr().out
+    assert "(3 trading days)" in out
+    assert [str(s.index.max().date()) for s in rec["slices"]] == [
+        "2025-01-03",
+        "2025-01-06",
+        "2025-01-07",
+    ]
+
+
+def test_main_negative_returns_summary_closed_form(monkeypatch, capsys):
+    import math
+
+    specs = [
+        {"nav": 99000.0, "ret": -0.01, "dd": 0.05},
+        {"nav": 96030.0, "ret": -0.03, "dd": 0.07},
+        {},
+    ]
+    _install_custom(monkeypatch, _market_data(), specs)
+    mod.main()
+    out = capsys.readouterr().out
+    assert "Day 1/3: 2025-01-01 | NAV=$99,000.00 | Ret=-1.0000% | DD=5.00% | Positions=1" in out
+    assert "Day 2/3: 2025-01-02 | NAV=$96,030.00 | Ret=-3.0000% | DD=7.00% | Positions=1" in out
+
+    returns = [-0.01, -0.03]
+    total_ret = 96030.0 / 100000.0 - 1.0
+    ann_ret = (1.0 + total_ret) ** (252.0 / 2) - 1.0
+    mean = sum(returns) / len(returns)
+    var_pop = sum((r - mean) ** 2 for r in returns) / len(returns)
+    vol = math.sqrt(var_pop) * math.sqrt(252.0)
+    sharpe = ann_ret / vol if vol > 0 else 0.0
+    assert ann_ret < 0 and sharpe < 0
+    assert "Current NAV: $96,030.00" in out
+    assert "Total Return: -3.97%" in out
+    assert f"Annualized Return: {ann_ret:.2%}" in out
+    assert f"Volatility (ann.): {vol:.2%}" in out
+    assert f"Sharpe Ratio: {sharpe:.4f}" in out
+    assert "Max Drawdown: 7.00%" in out
+    assert "Go/No-Go Gate (63 days): NOT YET REACHED" in out
+
+
+def test_main_62_day_gate_not_yet_reached(monkeypatch, capsys):
+    idx = pd.bdate_range("2025-01-01", periods=62)
+    df = pd.DataFrame({"SPY": [100.0] * 62}, index=idx)
+    specs = [{"nav": 100000.0 + 100.0 * i, "ret": 0.001} for i in range(1, 63)]
+    _install_custom(monkeypatch, df, specs)
+    mod.main()
+    out = capsys.readouterr().out
+    assert "(62 trading days)" in out
+    assert "Days tracked: 62" in out
+    assert "Go/No-Go Gate (63 days): NOT YET REACHED" in out
+
+
+def test_main_state_replacement_by_update_is_honoured(monkeypatch, capsys):
+    seen_states = []
+    report_seen = []
+    replacement = _FakeState()
+    replacement.cumulative_dates = ["2025-01-02", "2025-01-06"]
+    replacement.cumulative_returns = [0.01, 0.01]
+    replacement.current_nav = 102010.0
+    first = _FakeState()
+
+    def fake_fetch(universe, start, end, force=False):
+        return _market_data()
+
+    def fake_update(config, state, market_data=None):
+        seen_states.append(state)
+        day = len(seen_states)
+        if day == 1:
+            state.cumulative_dates.append("2025-01-01")
+            state.cumulative_returns.append(0.01)
+            state.current_nav = 101000.0
+            return state, _art(1, 101000.0)
+        return replacement, _art(day, 102010.0)
+
+    monkeypatch.setattr(mod, "PaperTradingConfig", _FakeConfig)
+    monkeypatch.setattr(mod, "fetch_universe", fake_fetch)
+    monkeypatch.setattr(mod, "PaperTradingState", lambda: first)
+    monkeypatch.setattr(mod, "run_daily_paper_update", fake_update)
+    monkeypatch.setattr(
+        mod, "generate_paper_report", lambda s, c: report_seen.append(s)
+    )
+    mod.main()
+    out = capsys.readouterr().out
+    # Day 3 receives the replacement state returned on day 2; saves and the
+    # final report/summary all use it, never the original fresh state.
+    assert seen_states[0] is first
+    assert seen_states[1] is first
+    assert seen_states[2] is replacement
+    assert report_seen == [replacement]
+    assert replacement.saved_paths and all(
+        p.name == "paper_trading_state.yaml" for p in replacement.saved_paths
+    )
+    assert "Days tracked: 2" in out
+    assert "Current NAV: $102,010.00" in out
+
+
+def test_main_summary_day_count_comes_from_dates_not_returns(monkeypatch, capsys):
+    st = _FakeState()
+
+    def fake_fetch(universe, start, end, force=False):
+        return _market_data()
+
+    def fake_update(config, state, market_data=None):
+        day = market_data.index.max()
+        state.cumulative_dates.append(str(day.date()))
+        if len(state.cumulative_dates) == 1:
+            state.cumulative_returns.append(0.01)
+        state.current_nav = 101000.0
+        return state, _art(1, 101000.0)
+
+    monkeypatch.setattr(mod, "PaperTradingConfig", _FakeConfig)
+    monkeypatch.setattr(mod, "fetch_universe", fake_fetch)
+    monkeypatch.setattr(mod, "PaperTradingState", lambda: st)
+    monkeypatch.setattr(mod, "run_daily_paper_update", fake_update)
+    monkeypatch.setattr(mod, "generate_paper_report", lambda s, c: None)
+    mod.main()
+    out = capsys.readouterr().out
+    # 3 dates but only 1 recorded return: days=3 drives the annualisation
+    # denominator, while vol is over the single return (std 0 -> Sharpe 0).
+    ann_ret = (1.0 + (101000.0 / 100000.0 - 1.0)) ** (252.0 / 3) - 1.0
+    assert "Days tracked: 3" in out
+    assert f"Annualized Return: {ann_ret:.2%}" in out
+    assert "Volatility (ann.): 0.00%" in out
+    assert "Sharpe Ratio: 0.0000" in out
+
+
+def test_main_missing_artifact_key_fails_before_save_and_report(monkeypatch, capsys):
+    report_seen = []
+    st = _FakeState()
+
+    def fake_fetch(universe, start, end, force=False):
+        return _market_data()
+
+    def fake_update(config, state, market_data=None):
+        return state, {"nav": 101000.0}  # missing daily_return/max_drawdown/positions
+
+    monkeypatch.setattr(mod, "PaperTradingConfig", _FakeConfig)
+    monkeypatch.setattr(mod, "fetch_universe", fake_fetch)
+    monkeypatch.setattr(mod, "PaperTradingState", lambda: st)
+    monkeypatch.setattr(mod, "run_daily_paper_update", fake_update)
+    monkeypatch.setattr(mod, "generate_paper_report", lambda s, c: report_seen.append(s))
+    with pytest.raises(KeyError):
+        mod.main()
+    capsys.readouterr()
+    # The day line is formatted before to_yaml, so nothing was saved/reported.
+    assert st.saved_paths == []
+    assert report_seen == []
+
+
+def test_main_empty_fetch_still_reports_without_summary(monkeypatch, capsys):
+    df = pd.DataFrame({"SPY": []}, index=pd.DatetimeIndex([]))
+    rec = _install_custom(monkeypatch, df, [])
+    mod.main()
+    out = capsys.readouterr().out
+    assert "Loaded market data: 0 rows" in out
+    assert "(0 trading days)" in out
+    assert rec["slices"] == []
+    assert rec["states"][0].saved_paths == []
+    assert len(rec["report"]) == 1
+    assert "Track record length: 0 unique days" in out
+    assert "=== SUMMARY ===" not in out
