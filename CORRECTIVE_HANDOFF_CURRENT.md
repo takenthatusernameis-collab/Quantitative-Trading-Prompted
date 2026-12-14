@@ -404,3 +404,27 @@ Verification (exact):
 - `sha256sum data/processed/paper_trading_state.yaml` → `c62c06d2c39155a414ada56d0b29b7c750492311477401ea4c9fba8c0c4e44bd` unchanged; `git status --porcelain -- data/raw` → empty; audits left no churn beyond the four intended files.
 
 Unresolved blocker (temporal, unchanged): mutating extend 488→489 (provider digest 20261214, coverage attested>=3) cannot run before 2026-12-14T22:00:00Z. Next distinct investigation: at/after gate epoch 1797285600 in a new session, run `pre_gate_check.sh` to confirm `GATE_REACHABLE=1`, then background `post_gate_orchestrator.sh` (~11–12 min, log to file; idempotent rerun if cmd4c FAILs only on the extend). After that, remaining thin candidates at 7: `bootstrap_seed_audit`, `csmomentum_common_inception_audit`, `long_sample_overlay_attribution`, `rolling_63d_rolloff_projection`, `run_mom121_microcap_exploratory`, `sectorrotation_long_sample_feasibility`, `tsmomentum_sma175_phase_stability_audit`.
+
+---
+
+# Corrective invocation 269 (2026-12-14T05:58Z) — rolloff test extension + coverage report regeneration
+
+Problem: prior corrective invocation (268) hit the idle-timeout watchdog (exit 124) after hanging on an unbounded/long-running command; its worktree edits were partial and self-inconsistent: `research/reports/paper_record_raw_coverage_001.md` had been hand-edited (stale "This cycle's extension:" line) and `CORRECTIVE_HANDOFF_POSTGATE_20261214.md` had been degraded (recorded verification bullet and Gate-state detail deleted).
+
+Correction (smallest justified; materially different from prior failed approaches — this session used only short foreground commands bounded by shell `timeout`, no background process, no orchestrator, no full-suite pytest):
+1. `tests/test_rolling_63d_rolloff_projection.py`: +16 regression tests (file 7 → 23 test functions) pinning the previously untested contracts of `research/rolling_63d_rolloff_projection.py`: `WindowStats._fields`/STATE_PATH contract and NamedTuple immutability; `load_committed_rets` (tmp state: returns parsed, dates == [] no-op branch, missing key → empty, numeric-string coercion); `required_mean_to_reach_sharpe` closed form, signed targets, scaling with std, fail-closed `inf` on degenerate std; `compute_window` (short input uses whole input, length-1/constant degenerates, negative mean fails gate, slices to last 63 only); `project_path` (zero/negative horizon → empty, base not mutated, intermediate steps match brute-force window stats, short/empty base window growth); `main` (empty record, short record, negative record never reaches, positive base first reach). Test-only; no source change required.
+2. `research/reports/paper_record_raw_coverage_001.md`: regenerated via the default `research/paper_record_raw_coverage_audit.py` run (no `--extend-before`); the "This cycle's extension:" line corrected to the invocation-independent `no session extended (digest requirement not triggered)` (the stale committed variant read `extended \`2026-12-11\` and required digest is valid). Byte-identical to a fresh default render; rerun idempotent.
+3. `CORRECTIVE_HANDOFF_POSTGATE_20261214.md`: restored to HEAD (prior attempt had deleted the recorded verification bullet and degraded the Gate state line).
+
+Verification results (exact; all passed):
+- `timeout 120 /tmp/kilo-venv/bin/python -m pytest -q tests/test_rolling_63d_rolloff_projection.py` → 23 passed in 0.15s, EXIT=0
+- `timeout 120 /tmp/kilo-venv/bin/python -m pytest -q tests/test_paper_record_raw_coverage_audit.py` → 13 passed in 1.46s, EXIT=0 (includes byte-identical report reproducibility from a fresh default run)
+- `timeout 280 /tmp/kilo-venv/bin/python -m pytest -q tests/test_rolling_63d_rolloff_projection.py tests/test_paper_record_raw_coverage_audit.py tests/test_post_gate_handoff_consistency.py` → 55 passed in 1.80s, EXIT=0
+- `/tmp/kilo-venv/bin/ruff check tests/test_rolling_63d_rolloff_projection.py` → All checks passed, EXIT=0
+- `timeout 120 /tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py` (default) → `SUMMARY sessions=488 covered=466 unverified=22 attested=16 coverage_end=2026-11-10 stored_sharpe=-1.5301550614322148 covered_sharpe=-1.4394168982987599` then `OVERALL: PASS`, EXIT=0; report rerun byte-identical (idempotent)
+- `git status --porcelain -- data/raw` → empty (data/raw untouched)
+- state sha unchanged: `c62c06d2c39155a414ada56d0b29b7c750492311477401ea4c9fba8c0c4e44bd` (488 runs; no mutating extend attempted; gate 2026-12-14T22:00:00Z unreachable this session)
+
+Unresolved blocker (temporal, unchanged): mutating extend 488→489 (provider digest 20261214, coverage attested>=3) cannot run before 2026-12-14T22:00:00Z. Next distinct investigation: at/after gate epoch 1797285600 in a new session, run `pre_gate_check.sh` to confirm `GATE_REACHABLE=1`, then background `post_gate_orchestrator.sh` (~11–12 min, log to file; idempotent rerun if cmd4c FAILs only on the extend).
+
+CORRECTIVE_VERIFICATION=PASS
