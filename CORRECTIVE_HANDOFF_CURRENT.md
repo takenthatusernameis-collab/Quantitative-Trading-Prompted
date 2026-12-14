@@ -542,3 +542,25 @@ Unresolved blocker (temporal, unchanged): mutating extend 488→489 (provider di
 Files changed: `tests/test_paper_trading_rolling_report.py`, `NEXT_AGENT_TASK.md` (status block replaced), `README.md` (cycle entry), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). The dirty `orchestrator_run_20261214_session2.log` is the live bridge's append-only wait log, not an agent edit. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 340 (2026-12-14T21:48Z, session 20 recovery) — verify abandoned `correct_rolling_max_dd_field` test extension
+
+Diagnosis: recovery-339 log (`kilo-session-20-recovery-339.log`) is only the model-signup prompt, exit 1 before any agent work — infra failure, no durable change. Materially different correction: instead of starting another thin-file extension or wait-only verification, completed/verified the abandoned half-edit already in the worktree (`tests/test_correct_rolling_max_dd_field.py`, modified 21:01Z, 10→23 functions, +13 tests) plus this durable handoff.
+
+Change (test-only, +13 synthetic tests vs `research/correct_rolling_max_dd_field.py`): trailing-63 boundary (63 includes crash / 64 excludes), second-peak deeper-trough closed form, monotonic-decline/single-return, tuple/NumPy input, empty-returns `ValueError`, `sha256_file` missing/empty vector, atomic-write failure cleans tmp and preserves original, `main` stale-field rewrite-only-rolling-field on tmp state, rewrite idempotence, missing-field default + 2-return boundary, missing/None/empty returns fail-closed, 1e-12 tolerance boundary (within no-op/outside rewrites), numeric-string return coercion. Synthetic/tmp/monkeypatch only; no network, no canonical state write.
+
+Verification (exact, all passed):
+- `GATE_EPOCH=1797285600 STATE_SHA256=c62c06d2c39155a414ada56d0b29b7c750492311477401ea4c9fba8c0c4e44bd bash scripts/pre_gate_check.sh` → EXIT=0, PRE-GATE OK, T-701s at 21:48:19Z, `GATE_REACHABLE=1` (cutoff 2026-12-14T22:42:24Z); mutating extend 488→489 NOT attempted before gate.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_correct_rolling_max_dd_field.py` → 23 passed in 0.16s.
+- Focused pytest (5-module gate suite + extended file) → 182 passed in 23.94s.
+- `/tmp/kilo-venv/bin/ruff check tests/test_correct_rolling_max_dd_field.py src scripts` → All checks passed.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → EXIT=0 (sessions=488 regime_transitions=9 high_turnover_sessions=9 threshold=0.5).
+- `/tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → OVERALL: PASS (488/466/22, attested=16), EXIT=0.
+- `/tmp/kilo-venv/bin/python research/paper_trading_artifact_reconciliation_audit.py` → OVERALL: PASS (attested=0), EXIT=0.
+- State sha `c62c06d2…c4e44bd` unchanged; `git status --porcelain -- data/raw` empty. Both `--wait-until-gate` bridges (pid 19765, pid 214706) still waiting through 21:48Z, left running.
+
+Unresolved (temporal, unchanged): next task in `NEXT_AGENT_TASK.md` unchanged — at/after 2026-12-14T22:00:00Z first check whether a bridge already ran the cycle, otherwise run pre-gate then background post-gate orchestrator to extend 488→489. Pre-existing stale-report failures noted by session 19 (promotion `regime_flips 7→9`, regime_lag report at 479-era) remain outside the gate suite; regenerate both after 489 in a bounded follow-up. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit.
+
+CORRECTIVE_VERIFICATION=PASS
