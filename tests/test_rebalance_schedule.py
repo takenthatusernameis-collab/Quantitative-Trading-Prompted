@@ -31,17 +31,20 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import research.sectorrotation_long_sample_feasibility as feas  # noqa: E402
-from src.backtest.engine import run_backtest  # noqa: E402
-from src.backtest.rebalance import (  # noqa: E402
+import research.sectorrotation_long_sample_feasibility as feas
+from src.backtest.engine import run_backtest
+from src.backtest.rebalance import (
+    DAILY_SCHEDULE,
+    MONTH_END_SCHEDULE,
+    SCHEDULE_ALIASES,
     build_month_end_weights,
     month_end_sessions,
     normalize_schedule,
 )
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
-from src.evaluation.statistics import compute_psr  # noqa: E402
-from src.evaluation.utils import max_drawdown  # noqa: E402
-from src.features.momentum import compute_momentum, select_top_decile  # noqa: E402
+from src.evaluation.sharpe import sharpe_ratio
+from src.evaluation.statistics import compute_psr
+from src.evaluation.utils import max_drawdown
+from src.features.momentum import compute_momentum, select_top_decile
 
 SECTOR_UNIVERSE = ["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"]
 SECTOR_START = "1998-12-22"
@@ -339,3 +342,174 @@ def test_incumbent_numbers_match_the_committed_report():
     assert max_drawdown(reference) == pytest.approx(INCUMBENT_MAX_DD, abs=1e-12)
     psr = compute_psr(reference, sr_target=1.4178, seed=20240101)["psr_normal"]
     assert psr == pytest.approx(INCUMBENT_PSR, abs=1e-15)
+
+
+def test_schedule_constants_and_aliases_pinned():
+    assert DAILY_SCHEDULE == "daily"
+    assert MONTH_END_SCHEDULE == "month_end"
+    assert SCHEDULE_ALIASES == {
+        "daily": "daily",
+        "d": "daily",
+        "month_end": "month_end",
+        "monthend": "month_end",
+        "monthly": "month_end",
+        "m": "month_end",
+    }
+
+
+def test_normalize_schedule_all_aliases_case_and_whitespace():
+    for alias, canonical in SCHEDULE_ALIASES.items():
+        assert normalize_schedule(alias) == canonical
+        assert normalize_schedule(alias.upper()) == canonical
+        assert normalize_schedule(f"  {alias}  ") == canonical
+    assert normalize_schedule("MonthEnd") == "month_end"
+    assert normalize_schedule("MONTHLY") == "month_end"
+
+
+def test_normalize_schedule_rejects_empty_unknown_and_nonstring():
+    for bad in ["", "   ", "weekly", "month", "dailyy"]:
+        with pytest.raises(ValueError, match="Unsupported rebalance schedule"):
+            normalize_schedule(bad)
+    with pytest.raises(ValueError, match="Unsupported rebalance schedule: 123"):
+        normalize_schedule(123)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="must be given explicitly"):
+        normalize_schedule(None)
+
+
+def test_month_end_sessions_empty_single_and_list_input():
+    assert month_end_sessions(pd.DatetimeIndex([], tz="UTC")) == []
+    single = pd.DatetimeIndex(["2020-01-31"], tz="UTC")
+    assert month_end_sessions(single) == [pd.Timestamp("2020-01-31", tz="UTC")]
+    got = month_end_sessions(["2020-01-30", "2020-01-31", "2020-02-03"])
+    assert [d.date().isoformat() for d in got] == ["2020-01-31", "2020-02-03"]
+
+
+def test_month_end_sessions_unsorted_input_takes_last_seen_per_month():
+    # Characterization: the helper assumes an ascending calendar; with an
+    # unsorted one the last-seen session per month wins (2020-01-30 here).
+    index = pd.DatetimeIndex(
+        ["2020-01-31", "2020-01-30", "2020-02-03"], tz="UTC"
+    )
+    got = [d.date().isoformat() for d in month_end_sessions(index)]
+    assert got == ["2020-01-30", "2020-02-03"]
+
+
+def test_build_month_end_weights_duplicate_calendar_fails_closed():
+    dup = pd.DatetimeIndex(["2020-01-31", "2020-01-31"], tz="UTC")
+    mask = pd.DataFrame(True, index=dup, columns=["A"])
+    with pytest.raises(ValueError, match="duplicate timestamps"):
+        build_month_end_weights(mask)
+
+
+def test_build_month_end_weights_empty_calendar():
+    mask = pd.DataFrame(
+        index=pd.DatetimeIndex([], tz="UTC"), columns=["A", "B"]
+    )
+    weights, segments = build_month_end_weights(mask)
+    assert segments == []
+    assert weights.shape == (0, 2)
+    assert list(weights.columns) == ["A", "B"]
+    assert float(weights.abs().sum().sum()) == 0.0
+
+
+def test_build_month_end_weights_multi_select_equal_split_and_segment_shape():
+    index = _synthetic_calendar()
+    mask = pd.DataFrame(False, index=index, columns=["A", "B"])
+    mask.loc[index == pd.Timestamp("2020-01-31", tz="UTC")] = True
+    weights, segments = build_month_end_weights(mask)
+    assert len(segments) == 1
+    seg = segments[0]
+    assert list(seg.keys()) == [
+        "signal_date",
+        "effective_date",
+        "n_selected",
+        "weights",
+    ]
+    assert isinstance(seg["signal_date"], pd.Timestamp)
+    assert isinstance(seg["n_selected"], int)
+    assert seg["n_selected"] == 2
+    assert seg["weights"].tolist() == [0.5, 0.5]
+    eff = seg["effective_date"]
+    assert weights.loc[eff].tolist() == [0.5, 0.5]
+    assert float(weights.loc[eff].sum()) == pytest.approx(1.0)
+
+
+def test_build_month_end_weights_invalid_middle_month_holds_prior_segment():
+    # Characterization: a month with no valid cross-section opens no new
+    # segment; the prior segment's weights remain in force until the next
+    # segment's effective date.
+    index = pd.bdate_range("2020-01-30", "2020-03-31", tz="UTC")
+    mask = pd.DataFrame(False, index=index, columns=["A", "B"])
+    mask.loc[index <= pd.Timestamp("2020-01-31", tz="UTC"), "A"] = True
+    mask.loc[index >= pd.Timestamp("2020-03-31", tz="UTC"), "B"] = True
+    weights, segments = build_month_end_weights(mask)
+    assert [s["signal_date"].date().isoformat() for s in segments] == ["2020-01-31"]
+    assert weights.loc[pd.Timestamp("2020-02-28", tz="UTC"), "A"] == pytest.approx(1.0)
+    assert weights.loc[pd.Timestamp("2020-02-28", tz="UTC"), "B"] == pytest.approx(0.0)
+
+
+def test_build_month_end_last_month_end_without_next_session_opens_nothing():
+    index = pd.bdate_range("2020-01-30", "2020-02-28", tz="UTC")
+    mask = pd.DataFrame(False, index=index, columns=["A", "B"])
+    mask.loc[index <= pd.Timestamp("2020-01-31", tz="UTC"), "A"] = True
+    mask.loc[index >= pd.Timestamp("2020-02-03", tz="UTC"), "B"] = True
+    weights, segments = build_month_end_weights(mask)
+    # The February signal exists but has no following session to be
+    # effective on, so only the January segment is recorded.
+    assert [s["signal_date"].date().isoformat() for s in segments] == ["2020-01-31"]
+    assert float(weights.iloc[-1]["B"]) == 0.0
+
+
+def test_build_month_end_weights_precomputed_month_ends_subset_is_honoured():
+    index = pd.bdate_range("2020-01-30", "2020-02-28", tz="UTC")
+    mask = pd.DataFrame(False, index=index, columns=["A", "B"])
+    mask.loc[index <= pd.Timestamp("2020-01-31", tz="UTC"), "A"] = True
+    mask.loc[index >= pd.Timestamp("2020-02-03", tz="UTC"), "B"] = True
+    jan_end = index[index == pd.Timestamp("2020-01-31", tz="UTC")][0]
+    weights, segments = build_month_end_weights(mask, month_ends=[jan_end])
+    assert len(segments) == 1
+    assert segments[0]["weights"].tolist() == [1.0, 0.0]
+    # No February rebalance: the January selection is still held at the end.
+    assert weights.iloc[-1].tolist() == [1.0, 0.0]
+
+
+def test_build_month_end_weights_missing_precomputed_month_end_fails_closed():
+    index = pd.bdate_range("2020-01-30", "2020-02-28", tz="UTC")
+    mask = pd.DataFrame(True, index=index, columns=["A", "B"])
+    with pytest.raises(KeyError):
+        build_month_end_weights(
+            mask, month_ends=[pd.Timestamp("2020-01-15", tz="UTC")]
+        )
+
+
+def test_build_month_end_weights_string_index_fails_closed():
+    # Characterization: a non-DatetimeIndex calendar is converted for the
+    # weights frame, but the mask lookup by Timestamp misses the string
+    # labels and fails closed with KeyError.
+    mask = pd.DataFrame(
+        {"A": [True, True, False], "B": [False, False, True]},
+        index=["2020-01-30", "2020-01-31", "2020-02-03"],
+    )
+    with pytest.raises(KeyError):
+        build_month_end_weights(mask)
+
+
+def test_build_month_end_weights_no_columns():
+    index = pd.bdate_range("2020-01-30", "2020-02-28", tz="UTC")
+    mask = pd.DataFrame(index=index, columns=[])
+    weights, segments = build_month_end_weights(mask)
+    assert segments == []
+    assert weights.shape == (len(index), 0)
+
+
+def test_build_month_end_weights_numeric_mask_and_input_not_mutated():
+    index = pd.bdate_range("2020-01-30", "2020-02-28", tz="UTC")
+    mask = pd.DataFrame(0, index=index, columns=["A", "B"])
+    mask.loc[index == pd.Timestamp("2020-01-31", tz="UTC"), "A"] = 1
+    before = mask.copy()
+    weights, segments = build_month_end_weights(mask)
+    assert len(segments) == 1
+    assert segments[0]["n_selected"] == 1
+    assert segments[0]["weights"].tolist() == [1.0, 0.0]
+    assert weights.loc[pd.Timestamp("2020-02-03", tz="UTC")].tolist() == [1.0, 0.0]
+    assert mask.equals(before)
