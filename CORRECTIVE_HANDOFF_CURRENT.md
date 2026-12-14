@@ -519,3 +519,26 @@ Verification (exact, this session, all EXIT=0):
 Unresolved blocker (temporal, unchanged): mutating extend 488→489 (provider digest 20261214, coverage attested>=3, all acceptance criteria in `NEXT_AGENT_TASK.md`) cannot run before 2026-12-14T22:00:00Z. Next distinct investigation: at/after gate epoch 1797285600, first check summarily whether the session-2 bridge already ran the completed cycle (state sha / `provider_digest_20261214.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261214.md` `Status: OK`); if not, run `pre_gate_check.sh` then background `post_gate_orchestrator.sh` per `NEXT_AGENT_TASK.md` (~11–12 min to a log file; idempotent rerun if cmd4c FAILs only on the extend). Remaining thin candidate at 8: `eval_cryptofunding_001` (recount before choosing).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 194 (2026-12-14T20:50Z, session 17 recovery) — `paper_trading_rolling_report` test extension
+
+Problem: recovery-193 log (`/home/runner/work/_temp/kilo-session-17-recovery-193.log`) is only the model-signup prompt ("Sign up for free…", exit 1) before any agent work — infra failure, no durable change attempted. Repeating a verification-only pass would repeat the failed pattern; the gate (2026-12-14T22:00:00Z, epoch 1797285600) is reachable in-session (cutoff 22:42:24Z) but not yet released, and two `--wait-until-gate` bridges (pid 19765, pid 214706) are already waiting — left undisturbed.
+
+Correction (smallest justified, test-only): extended `tests/test_paper_trading_rolling_report.py` 9→23 functions (original 9 retained verbatim) with 14 tests pinning the guard's previously untested cells/branches against the committed state/report (read-only): stale last_run_date, peak NAV, total return, rolling-63 max DD, dd_scale range, turnover median, and missing headline field; stale run-history date/return/turnover and missing-row count; synthetic `_parse_recent_run_history` (comma-thousands NAV, negative return, termination at next `##`, end-of-text) and `_grab` cast + missing-field fail-closed. One new-test regex typo (`Days:` for `Days Tracked:`) fixed test-only after the first run (22 passed/1 failed); no source change required.
+
+Verification (exact, this invocation, all executed):
+- `GATE_EPOCH=1797285600 STATE_SHA256=c62c06d2c39155a414ada56d0b29b7c750492311477401ea4c9fba8c0c4e44bd bash scripts/pre_gate_check.sh` → EXIT=0, PRE-GATE OK, T-4311s at 2026-12-14T20:48:09Z, `GATE_REACHABLE=1` (cutoff 2026-12-14T22:42:24Z); mutating extend 488→489 NOT attempted.
+- `timeout 120 /tmp/kilo-venv/bin/python -m pytest -q tests/test_paper_trading_rolling_report.py` → 23 passed, EXIT=0.
+- `timeout 300 /tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_paper_trading_rolling_report.py` → 182 passed in 27.78s, EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check tests/test_paper_trading_rolling_report.py src scripts` → All checks passed, EXIT=0.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → EXIT=0 (sessions=488 regime_transitions=9 high_turnover_sessions=9 threshold=0.5).
+- `/tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → OVERALL: PASS (488/466/22, attested=16), EXIT=0; `/tmp/kilo-venv/bin/python research/paper_trading_artifact_reconciliation_audit.py` → OVERALL: PASS (attested=0), EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `c62c06d2c39155a414ada56d0b29b7c750492311477401ea4c9fba8c0c4e44bd` unchanged; `git status --porcelain -- data/raw` → empty.
+
+Unresolved blocker (temporal, unchanged): mutating extend 488→489 (provider digest 20261214, coverage attested>=3) cannot run before 2026-12-14T22:00:00Z. Next distinct step (in `NEXT_AGENT_TASK.md`): at/after the gate, first check whether a waiting bridge already ran the cycle (state sha / `provider_digest_20261214.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261214.md` `Status: OK`); if not, run `pre_gate_check.sh` then background `post_gate_orchestrator.sh` (~11–12 min to a log file; idempotent rerun if cmd4c FAILs only on the extend). Remaining thin candidates at 9: `rebalance_schedule`, `regime_lag_record_counterfactual_001`, `run_paper_trading_replay`; at 8: `eval_cryptofunding_001`.
+
+Files changed: `tests/test_paper_trading_rolling_report.py`, `NEXT_AGENT_TASK.md` (status block replaced), `README.md` (cycle entry), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). The dirty `orchestrator_run_20261214_session2.log` is the live bridge's append-only wait log, not an agent edit. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS

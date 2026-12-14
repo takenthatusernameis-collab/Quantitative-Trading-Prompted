@@ -245,3 +245,180 @@ def test_guard_detects_missing_run_history_section() -> None:
     assert stale != text
     with pytest.raises(AssertionError, match=r"Run History \(Recent\)"):
         _assert_report_matches_state(stale, state)
+
+
+# --------------------------------------------------------------------------- #
+# Corrective invocation 194 extension: remaining headline cells, Run History
+# row fields, and the pure parsing helpers (synthetic where possible).
+# --------------------------------------------------------------------------- #
+def test_guard_detects_stale_last_run_date() -> None:
+    state = _load_state()
+    stale = re.sub(
+        r"\*\*Last Run Date:\*\* \S+", "**Last Run Date:** 1999-01-01",
+        REPORT_PATH.read_text(),
+    )
+    assert stale != REPORT_PATH.read_text()
+    with pytest.raises(AssertionError, match="Last Run Date"):
+        _assert_report_matches_state(stale, state)
+
+
+def test_guard_detects_stale_peak_nav() -> None:
+    state = _load_state()
+    stale = re.sub(
+        r"Peak NAV \| \$[\d,]+\.\d+", "Peak NAV | $1.00",
+        REPORT_PATH.read_text(),
+    )
+    assert stale != REPORT_PATH.read_text()
+    with pytest.raises(AssertionError, match="Peak NAV"):
+        _assert_report_matches_state(stale, state)
+
+
+def test_guard_detects_stale_total_return() -> None:
+    state = _load_state()
+    stale = re.sub(
+        r"Total Return \| -?[\d.]+%", "Total Return | -99.00%",
+        REPORT_PATH.read_text(),
+    )
+    assert stale != REPORT_PATH.read_text()
+    with pytest.raises(AssertionError, match="Total Return"):
+        _assert_report_matches_state(stale, state)
+
+
+def test_guard_detects_stale_rolling_max_dd() -> None:
+    state = _load_state()
+    stale = re.sub(
+        r"Rolling 63-day Max DD:\*\* -?[\d.]+%",
+        "Rolling 63-day Max DD:** -99.00%",
+        REPORT_PATH.read_text(),
+    )
+    assert stale != REPORT_PATH.read_text()
+    with pytest.raises(AssertionError, match="Rolling 63-day Max DD"):
+        _assert_report_matches_state(stale, state)
+
+
+def test_guard_detects_stale_dd_scale_range() -> None:
+    state = _load_state()
+    stale = re.sub(
+        r"dd_scale range:\*\* \[[\d.]+, [\d.]+\]",
+        "dd_scale range:** [99.0, 99.0]",
+        REPORT_PATH.read_text(),
+    )
+    assert stale != REPORT_PATH.read_text()
+    with pytest.raises(AssertionError, match="dd_scale min"):
+        _assert_report_matches_state(stale, state)
+
+
+def test_guard_detects_stale_turnover_median() -> None:
+    state = _load_state()
+    stale = re.sub(
+        r"Turnover \(median/p95\):\*\* [\d.]+% / [\d.]+%",
+        "Turnover (median/p95):** 99.00% / 99.00%",
+        REPORT_PATH.read_text(),
+    )
+    assert stale != REPORT_PATH.read_text()
+    with pytest.raises(AssertionError, match="Turnover median"):
+        _assert_report_matches_state(stale, state)
+
+
+def test_guard_detects_missing_headline_field() -> None:
+    state = _load_state()
+    stale = re.sub(
+        r"\*\*Days Tracked:\*\* \d+\n", "", REPORT_PATH.read_text()
+    )
+    assert stale != REPORT_PATH.read_text()
+    with pytest.raises(AssertionError, match="missing expected field"):
+        _assert_report_matches_state(stale, state)
+
+
+def test_guard_detects_stale_run_history_date() -> None:
+    state = _load_state()
+    text = REPORT_PATH.read_text()
+    stale = re.sub(
+        r"(## Run History \(Recent\).*?- )\d{4}-\d{2}-\d{2}",
+        r"\g<1>1999-01-01",
+        text,
+        count=1,
+        flags=re.DOTALL,
+    )
+    assert stale != text
+    with pytest.raises(AssertionError, match="Run History date"):
+        _assert_report_matches_state(stale, state)
+
+
+def test_guard_detects_stale_run_history_return() -> None:
+    state = _load_state()
+    text = REPORT_PATH.read_text()
+    stale = re.sub(
+        r"(## Run History \(Recent\).*?- \d{4}-\d{2}-\d{2}: "
+        r"NAV=\$[\d,]+\.\d+, Ret=)-?[\d.]+%",
+        r"\g<1>-99.00%",
+        text,
+        count=1,
+        flags=re.DOTALL,
+    )
+    assert stale != text
+    with pytest.raises(AssertionError, match=r"Run History Ret \d{4}-\d{2}-\d{2}"):
+        _assert_report_matches_state(stale, state)
+
+
+def test_guard_detects_stale_run_history_turnover() -> None:
+    state = _load_state()
+    text = REPORT_PATH.read_text()
+    stale = re.sub(
+        r"(## Run History \(Recent\).*?- \d{4}-\d{2}-\d{2}: "
+        r"NAV=\$[\d,]+\.\d+, Ret=-?[\d.]+%, Turnover=)-?[\d.]+%",
+        r"\g<1>99.00%",
+        text,
+        count=1,
+        flags=re.DOTALL,
+    )
+    assert stale != text
+    with pytest.raises(AssertionError, match=r"Run History Turnover \d{4}-\d{2}-\d{2}"):
+        _assert_report_matches_state(stale, state)
+
+
+def test_guard_detects_missing_run_history_row() -> None:
+    state = _load_state()
+    rows = _parse_recent_run_history(REPORT_PATH.read_text())
+    text = REPORT_PATH.read_text()
+    last_date = rows[-1][0]
+    stale = text.replace(
+        f"- {last_date}: NAV=${rows[-1][1]:,.2f}, "
+        f"Ret={rows[-1][2]:.2f}%, Turnover={rows[-1][3]:.2f}%\n",
+        "",
+        1,
+    )
+    assert stale != text
+    with pytest.raises(AssertionError, match="Run History row count"):
+        _assert_report_matches_state(stale, state)
+
+
+def test_parse_recent_run_history_synthetic_rows() -> None:
+    """Comma NAVs, negative returns, and section termination at the next ##."""
+    text = (
+        "## Run History (Recent)\n\n"
+        "- 2026-01-02: NAV=$1,234.50, Ret=-1.25%, Turnover=3.50%\n"
+        "- 2026-01-05: NAV=$200.00, Ret=0.00%, Turnover=0.00%\n\n"
+        "## Drift Persistence Provenance\n"
+        "- 2026-01-06: NAV=$999.00, Ret=9.99%, Turnover=9.99%\n"
+    )
+    assert _parse_recent_run_history(text) == [
+        ("2026-01-02", 1234.50, -1.25, 3.50),
+        ("2026-01-05", 200.00, 0.00, 0.00),
+    ]
+
+
+def test_parse_recent_run_history_at_end_of_text() -> None:
+    text = (
+        "## Run History (Recent)\n"
+        "- 2026-01-02: NAV=$10.00, Ret=1.00%, Turnover=2.00%\n"
+    )
+    assert _parse_recent_run_history(text) == [("2026-01-02", 10.00, 1.00, 2.00)]
+
+
+def test_grab_casts_and_missing_field_fails_closed() -> None:
+    assert _grab(r"NAV \| \$([\d,]+\.\d+)", "NAV | $1,234.50",
+                 lambda x: float(x.replace(",", ""))) == 1234.50
+    assert _grab(r"Days Tracked:\*\* (\d+)", "**Days Tracked:** 488", int) == 488
+    with pytest.raises(AssertionError, match="missing expected field"):
+        _grab(r"Peak NAV \| \$([\d,]+\.\d+)", "no peak here")
