@@ -234,3 +234,379 @@ def test_psr_attribution_telescopes_and_deterministic() -> None:
     again = twa.psr_attribution(returns, n_previous=110)
     assert again["current"]["psr"] == pytest.approx(out["current"]["psr"])
     assert again["previous"]["se"] == pytest.approx(out["previous"]["se"])
+
+
+def test_sha256_file_missing_fails_closed_and_empty_vector(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        twa.sha256_file(tmp_path / "missing.bin")
+    empty = tmp_path / "empty.bin"
+    empty.write_bytes(b"")
+    assert twa.sha256_file(empty) == hashlib.sha256(b"").hexdigest()
+
+
+def test_load_state_missing_fails_closed(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(twa, "STATE_PATH", tmp_path / "missing.yaml")
+    with pytest.raises(FileNotFoundError):
+        twa.load_state()
+
+
+def test_repository_fingerprint_scope_and_sensitivity(
+    tmp_path: Path, monkeypatch
+) -> None:
+    raw = tmp_path / "raw"
+    sub = raw / "nested"
+    sub.mkdir(parents=True)
+    state = tmp_path / "state.yaml"
+    state.write_text("run_history: []\n")
+    (raw / "b.parquet").write_bytes(b"b")
+    (raw / "a.parquet").write_bytes(b"a")
+    (raw / "notes.txt").write_bytes(b"ignored")
+    (sub / "nested.parquet").write_bytes(b"nested ignored")
+    monkeypatch.setattr(twa, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(twa, "STATE_PATH", state)
+    monkeypatch.setattr(twa, "RAW_DIR", raw)
+    fp = twa.repository_fingerprint()
+    assert list(fp) == ["state.yaml", "raw/a.parquet", "raw/b.parquet"]
+    assert fp["raw/a.parquet"] == hashlib.sha256(b"a").hexdigest()
+    assert fp["state.yaml"] == twa.sha256_file(state)
+    (raw / "a.parquet").write_bytes(b"mutated")
+    assert twa.repository_fingerprint()["raw/a.parquet"] != fp["raw/a.parquet"]
+
+
+def test_compounded_edge_closed_forms() -> None:
+    assert twa.compounded([-1.0]) == pytest.approx(-1.0)
+    assert twa.compounded([0.5, 0.5]) == pytest.approx(1.25)
+    assert twa.compounded([-0.5, 1.0]) == pytest.approx(0.0)
+    assert isinstance(twa.compounded([0.01]), float)
+
+
+def _sim_with_trade_log(trade_log: pd.DataFrame):
+    idx = pd.bdate_range("2026-01-05", periods=4)
+    symbols = ["AAA", "BBB"]
+    daily = pd.DataFrame(
+        {
+            "regime_exposure": [1.0, 1.0, 1.0, 1.0],
+            "vol_scale": [1.0, 1.0, 1.0, 1.0],
+            "dd_scale": [1.0, 1.0, 1.0, 1.0],
+            "cost": [0.0, 0.0, 0.0, 0.0],
+            "turnover": [0.0, 0.0, 0.0, 0.0],
+            "net_return": [0.0, 0.0, 0.0, 0.0],
+        },
+        index=idx,
+    )
+    base = pd.DataFrame(
+        [[0.5, 0.5], [0.5, 0.5], [0.5, 0.5], [0.5, 0.5]], index=idx, columns=symbols
+    )
+    sim = SimpleNamespace(
+        daily=daily,
+        base_weights=base,
+        weights=base.copy(),
+        trade_log=trade_log,
+    )
+    config = SimpleNamespace(universe=symbols)
+    asset_ret = pd.DataFrame(0.01, index=idx, columns=symbols)
+    return idx, symbols, twa.build_layers(sim, asset_ret, config)
+
+
+def test_build_layers_trade_log_pivot_sums_per_symbol() -> None:
+    empty = pd.DataFrame(columns=["date", "symbol", "cost"])
+    idx, symbols, _ = _sim_with_trade_log(empty)
+    _, _, layers = _sim_with_trade_log(
+        pd.DataFrame(
+            {
+                "date": [idx[0], idx[0], idx[2], idx[0] + pd.Timedelta(days=30)],
+                "symbol": ["AAA", "AAA", "BBB", "AAA"],
+                "cost": [0.001, 0.002, 0.004, 9.0],
+            }
+        )
+    )
+    cost = layers["cost_per_symbol"]
+    assert list(cost.columns) == symbols
+    assert list(cost.index) == list(idx)
+    assert float(cost.loc[idx[0], "AAA"]) == pytest.approx(0.003)
+    assert float(cost.loc[idx[2], "BBB"]) == pytest.approx(0.004)
+    assert float(cost.to_numpy().sum()) == pytest.approx(0.007)
+
+
+def test_build_layers_reindexes_and_fills_missing_rows() -> None:
+    idx = pd.bdate_range("2026-01-05", periods=4)
+    symbols = ["AAA", "BBB"]
+    daily = pd.DataFrame(
+        {
+            "regime_exposure": [1.0, 0.0, 1.0, 1.0],
+            "vol_scale": [1.0, 0.5, 0.8, 1.0],
+            "dd_scale": [1.0, 1.0, 0.9, 1.0],
+            "cost": [0.001, 0.0, 0.002, 0.001],
+            "turnover": [0.1, 0.0, 0.2, 0.1],
+            "net_return": [0.009, -0.001, 0.004, 0.009],
+        },
+        index=idx,
+    )
+    # base_weights lacks the last day; weights has an extra trailing day.
+    base = pd.DataFrame(
+        [[0.6, 0.4], [0.6, 0.4], [0.5, 0.5]], index=idx[:3], columns=symbols
+    )
+    extra = idx.append(pd.DatetimeIndex([idx[-1] + pd.Timedelta(days=1)]))
+    weights = pd.DataFrame(
+        [[0.54, 0.36]] * 4 + [[9.0, 9.0]], index=extra, columns=symbols
+    )
+    # asset_ret lacks the second day.
+    asset_ret = pd.DataFrame(
+        [[0.02, -0.01], [-0.01, 0.02], [0.01, 0.01]],
+        index=idx.take([0, 2, 3]),
+        columns=symbols,
+    )
+    sim = SimpleNamespace(
+        daily=daily, base_weights=base, weights=weights, trade_log=pd.DataFrame()
+    )
+    layers = twa.build_layers(sim, asset_ret, SimpleNamespace(universe=symbols))
+    assert list(layers["index"]) == list(idx)
+    assert float(layers["base"].iloc[-1].sum()) == 0.0
+    assert layers["combined"].shape == (4, 2)
+    assert float(layers["combined"].iloc[-1, 0]) == pytest.approx(0.54)
+    assert float(layers["asset_ret"].iloc[1].sum()) == 0.0
+    assert float(layers["r_signal"].iloc[1]) == 0.0
+    assert float(layers["net_return"].iloc[0]) == pytest.approx(0.009)
+
+
+def test_build_layers_layer_returns_closed_form() -> None:
+    _, _, layers = _fake_sim_and_layers()
+    for name, weights in (
+        ("r_signal", layers["base"]),
+        ("r_filter", layers["gated"]),
+        ("r_vol", layers["vol_targeted"]),
+        ("r_dd", layers["dd_scaled"]),
+        ("r_gross", layers["combined"]),
+    ):
+        expected = (weights * layers["asset_ret"]).sum(axis=1)
+        assert np.allclose(expected.to_numpy(), layers[name].to_numpy())
+        assert list(layers[name].index) == list(layers["index"])
+    pd.testing.assert_frame_equal(
+        layers["dd_scaled"], layers["vol_targeted"].mul(layers["dd_scale"], axis=0)
+    )
+
+
+def test_decompose_window_subwindow_closed_form() -> None:
+    layers = _decompose_layers()
+    out = twa.decompose_window(layers, slice(1, 3))
+    assert list(out["components"]) == [
+        "gross_signal_return",
+        "filter_effect",
+        "vol_overlay_effect",
+        "drawdown_overlay_effect",
+        "leverage_cap_effect",
+        "cost_drag",
+        "overlay_effect",
+    ]
+    assert out["n_sessions"] == 2
+    assert out["regime_off_sessions"] == 1
+    assert out["start"] == str(layers["index"][1].date())
+    assert out["end"] == str(layers["index"][2].date())
+    assert out["vol_scale_mean"] == pytest.approx(0.65)
+    assert out["dd_scale_min"] == pytest.approx(0.9)
+    assert out["turnover_sum"] == pytest.approx(0.2)
+    assert out["levels"]["signal"] == pytest.approx(
+        twa.compounded(layers["r_signal"].iloc[1:3])
+    )
+    assert out["levels"]["net"] == pytest.approx(twa.compounded(layers["net_return"].iloc[1:3]))
+    assert out["arithmetic"]["signal_sum"] == pytest.approx(
+        float(layers["r_signal"].iloc[1:3].sum())
+    )
+    assert out["arithmetic"]["vol_scaled_sum"] == pytest.approx(
+        float(layers["r_vol"].iloc[1:3].sum())
+    )
+    assert out["arithmetic"]["cost_sum"] == pytest.approx(0.002)
+
+
+def test_decompose_window_empty_slice_fails_closed() -> None:
+    layers = _decompose_layers()
+    with pytest.raises(IndexError):
+        twa.decompose_window(layers, slice(0, 0))
+
+
+def test_per_asset_mechanisms_telescope_to_combined() -> None:
+    empty = pd.DataFrame(columns=["date", "symbol", "cost"])
+    idx, symbols, _ = _sim_with_trade_log(empty)
+    _, _, layers = _sim_with_trade_log(
+        pd.DataFrame(
+            {
+                "date": [idx[0], idx[2]],
+                "symbol": ["AAA", "BBB"],
+                "cost": [0.003, 0.004],
+            }
+        )
+    )
+    out = twa.per_asset_attribution(layers, slice(0, 4))
+    mechanisms = out["per_mechanism_sum"]
+    assert list(mechanisms.index) == symbols
+    gross_by_asset = (layers["combined"] * layers["asset_ret"]).sum(axis=0)
+    non_cost = mechanisms[
+        ["signal", "filter", "vol_overlay", "drawdown_overlay", "leverage_cap"]
+    ].sum(axis=1)
+    assert np.allclose(non_cost.to_numpy(), gross_by_asset.to_numpy())
+    assert float(mechanisms.loc["AAA", "cost"]) == pytest.approx(-0.003)
+    assert float(mechanisms.loc["BBB", "cost"]) == pytest.approx(-0.004)
+    assert out["cost_sum"] == pytest.approx(0.0)
+    expected_net_path = twa.compounded(
+        (layers["combined"] * layers["asset_ret"]).sum(axis=1).to_numpy()
+        - layers["cost"].to_numpy()
+    )
+    assert out["net_path"] == pytest.approx(expected_net_path)
+    assert out["gross_path_no_cost"] == pytest.approx(
+        twa.compounded(gross_by_asset_per_session(layers))
+    )
+    assert list(out["window_index"]) == list(idx)
+    assert out["per_session"]["gross_by_asset"].shape == (4, 2)
+    assert out["per_session"]["signal_by_asset"].shape == (4, 2)
+
+
+def gross_by_asset_per_session(layers: dict):
+    return (layers["combined"] * layers["asset_ret"]).sum(axis=1).to_numpy()
+
+
+def test_psr_attribution_degenerate_zero_se_branch(monkeypatch) -> None:
+    monkeypatch.setattr(
+        twa, "block_bootstrap_sharpe", lambda *a, **k: np.full(20, 2.0)
+    )
+    monkeypatch.setattr(twa, "sharpe_ratio", lambda arr: 1.5)
+    out = twa.psr_attribution(np.arange(20, dtype=float), n_previous=10)
+    for rec in ("current", "previous"):
+        assert out[rec]["se"] == 0.0
+        assert out[rec]["psr"] == 1.0
+        assert out[rec]["empirical"] == pytest.approx(1.0)
+        assert out[rec]["bootstrap_mean"] == pytest.approx(2.0)
+    assert out["numerator_effect"] == 0.0
+    assert out["se_effect"] == 0.0
+    assert out["interaction"] == 0.0
+    monkeypatch.setattr(twa, "sharpe_ratio", lambda arr: 1.0)
+    below = twa.psr_attribution(np.arange(20, dtype=float), n_previous=10)
+    assert below["current"]["psr"] == 0.0
+    assert below["current"]["empirical"] == pytest.approx(1.0)
+
+
+def _scratch_state():
+    dates = ["2026-01-02", "2026-01-05", "2026-01-06", "2026-01-07"]
+    cum = [0.01, 0.02, 0.03, 0.04]
+    nav = (100000.0 * np.cumprod(1.0 + np.asarray(cum))).tolist()
+    history = [
+        {
+            "date": d,
+            "nav": nav[i],
+            "daily_return": cum[i],
+            "turnover": 0.1,
+            "vol_scale": 1.0,
+            "dd_scale": 1.0,
+            "regime_exposure": 0.0 if i == 1 else 1.0,
+        }
+        for i, d in enumerate(dates)
+    ]
+    state = {
+        "cumulative_returns": cum,
+        "cumulative_pnl": [0.0] * 4,
+        "run_history": history,
+    }
+    market = pd.DataFrame(
+        {"close": [1.0] * 4},
+        index=pd.DatetimeIndex(pd.to_datetime(dates, utc=True)),
+    )
+    return dates, cum, nav, state, market
+
+
+def test_scratch_replay_with_fake_daily_update(monkeypatch) -> None:
+    dates, cum, nav, state, market = _scratch_state()
+    window_dates = dates[-2:]
+    planned = [
+        {
+            "daily_return": 0.03,
+            "turnover": 0.1,
+            "vol_scale": 1.0,
+            "dd_scale": 1.0,
+            "regime_exposure": 1.0,
+            "positions": {},
+        },
+        {
+            "daily_return": 0.041,
+            "turnover": 0.15,
+            "vol_scale": 1.02,
+            "dd_scale": 0.99,
+            "regime_exposure": 0.0,
+            "positions": {},
+        },
+    ]
+    navs = [nav[2], nav[3] + 10.0]
+    calls: list[dict] = []
+
+    def fake_update(config, scratch_state, market_data=None):
+        step = len(calls)
+        calls.append(
+            {
+                "cum": list(scratch_state.cumulative_returns),
+                "last": scratch_state.last_run_date,
+                "prev_regime": scratch_state.previous_regime_exposure,
+                "nav_in": scratch_state.current_nav,
+                "state_path": config.state_path,
+                "market_max": str(market_data.index.max().date()),
+            }
+        )
+        return (
+            SimpleNamespace(
+                current_nav=navs[step],
+                cumulative_returns=scratch_state.cumulative_returns,
+                last_run_date=scratch_state.last_run_date,
+                previous_regime_exposure=scratch_state.previous_regime_exposure,
+            ),
+            planned[step],
+        )
+
+    monkeypatch.setattr(twa, "run_daily_paper_update", fake_update)
+    monkeypatch.setattr(
+        twa,
+        "replace",
+        lambda obj, **kw: SimpleNamespace(**{**vars(obj), **kw}),
+    )
+    result = twa.scratch_replay(
+        state, dates, window_dates, market, SimpleNamespace(universe=["AAA"])
+    )
+    assert [r["date"] for r in result["records"]] == window_dates
+    assert calls[0]["cum"] == cum[:2]
+    assert calls[0]["last"] == dates[1]
+    assert calls[0]["prev_regime"] == 0.0
+    assert calls[0]["nav_in"] == pytest.approx(nav[1])
+    assert calls[0]["market_max"] == window_dates[0]
+    assert calls[1]["market_max"] == window_dates[1]
+    expected_diff = {
+        "nav": 10.0,
+        "daily_return": 0.001,
+        "turnover": 0.05,
+        "vol_scale": 0.02,
+        "dd_scale": 0.01,
+        "regime_exposure": 1.0,
+    }
+    for key, value in expected_diff.items():
+        assert result["max_abs_diff"][key] == pytest.approx(value), key
+    assert result["nav_start_diff"] == pytest.approx(0.0)
+    assert result["nav_end_diff"] == pytest.approx(10.0)
+    assert result["nav_growth_diff"] == pytest.approx(10.0)
+    assert result["state_path"] == calls[0]["state_path"]
+    assert not Path(result["scratch_dir"]).exists()
+
+
+def test_scratch_replay_cleans_up_on_update_failure(monkeypatch) -> None:
+    dates, _, _, state, market = _scratch_state()
+    seen: dict = {}
+
+    def boom(config, scratch_state, market_data=None):
+        seen["scratch_dir"] = str(Path(config.state_path).parent)
+        raise RuntimeError("synthetic replay failure")
+
+    monkeypatch.setattr(twa, "run_daily_paper_update", boom)
+    monkeypatch.setattr(
+        twa,
+        "replace",
+        lambda obj, **kw: SimpleNamespace(**{**vars(obj), **kw}),
+    )
+    with pytest.raises(RuntimeError, match="synthetic replay failure"):
+        twa.scratch_replay(
+            state, dates, dates[-1:], market, SimpleNamespace(universe=["AAA"])
+        )
+    assert not Path(seen["scratch_dir"]).exists()

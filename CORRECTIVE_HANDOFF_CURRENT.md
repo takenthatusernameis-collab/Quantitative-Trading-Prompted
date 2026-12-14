@@ -474,3 +474,26 @@ Verification (exact; all EXIT=0 unless noted):
 Unresolved blocker (temporal, unchanged pre-gate): mutating extend 488→489 requires gate 2026-12-14T22:00:00Z. This session is `GATE_REACHABLE=1` (cutoff 22:42:24Z), so the bridge is launched: background `post_gate_orchestrator.sh --wait-until-gate` (log to `orchestrator_run_20261214_corrective1.log`); verify after gate per NEXT_AGENT_TASK acceptance criteria (ORCH_EXIT=0, sessions 489 or honest 0 if provider bar unfinalized, idempotent rerun shows extended: 0, `data/raw` clean). Remaining thin candidates at 8: `eval_cryptofunding_001`, `trailing_window_attribution`, `verify_gate_time_forward_bar`.
 
 Post-gate outcome: PENDING at time of writing (pre-gate, 2026-12-14T17:0xZ); updated after orchestrator completes.
+
+---
+
+# Corrective invocation 1 (run 49339304584 session 2, 2026-12-14) — session-1 gate bridge did not survive session boundary; test extension + fresh bridge
+
+Problem: session 1 launched `post_gate_orchestrator.sh --wait-until-gate` as a session-scoped background process; at session-2 entry its log stops at 2026-12-14T17:06:54Z and no orchestrator process runs — a session-scoped background bridge does not persist across worker sessions. Combined with the instruction that a verification-only/no-op session is not progress, the correction is: extend the next thin test candidate with synthetic tests, then launch a fresh bridge for this session and verify its log line, recording honestly that post-gate execution remains pending verification by the next agent.
+
+Changes:
+- `tests/test_trailing_window_attribution.py` 8→21 functions (original 8 retained verbatim) with 13 synthetic tests: `sha256_file` missing/empty; `load_state` missing fail-closed; `repository_fingerprint` scope/order/sensitivity on a tmp tree; `compounded` −100%/doubling edges; `build_layers` trade-log pivot sums, reindex/fillna missing rows + dropped extra day, layer-return closed forms; `decompose_window` sub-window closes + empty-slice `IndexError`; per-asset mechanism telescoping + cost rows + `net_path` closed form; degenerate zero-SE PSR branch (monkeypatched); `scratch_replay` with fake daily update incl. scratch cleanup on success and on failure. Synthetic/tmp/monkeypatch only; no network; no canonical state/`data/raw` write. First run 17 passed/4 failed on defects in the new tests (fingerprint order, `idx` in own RHS, fake state attrs) — fixed test-side only.
+- `NEXT_AGENT_TASK.md` Current status replaced; `README.md` corrective-1-session2 section added. Test/docs only; no source/state/data/workflow/threshold/gate/cost/universe/clock-gate changes; no manual commit.
+- Candidate choice recorded: `trailing_window_attribution` over the equally thin `eval_cryptofunding_001`, whose ecosystem is saturated (1,375-line sibling test + synthetic-extended evaluation test).
+
+Verification (exact; all EXIT=0 unless noted):
+- `GATE_EPOCH=1797285600 STATE_SHA256=c62c06d2c39155a414ada56d0b29b7c750492311477401ea4c9fba8c0c4e44bd bash scripts/pre_gate_check.sh` (2026-12-14T17:08:41Z) → PRE-GATE OK, T-17479s, `GATE_REACHABLE=1` (cutoff 2026-12-14T22:42:24Z); state sha matches; `data/raw` clean; no orchestrator process running (session-1 bridge dead).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_trailing_window_attribution.py` → 21 passed in 1.29s.
+- Focused: `pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_trailing_window_attribution.py` → 162 passed in 24.42s.
+- `/tmp/kilo-venv/bin/ruff check tests/test_trailing_window_attribution.py src scripts` → All checks passed.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=488 regime_transitions=9 threshold=0.5.
+- Coverage `--extend-before 2026-11-30` → OVERALL: PASS (488/466/22, attested=16); reconciliation → OVERALL: PASS (attested=0); no audit churn; state sha `c62c06d2…` unchanged; `git status --porcelain -- data/raw` empty.
+
+Unresolved blocker (temporal, unchanged pre-gate): mutating extend 488→489 requires gate 2026-12-14T22:00:00Z. Session 2 is `GATE_REACHABLE=1`, so a fresh bridge is launched: background `post_gate_orchestrator.sh --wait-until-gate` with `GATE_EPOCH=1797285600` (log to `orchestrator_run_20261214_session2.log`); — the next agent must check whether it actually ran (state sha / provider digest / `CORRECTIVE_HANDOFF_POSTGATE_20261214.md`) rather than assuming, per the session-1 bridge evidence above, and otherwise run the cycle per acceptance criteria. Remaining thin candidates at 8: `eval_cryptofunding_001`, `verify_gate_time_forward_bar`.
+
+Post-gate outcome: PENDING at time of writing (pre-gate, 2026-12-14T17:1xZ); updated after orchestrator completes.
