@@ -497,3 +497,25 @@ Verification (exact; all EXIT=0 unless noted):
 Unresolved blocker (temporal, unchanged pre-gate): mutating extend 488→489 requires gate 2026-12-14T22:00:00Z. Session 2 is `GATE_REACHABLE=1`, so a fresh bridge is launched: background `post_gate_orchestrator.sh --wait-until-gate` with `GATE_EPOCH=1797285600` (log to `orchestrator_run_20261214_session2.log`); — the next agent must check whether it actually ran (state sha / provider digest / `CORRECTIVE_HANDOFF_POSTGATE_20261214.md`) rather than assuming, per the session-1 bridge evidence above, and otherwise run the cycle per acceptance criteria. Remaining thin candidates at 8: `eval_cryptofunding_001`, `verify_gate_time_forward_bar`.
 
 Post-gate outcome: PENDING at time of writing (pre-gate, 2026-12-14T17:1xZ); updated after orchestrator completes.
+
+---
+
+# Corrective invocation 287 (2026-12-14T19:48Z) — recovery-286 infra failure; interrupted drift-test extension verified and documented
+
+Problem: recovery-286 log (`/home/runner/work/_temp/kilo-session-10-recovery-286.log`) is only the model-signup prompt (`Sign up for free…`, exit 1) before any agent work — infra failure, not a project defect; repeating that invocation unchanged would be the failed approach. Evidence in the worktree: session 9 verified at 19:07Z (focused suite 141 passed: `NEXT_AGENT_TASK.md` mtime 19:08Z), then extended `tests/test_drift_invariant_check.py` at 19:10Z (9→27 test functions, +219 lines) but never documented/verified it — the extension was left as an uncommitted, unverified dirty change.
+
+Correction (smallest justified, materially different): did not re-attempt the gate-blocked mutating extend and did not repeat verification-only churn; verified the interrupted extension on its merits, and completed its missing durable documentation by replacing the folded status block in `NEXT_AGENT_TASK.md` and appending this section. No test-code change was needed (extension passes as left). Test/docs only by this session; no source/state/data/workflow/threshold/gate/cost/universe/clock-gate change; no manual commit.
+
+Verification (exact, this session, all EXIT=0):
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_drift_invariant_check.py` → 27 passed in 0.45s.
+- `/tmp/kilo-venv/bin/ruff check tests/test_drift_invariant_check.py` → All checks passed.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → 159 passed in 23.93s (19:07Z baseline 141 + 18 new drift tests; `git show HEAD:tests/test_drift_invariant_check.py | grep -c "^def test_"` = 9, now 27).
+- `GATE_EPOCH=1797285600 STATE_SHA256=c62c06d2c39155a414ada56d0b29b7c750492311477401ea4c9fba8c0c4e44bd bash scripts/pre_gate_check.sh` (2026-12-14T19:48:09Z) → PRE-GATE OK, T-7911s, `GATE_REACHABLE=1` (cutoff 2026-12-14T22:42:24Z); state sha matches; `data/raw` clean.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → EXIT=0 (sessions=488 regime_transitions=9 high_turnover_sessions=9 threshold=0.5).
+- `/tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → OVERALL: PASS, EXIT=0 (sessions=488 covered=466 attested=16).
+- `/tmp/kilo-venv/bin/python research/paper_trading_artifact_reconciliation_audit.py` → OVERALL: PASS, EXIT=0 (sessions=488 attested=0).
+- `sha256sum data/processed/paper_trading_state.yaml` → `c62c06d2c39155a414ada56d0b29b7c750492311477401ea4c9fba8c0c4e44bd` unchanged; `git status --porcelain -- data/raw` → empty. Session-2 bridge pid 19765 still alive and waiting for the gate (log through 2026-12-14T19:48:29Z) — left running, not assumed to have run the cycle.
+
+Unresolved blocker (temporal, unchanged): mutating extend 488→489 (provider digest 20261214, coverage attested>=3, all acceptance criteria in `NEXT_AGENT_TASK.md`) cannot run before 2026-12-14T22:00:00Z. Next distinct investigation: at/after gate epoch 1797285600, first check summarily whether the session-2 bridge already ran the completed cycle (state sha / `provider_digest_20261214.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261214.md` `Status: OK`); if not, run `pre_gate_check.sh` then background `post_gate_orchestrator.sh` per `NEXT_AGENT_TASK.md` (~11–12 min to a log file; idempotent rerun if cmd4c FAILs only on the extend). Remaining thin candidate at 8: `eval_cryptofunding_001` (recount before choosing).
+
+CORRECTIVE_VERIFICATION=PASS

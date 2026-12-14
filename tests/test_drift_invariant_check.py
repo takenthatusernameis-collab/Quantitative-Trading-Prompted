@@ -13,10 +13,12 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
+import research.drift_invariant_check as dic
 from research.drift_invariant_check import (
     DEFAULT_WINDOW,
     check_artifact_agreement,
@@ -170,3 +172,220 @@ def test_artifact_agreement_passes_when_weights_are_zero_at_zero_exposure(
          {"symbol": "B", "weight": 0.0, "date": state["run_history"][-1]["date"]}]
     ).to_parquet(tmp_path / f"positions_{stamp}.parquet", index=False)
     assert check_artifact_agreement(state, tmp_path) == []
+
+
+def test_coupling_empty_and_single_history_pass() -> None:
+    assert check_turnover_regime_coupling([], THRESHOLD) == []
+    single = _history([1.0], [0.99])
+    assert check_turnover_regime_coupling(single, THRESHOLD) == []
+
+
+def test_coupling_threshold_is_strict_and_missing_fields_default() -> None:
+    at_threshold = _history([1.0, 1.0], [0.01, THRESHOLD])
+    assert check_turnover_regime_coupling(at_threshold, THRESHOLD) == []
+    bare = [
+        {"date": "2026-01-01"},
+        {"date": "2026-01-02", "turnover": None},
+    ]
+    assert check_turnover_regime_coupling(bare, THRESHOLD) == []
+
+
+def test_coupling_multiple_violations_in_session_order() -> None:
+    history = _history([1.0, 1.0, 1.0, 1.0], [0.01, 0.9, 0.8, 0.7])
+    violations = check_turnover_regime_coupling(history, THRESHOLD)
+    assert len(violations) == 3
+    assert [v.split(":")[0] for v in violations] == [
+        "2026-01-02",
+        "2026-01-03",
+        "2026-01-04",
+    ]
+
+
+def test_flag_reproduction_short_history_returns_empty() -> None:
+    assert check_flag_reproduction({"run_history": []}, THRESHOLD) == []
+    one = _state([1.0, 1.0, 0.0], [0.01, 0.01, 0.51])
+    one["run_history"] = one["run_history"][:1]
+    one["drift_flags"]["high_turnover"]["value"] = 9.99
+    assert check_flag_reproduction(one, THRESHOLD) == []
+
+
+def test_flag_reproduction_detects_stale_flag_date() -> None:
+    state = _state([1.0, 1.0, 0.0], [0.01, 0.01, 0.51])
+    state["drift_flags"]["high_turnover"]["date"] = "2026-01-01"
+    violations = check_flag_reproduction(state, THRESHOLD)
+    assert any("flag date" in item for item in violations)
+
+
+def test_flag_reproduction_detects_missing_high_turnover_flag() -> None:
+    state = _state([1.0, 1.0, 0.0], [0.01, 0.01, 0.51])
+    del state["drift_flags"]["high_turnover"]
+    violations = check_flag_reproduction(state, THRESHOLD)
+    assert any("but no flag stored" in item for item in violations)
+
+
+def test_flag_reproduction_detects_high_turnover_flag_at_low_turnover() -> None:
+    state = _state([1.0, 1.0, 0.0], [0.01, 0.01, 0.01])
+    violations = check_flag_reproduction(state, THRESHOLD)
+    assert any("high_turnover" in item for item in violations)
+
+
+def test_flag_reproduction_detects_wrong_regime_flip_values() -> None:
+    state = _state([1.0, 1.0, 0.0], [0.01, 0.01, 0.51])
+    state["drift_flags"]["regime_flip"]["to"] = 1.0
+    violations = check_flag_reproduction(state, THRESHOLD)
+    assert any("regime_flip: stored" in item for item in violations)
+
+
+def test_flag_reproduction_previous_exposure_mismatch_and_absent() -> None:
+    state = _state([1.0, 1.0, 0.0], [0.01, 0.01, 0.51])
+    state["previous_regime_exposure"] = 0.99
+    violations = check_flag_reproduction(state, THRESHOLD)
+    assert any("previous_regime_exposure" in item for item in violations)
+    del state["previous_regime_exposure"]
+    assert check_flag_reproduction(state, THRESHOLD) == []
+
+
+def test_flag_reproduction_detects_wrong_sharpe_persistence() -> None:
+    state = _state([1.0, 1.0, 0.0], [0.01, 0.01, 0.51])
+    state["drift_flags"]["low_rolling_sharpe"]["persistence_days"] += 1
+    violations = check_flag_reproduction(state, THRESHOLD)
+    assert any("stored persistence" in item for item in violations)
+
+
+def test_flag_reproduction_detects_low_sharpe_flag_above_threshold() -> None:
+    dates = ["2026-01-01", "2026-01-02", "2026-01-03"]
+    returns = [0.01, 0.011, 0.009]
+    sharpe = sharpe_ratio(np.asarray(returns[-DEFAULT_WINDOW:]))
+    assert sharpe >= 0.5
+    history = [
+        {"date": d, "daily_return": r, "turnover": 0.01, "regime_exposure": 1.0}
+        for d, r in zip(dates, returns, strict=True)
+    ]
+    state = {
+        "run_history": history,
+        "drift_flags": {
+            "low_rolling_sharpe": {
+                "value": sharpe,
+                "threshold": 0.5,
+                "date": dates[-1],
+                "persistence_days": int(
+                    sharpe_persistence(dates, returns)["streak_days"]
+                ),
+            }
+        },
+        "cumulative_dates": dates,
+        "cumulative_returns": returns,
+        "previous_regime_exposure": 1.0,
+        "regime_persistence_days": 2,
+    }
+    violations = check_flag_reproduction(state, THRESHOLD)
+    assert len(violations) == 1
+    assert "flag stored but recomputed Sharpe" in violations[0]
+
+
+def test_flag_reproduction_appends_missing_last_cumulative_return() -> None:
+    state = _state([1.0, 1.0, 0.0], [0.01, 0.01, 0.51])
+    state["cumulative_dates"] = state["cumulative_dates"][:-1]
+    state["cumulative_returns"] = state["cumulative_returns"][:-1]
+    assert check_flag_reproduction(state, THRESHOLD) == []
+
+
+def test_flag_reproduction_detects_bad_regime_persistence_on_flip() -> None:
+    state = _state([1.0, 1.0, 0.0], [0.01, 0.01, 0.51])
+    state["regime_persistence_days"] = 5
+    violations = check_flag_reproduction(state, THRESHOLD)
+    assert any("regime_persistence_days:" in item for item in violations)
+    state["regime_persistence_days"] = 1
+    state["drift_flags"]["regime_persistence_low"]["value"] = 3
+    violations = check_flag_reproduction(state, THRESHOLD)
+    assert any("regime_persistence_low:" in item for item in violations)
+
+
+def test_artifact_agreement_empty_history_and_missing_regime_file(
+    tmp_path: Path,
+) -> None:
+    assert check_artifact_agreement({"run_history": []}, tmp_path) == [
+        "run_history is empty; cannot check artifacts"
+    ]
+    state = _state([1.0, 1.0, 0.0], [0.01, 0.01, 0.51])
+    violations = check_artifact_agreement(state, tmp_path)
+    assert violations == ["missing regime artifact regime_20260103.parquet"]
+
+
+def test_artifact_agreement_missing_column_and_no_positions_file(
+    tmp_path: Path,
+) -> None:
+    state = _state([1.0, 1.0, 0.0], [0.01, 0.01, 0.51])
+    stamp = state["run_history"][-1]["date"].replace("-", "")
+    pd.DataFrame([{"date": state["run_history"][-1]["date"]}]).to_parquet(
+        tmp_path / f"regime_{stamp}.parquet", index=False
+    )
+    violations = check_artifact_agreement(state, tmp_path)
+    assert any("no regime_exposure column" in item for item in violations)
+    # Zero exposure with a matching regime artifact and no positions file passes.
+    pd.DataFrame(
+        [{"date": state["run_history"][-1]["date"], "regime_exposure": 0.0}]
+    ).to_parquet(tmp_path / f"regime_{stamp}.parquet", index=False)
+    assert check_artifact_agreement(state, tmp_path) == []
+
+
+def test_artifact_agreement_zero_exposure_without_weight_column(
+    tmp_path: Path,
+) -> None:
+    state = _state([1.0, 1.0, 0.0], [0.01, 0.01, 0.51])
+    stamp = state["run_history"][-1]["date"].replace("-", "")
+    pd.DataFrame(
+        [{"date": state["run_history"][-1]["date"], "regime_exposure": 0.0}]
+    ).to_parquet(tmp_path / f"regime_{stamp}.parquet", index=False)
+    pd.DataFrame(
+        [{"symbol": "A", "value": 0.25, "date": state["run_history"][-1]["date"]}]
+    ).to_parquet(tmp_path / f"positions_{stamp}.parquet", index=False)
+    violations = check_artifact_agreement(state, tmp_path)
+    assert any("no `weight` column" in item for item in violations)
+
+
+def test_artifact_agreement_nonzero_exposure_skips_positions_check(
+    tmp_path: Path,
+) -> None:
+    state = _state([1.0, 1.0, 1.0], [0.01, 0.01, 0.01])
+    stamp = state["run_history"][-1]["date"].replace("-", "")
+    pd.DataFrame(
+        [{"date": state["run_history"][-1]["date"], "regime_exposure": 1.0}]
+    ).to_parquet(tmp_path / f"regime_{stamp}.parquet", index=False)
+    pd.DataFrame(
+        [{"symbol": "A", "weight": 0.9, "date": state["run_history"][-1]["date"]}]
+    ).to_parquet(tmp_path / f"positions_{stamp}.parquet", index=False)
+    assert check_artifact_agreement(state, tmp_path) == []
+
+
+def test_main_pass_and_fail_paths(tmp_path: Path, monkeypatch, capsys) -> None:
+    state = _state([1.0, 1.0, 0.0], [0.01, 0.01, 0.51])
+    stamp = state["run_history"][-1]["date"].replace("-", "")
+    pd.DataFrame(
+        [{"date": state["run_history"][-1]["date"], "regime_exposure": 0.0}]
+    ).to_parquet(tmp_path / f"regime_{stamp}.parquet", index=False)
+    pd.DataFrame(
+        [{"symbol": "A", "weight": 0.0, "date": state["run_history"][-1]["date"]}]
+    ).to_parquet(tmp_path / f"positions_{stamp}.parquet", index=False)
+    state_path = tmp_path / "state.yaml"
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        yaml.safe_dump({"alert_thresholds": {"signal_turnover_pct": THRESHOLD}})
+    )
+    monkeypatch.setattr(dic, "STATE_PATH", state_path)
+    monkeypatch.setattr(dic, "CONFIG_PATH", config_path)
+    monkeypatch.setattr(dic, "PAPER_DIR", tmp_path)
+    state_path.write_text(yaml.safe_dump(state))
+    assert dic.main() == 0
+    out = capsys.readouterr().out
+    assert "OK   high turnover implies regime transition" in out
+    assert (
+        "SUMMARY sessions=3 regime_transitions=1 "
+        "high_turnover_sessions=1 threshold=0.5"
+    ) in out
+    state["drift_flags"]["high_turnover"]["value"] = 0.123
+    state_path.write_text(yaml.safe_dump(state))
+    assert dic.main() == 1
+    out = capsys.readouterr().out
+    assert "FAIL stored flags reproduce from state" in out
+    assert "high_turnover: stored" in out
