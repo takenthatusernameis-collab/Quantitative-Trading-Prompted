@@ -98,3 +98,57 @@ def test_layer_chain_metrics_uses_canonical_sharpe():
     metrics = tool.layer_chain_metrics(net_paths)
     assert metrics["sharpe"]["base"] == sharpe_ratio(net_paths["base"])
     assert abs(metrics["residual"]) <= 1e-12
+
+
+def test_compounded_empty_returns_zeroish():
+    assert tool.compounded([]) == 0.0
+    assert tool.compounded([0.01, -0.01]) == (1.01 * 0.99 - 1.0)
+
+
+def test_rolling_compounded_window_one_identity():
+    returns = np.array([0.01, -0.02, 0.03])
+    rolled = tool.rolling_compounded(returns, 1)
+    assert np.allclose(rolled, returns, atol=1e-15)
+    assert len(rolled) == len(returns)
+
+
+def test_percentile_rank_empty_nan():
+    import math
+    assert math.isnan(tool.percentile_rank(np.array([]), 1.0))
+
+
+def test_decompose_chain_residual_zero():
+    comp = {"base": 0.05, "gated": 0.04, "vol_targeted": 0.045, "dd_scaled": 0.045, "combined": 0.046}
+    out = tool.decompose_chain(comp)
+    assert abs(out["residual"]) <= 1e-15
+    assert abs(sum(out["effects"].values()) + comp["base"] - comp["combined"]) <= 1e-15
+
+
+def test_distribution_shape_and_bounds():
+    vals = np.array([0.0, 1.0, 2.0, 3.0, 4.0])
+    d = tool.distribution(vals)
+    assert d["count"] == 5
+    assert d["min"] == 0.0
+    assert d["max"] == 4.0
+    assert d["negative_fraction"] == 0.0
+
+
+def test_own_cost_net_path_zero_cost_equals_gross():
+    weights = _weights([[0.5, 0.5], [0.25, 0.25]])
+    asset_ret = _weights([[0.01, 0.0], [0.02, -0.01]])
+    path = tool.own_cost_net_path(weights, asset_ret, cost_per_unit=0.0)
+    gross = (weights * asset_ret).sum(axis=1)
+    assert np.allclose(path.to_numpy(), gross.to_numpy())
+
+
+def test_layer_chain_metrics_window_slice():
+    net_paths = {
+        "base": pd.Series([0.001, -0.002, 0.003, 0.001, 0.002]),
+        "gated": pd.Series([0.001, -0.002, 0.003, 0.001, 0.002]),
+        "vol_targeted": pd.Series([0.0005, -0.001, 0.0015, 0.0005, 0.001]),
+        "dd_scaled": pd.Series([0.0005, -0.001, 0.0015, 0.0005, 0.001]),
+        "combined": pd.Series([0.0005, -0.001, 0.0015, 0.0005, 0.001]),
+    }
+    m = tool.layer_chain_metrics(net_paths, window=3)
+    assert len(m["compounded"]) == 5
+    assert abs(m["residual"]) <= 1e-12
