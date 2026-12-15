@@ -665,3 +665,26 @@ Verification (exact, all executed this invocation):
 Unresolved (temporal, unchanged): mutating extend 489→490 requires a session at/after 2026-12-15T22:00:00Z (epoch 1797372000); model-provider auth is external infra, not a repo defect. Next distinct investigation is in `NEXT_AGENT_TASK.md` (post-gate cycle at/after the gate; remaining thin candidates listed there). No manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Session 10 (2026-12-15T16:08Z) — `commoditytrend_001_evaluation` extended 12→23; gate unreachable in-session
+
+Diagnosis: worktree clean at 489 (sha `c28305c5…473f`) at session start; `pre_gate_check.sh` EXIT=0 with `GATE_REACHABLE=0` (T-21249s at 16:05:51Z, heartbeat cutoff 2026-12-15T18:58:44Z precedes gate 22:00:00Z). Materially different from a read-only rerun: extended one remaining thin test file, probing the frozen evaluator's actual behaviour before pinning any expectation (no spurious expectations written test-only; the frozen pairs near-zero-dispersion guard from supervisor review-0027 was again not encoded — it would tune a frozen pre-registered evaluator and needs its own erratum task).
+
+Change (test-only, 1 test file + handoff/task docs):
+- `tests/test_commoditytrend_001_evaluation.py` 12→23 functions (+11 synthetic tests): `skip=0` signal closed form with shape/index/column preservation, constant-price zero signals where defined (NaN before lookback), NaN/zero signals cash vs tiny-positive held under strict `> 0`, missing month-end signal timestamp skipped (cash until next formation), full-flip turnover 1.0 with first-row 0.0 and single-row 0.0, zero-weight backtest keys/zeros plus 0bp and 10bp cost scaling, single/four-column benchmarks and as-is zero-column `ZeroDivisionError`, empty/>1MiB/missing `sha256_file`, short/constant-history gross capture with 0 observations and NaN median/mean, no-fired-condition rendering, `EvaluationError` subclassing and `fail("")`. No source/state/data/workflow/threshold/gate/cost/universe/clock-gate change; no network; no `data/raw` write; `load_prices`/`evaluate_all`/`main` still not invoked.
+
+Verification (exact, all executed this invocation):
+- `GATE_EPOCH=1797372000 STATE_SHA256=c28305c5f810035fd362506c0a3efc2d028f2f6a9caec7be20b7e0ef96cd473f bash scripts/pre_gate_check.sh` → EXIT=0, PRE-GATE OK, T-21150s at 16:07:30Z, `GATE_REACHABLE=0` (cutoff 2026-12-15T18:58:44Z precedes gate 22:00:00Z); no `provider_digest_20261215.json`/post-gate handoff existed, none launched.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_commoditytrend_001_evaluation.py` → 23 passed in 0.89s.
+- Focused gate suite + extended file (`test_post_gate_orchestrator`, `test_pre_gate_check`, `test_post_gate_handoff_consistency`, `test_drift_persistence`, `test_drift_invariant_check`, `test_commoditytrend_001_evaluation`) → 181 passed, 1 skipped in 22.32s.
+- `/tmp/kilo-venv/bin/ruff check tests/test_commoditytrend_001_evaluation.py` → All checks passed, EXIT=0.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → EXIT=0 (489/9/9/0.5).
+- `paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → OVERALL: PASS (attested=17), EXIT=0; `paper_trading_artifact_reconciliation_audit.py` → OVERALL: PASS (attested=0), EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `c28305c5…473f` unchanged; `git status --porcelain -- data/raw` empty.
+- Supervisor review-0027 (still current at 16:07Z): disposition updated to `verified` in `.kilo-runtime/worker-disposition.json` (runtime only, gitignored, not committed).
+
+Unresolved (temporal, unchanged): mutating extend 489→490 requires a session at/after 2026-12-15T22:00:00Z (epoch 1797372000). Next distinct investigation is in `NEXT_AGENT_TASK.md` (post-gate cycle at/after the gate; remaining thin candidates at 12: `commodity_data_gate_fetch`, `real_extension_path`, `refresh_raw_cache`, `reversal_001_erratum_001`, `tsmomentum_fold_regime_bootstrap_ci`). No manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
