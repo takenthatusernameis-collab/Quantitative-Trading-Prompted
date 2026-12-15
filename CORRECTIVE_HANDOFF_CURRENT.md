@@ -710,3 +710,27 @@ Unresolved (temporal, unchanged): mutating extend 489→490 (provider digest 202
 Files changed: `tests/test_commodity_data_gate_fetch.py` (already durable from session 13, re-verified here), `NEXT_AGENT_TASK.md` (status block replaced), `CORRECTIVE_HANDOFF_CURRENT.md` (this section).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+## Corrective invocation 334 (2026-12-15T18:12Z, session 16 recovery) — fix 6 test-side defects in already-extended `test_real_extension_path.py`; gate unreachable in-session
+
+Problem: `/home/runner/work/_temp/kilo-session-16-recovery-333.log` shows only the external model-provider auth prompt ("Sign up for free to continue and explore 500 other models...", exit 1) before any agent/project work — infra failure, not a project-code defect, no durable change attempted there. Repeating that auth-dependent approach would repeat the failed pattern. The gate (2026-12-15T22:00:00Z, epoch 1797372000) is unreachable in-session (T-13990s at 18:12Z; heartbeat cutoff 2026-12-15T18:58:44Z precedes the gate), so no mutating extend 489→490 is possible. The worktree already held an uncommitted thin-test extension `tests/test_real_extension_path.py` (45 functions vs `research/extend_paper_trading_state.py`) with 6 failures — all test-side defects (wrong `fetch_error` key assumption on the clock-gate-not-released path which intentionally omits it; gate not released because tests used committed state last_run_date=2026-12-14 with now_et in November; second-fetch RuntimeError propagates through the `try/finally` with no `except`; stale-fetch returns no candidate beyond last_run so no target selected; "Close"-only data causes KeyError: 'Open' in `run_daily_paper_update`; unused variable).
+
+Correction (smallest justified, materially different from prior failed auth/wait-only invocations): fixed all 6 test-side defects in `tests/test_real_extension_path.py` (test-only, no source change), making the already-extended thin-test candidate fully green (39→45 passing). No source/state/data/config/threshold/gate/cost/universe/clock-gate change; no network; no mutating extend (gate unreachable); no manual commit (controller checkpoints).
+
+Verification (exact commands and outputs, this invocation, all executed):
+- `GATE_EPOCH=1797372000 STATE_SHA256=c28305c5f810035fd362506c0a3efc2d028f2f6a9caec7be20b7e0ef96cd473f bash scripts/pre_gate_check.sh` → EXIT=0, PRE-GATE OK, T-13990s, `GATE_REACHABLE=0` (cutoff 2026-12-15T18:58:44Z precedes gate 2026-12-15T22:00:00Z), state sha matches, `data/raw` clean.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_real_extension_path.py` → 45 passed, EXIT=0 (was 39 passed/6 failed before fix).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_real_extension_path.py` → 203 passed, 1 skipped, EXIT=0 (48.41s).
+- `/tmp/kilo-venv/bin/ruff check tests/test_real_extension_path.py src scripts` → All checks passed, EXIT=0.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=489 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, EXIT=0.
+- `/tmp/kilo-venv/bin/python research/verify_monday_extension_path.py` → RESULT: PASS, canonical state hash unchanged, MONDAY_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → c28305c5f810035fd362506c0a3efc2d028f2f6a9caec7be20b7e0ef96cd473f (matches baseline); `git status --porcelain -- data/raw` → empty.
+- `git status --porcelain` → shows only `tests/test_real_extension_path.py` modified (durable tracked change).
+
+Unresolved blocker (temporal, unchanged): mutating extend 489→490 (provider digest 20261215, coverage attested>=3) cannot run before 2026-12-15T22:00:00Z (epoch 1797372000); session cutoff 18:58:44Z precedes it. Model-provider auth is an external dependency, not a repository defect; no code change can resolve it. Next distinct investigation: at/after the gate in a new session, re-run `scripts/pre_gate_check.sh` to confirm `GATE_REACHABLE=1`; first check whether a bridge already ran the cycle (state sha / `provider_digest_20261215.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261215.md` `Status: OK`); if not, run `scripts/post_gate_orchestrator.sh` in the background to a log file (~8–12 min; idempotent rerun if cmd4c FAILs only on the extend cycle). Remaining thin candidates at 12: `refresh_raw_cache`, `reversal_001_erratum_001`, `tsmomentum_fold_regime_bootstrap_ci` (`real_extension_path` now fully green at 45 tests).
+
+Files changed: `tests/test_real_extension_path.py` (6 test-side fixes, 39→45 passing), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
