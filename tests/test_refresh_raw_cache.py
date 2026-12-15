@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -256,3 +256,104 @@ def test_session_is_complete_reuse():
                                datetime(2026, 10, 19, 14, 30, tzinfo=timezone.utc))
     assert not session_is_complete("2026-10-19",
                                    datetime(2026, 10, 19, 14, 30, tzinfo=timezone.utc))
+
+
+# ---------------------------------------------------------------------------
+# Cache IO: load, path sanitization, frame extraction
+# ---------------------------------------------------------------------------
+
+
+def test_load_cache_missing_returns_none(tmp_path):
+    assert rc.load_cache(tmp_path, "SPY") is None
+
+
+def test_load_cache_corrupt_returns_none(tmp_path):
+    path = rc.cache_path(tmp_path, "SPY")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"not a parquet")
+    assert rc.load_cache(tmp_path, "SPY") is None
+
+
+def test_cached_max_date_missing_symbol_returns_none(tmp_path):
+    assert rc.cached_max_date(tmp_path, "SPY") is None
+
+
+def test_cache_path_sanitizes_slash_and_equals(tmp_path):
+    assert rc.cache_path(tmp_path, "A/B=C") == tmp_path / "A-B-C.parquet"
+
+
+def test_symbol_frame_tz_localizes_naive_index():
+    index = pd.DatetimeIndex(["2026-10-16", "2026-10-19"], name="Date")
+    cols = pd.MultiIndex.from_product([FIELDS, ["SPY"]])
+    data = {(f, "SPY"): [100.0 if f != "Volume" else 1_000_000.0] * 2 for f in FIELDS}
+    frame = pd.DataFrame(data, index=index)
+    frame.columns = cols
+    out = rc.symbol_frame(frame, "SPY")
+    assert str(out.index.tz) == "UTC"
+
+
+def test_symbol_frame_tz_converts_aware_index():
+    frame = _aligned_frame({"SPY": _symbol_df(["2026-10-16", "2026-10-19"])})
+    out = rc.symbol_frame(frame, "SPY")
+    assert str(out.index.tz) == "UTC"
+
+
+def test_rows_to_append_empty_fetched_returns_empty():
+    fetched = _aligned_frame({"SPY": _symbol_df([])})
+    new = rc.rows_to_append(fetched, pd.Timestamp("2026-10-16", tz="UTC"),
+                            datetime(2026, 10, 20, 12, 0, tzinfo=UTC),
+                            close_hour=16, tz=TZ)
+    assert new is None or len(new) == 0
+
+
+def test_rows_to_append_no_cache_keeps_all_complete_rows():
+    fetched = _aligned_frame({"SPY": _symbol_df(["2026-10-16", "2026-10-19"])})
+    now = datetime(2026, 10, 20, 12, 0, tzinfo=UTC)
+    new = rc.rows_to_append(fetched, None, now, close_hour=16, tz=TZ)
+    kept = [pd.Timestamp(t).strftime("%Y-%m-%d") for t in new.index]
+    assert kept == ["2026-10-16", "2026-10-19"]
+
+
+def test_append_to_cache_empty_cache_before_rows_zero(tmp_path):
+    raw_dir = tmp_path / "raw"
+    raw_dir.mkdir()
+    new_rows = _symbol_df(["2026-10-19"])
+    new_rows.index = pd.DatetimeIndex([pd.Timestamp("2026-10-19", tz="UTC")])
+    result = rc.append_to_cache(raw_dir, "SPY", new_rows)
+    assert result["before_rows"] == 0
+    assert result["after_rows"] == 1
+
+
+def test_append_to_cache_dedupes_duplicate_index_keep_last(tmp_path):
+    raw_dir = tmp_path / "raw"
+    raw_dir.mkdir()
+    _write_cache(raw_dir, "SPY", ["2026-10-16"])
+    new_rows = _symbol_df(["2026-10-16", "2026-10-19"])
+    result = rc.append_to_cache(raw_dir, "SPY", new_rows)
+    assert result["after_rows"] == 2
+
+
+def test_sha256_file_known_vector_and_missing(tmp_path):
+    path = tmp_path / "blob.txt"
+    path.write_text("hello")
+    assert rc.sha256_file(path) == hashlib.sha256(b"hello").hexdigest()
+    with pytest.raises(FileNotFoundError):
+        rc.sha256_file(tmp_path / "does_not_exist.parquet")
+
+
+def test_max_date_str_none_for_empty_and_none():
+    assert rc._max_date_str(None) is None
+    assert rc._max_date_str(pd.DataFrame()) is None
+
+
+def test_refresh_dry_run_does_not_write_manifest(tmp_path, monkeypatch):
+    raw_dir = tmp_path / "raw"
+    raw_dir.mkdir()
+    _write_cache(raw_dir, "SPY", ["2026-10-16"])
+    frames = {s: _symbol_df(["2026-10-16", "2026-10-19"]) for s in SYMBOLS}
+    monkeypatch.setattr(rc, "fetch_universe", _stub_fetch(frames))
+    now = datetime(2026, 10, 20, 12, 0, tzinfo=UTC)
+    reports_dir = tmp_path / "reports"
+    rc.refresh(raw_dir=raw_dir, symbols=["SPY"], now_et=now, dry_run=True,
+               reports_dir=reports_dir)
+    assert not (reports_dir / "raw_cache_integrity_manifest.json").exists()
