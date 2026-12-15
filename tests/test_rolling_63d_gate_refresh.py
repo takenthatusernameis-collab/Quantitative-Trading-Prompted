@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import research.rolling_63d_gate_refresh as refresh
-from src.evaluation.sharpe import sharpe_ratio
+from src.evaluation.sharpe import backtest_sharpe_ratio, sharpe_ratio
 from src.evaluation.utils import max_drawdown
 from src.simulation.evaluation import _compute_rolling_metrics
 
@@ -282,6 +282,20 @@ def test_sharpe_ratio_delegatee_degenerate_and_closed_form_contract():
     assert refresh.sharpe_ratio(returns) == pytest.approx(expected, abs=1e-15)
     negative = np.array([-0.02, 0.0])
     assert refresh.sharpe_ratio(negative) == pytest.approx(-expected, abs=1e-15)
+
+
+def test_sharpe_ratio_constant_nonzero_series_has_no_dispersion():
+    # Exactly-constant nonzero series: floating-point std is tiny but > 0
+    # (e.g. [0.01]*63 -> std ~1.7e-18), so the vol<=0 guard alone yields a
+    # spurious ~1e17 Sharpe. The ptp==0 guard returns the documented 0.0.
+    for sample in ([0.0] * 63, [0.01] * 63, [0.005] * 100, [-0.01] * 63):
+        assert sharpe_ratio(sample) == 0.0
+        assert backtest_sharpe_ratio(sample) == 0.0
+    nonconstant = np.array([0.01, 0.011] * 31)
+    expected = float(nonconstant.mean()) * 252 / (
+        float(np.std(nonconstant, ddof=1)) * np.sqrt(252)
+    )
+    assert sharpe_ratio(nonconstant) == pytest.approx(expected, rel=1e-12)
 
 
 def test_reference_sample_sharpe_pin_from_committed_record():

@@ -81,6 +81,8 @@ def sharpe_ratio(
     arr = _clean(returns)
     if arr.size < 2:
         return 0.0
+    if float(np.ptp(arr)) == 0.0:
+        return 0.0
     vol = float(np.std(arr, ddof=1)) * math.sqrt(periods_per_year)
     if vol <= 0.0 or not math.isfinite(vol):
         return 0.0
@@ -106,6 +108,8 @@ def backtest_sharpe_ratio(
     """
     arr = _clean(returns)
     if arr.size < 2:
+        return 0.0
+    if float(np.ptp(arr)) == 0.0:
         return 0.0
     growth = float(np.prod(1.0 + arr))
     if growth <= 0.0 or not math.isfinite(growth):
