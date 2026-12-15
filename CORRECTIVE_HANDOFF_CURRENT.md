@@ -643,3 +643,25 @@ The mutating gate (2026-12-15T22:00:00Z, epoch 1797372000) is unreachable in thi
 Next distinct investigation: at/after the gate in a new session, re-run `scripts/pre_gate_check.sh`; if GATE_REACHABLE=1, first check whether a bridge already ran the cycle (state sha / `provider_digest_20261215.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261215.md` `Status: OK`); if not, run `scripts/post_gate_orchestrator.sh` in the background to a log file (~8–12 min) per `NEXT_AGENT_TASK.md` (idempotent rerun if cmd4c FAILs only on the extend cycle).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 472 (2026-12-15T16:04Z, session 9 recovery) — `path_portability` extended 12→21; gate unreachable in-session
+
+Diagnosis: `/home/runner/work/_temp/kilo-session-9-recovery-471.log` is only the model-signup prompt (exit 1 before any agent/project work) — infra failure, no code defect. Worktree was clean at 489 (sha `c28305c5…473f`). Materially different from 463's read-only verification rerun: extended one remaining thin test file.
+
+Change (test-only, 1 source file + handoff/task docs):
+- `tests/test_path_portability.py` 12→21 functions (+9 synthetic tests): guard-regex mismatched-quote behaviour pinned as-is (independent `["']` classes — heuristic scan, documented in-test; first version asserted a stricter expectation and failed 20/21, corrected to actual behaviour), non-literal/empty `Path(...)` rejection, reversed-name rejection, single-quote capture with prefix, `_read` empty/unicode/multiline preservation and directory `IsADirectoryError`, `PORTABILITY_TARGETS` uniqueness/`research/*.py`/relative shape, exact `ROOT = Path(__file__).resolve().parent.parent` assignment per target, test `ROOT` is the repo root containing `research/`. No source/state/data/workflow/threshold/gate/cost/universe/clock-gate change; no network; no `data/raw` write.
+
+Verification (exact, all executed this invocation):
+- `GATE_EPOCH=1797372000 STATE_SHA256=c28305c5f810035fd362506c0a3efc2d028f2f6a9caec7be20b7e0ef96cd473f bash scripts/pre_gate_check.sh` → EXIT=0, PRE-GATE OK, T-21324s, `GATE_REACHABLE=0` (heartbeat cutoff 2026-12-15T18:58:44Z precedes gate 22:00:00Z); no `provider_digest_20261215.json`/post-gate handoff existed, none launched.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_path_portability.py` → 21 passed (after the mismatched-quote expectation correction; initial run 20 passed/1 failed on that new assertion only).
+- Focused gate suite + extended file (`test_post_gate_orchestrator`, `test_pre_gate_check`, `test_post_gate_handoff_consistency`, `test_drift_persistence`, `test_drift_invariant_check`, `test_path_portability`) → 179 passed, 1 skipped in 21.69s.
+- `/tmp/kilo-venv/bin/ruff check tests/test_path_portability.py src scripts` → All checks passed, EXIT=0.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → EXIT=0 (489/9/9/0.5).
+- `paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → OVERALL: PASS (attested=17), EXIT=0; `paper_trading_artifact_reconciliation_audit.py` → OVERALL: PASS (attested=0), EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `c28305c5…473f` unchanged; `git status --porcelain -- data/raw` empty.
+
+Unresolved (temporal, unchanged): mutating extend 489→490 requires a session at/after 2026-12-15T22:00:00Z (epoch 1797372000); model-provider auth is external infra, not a repo defect. Next distinct investigation is in `NEXT_AGENT_TASK.md` (post-gate cycle at/after the gate; remaining thin candidates listed there). No manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS

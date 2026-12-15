@@ -174,3 +174,97 @@ def test_portability_targets_cover_all_verification_scripts() -> None:
     assert expected.issubset(target_names), (
         f"PORTABILITY_TARGETS missing expected scripts: {expected - target_names}"
     )
+
+
+# --- Additional synthetic edge cases (corrective 472) ---
+
+
+def test_hardcoded_root_regex_matches_mismatched_quotes() -> None:
+    """The guard regex uses independent quote classes, so mismatched quotes match.
+
+    This pins the actual (heuristic) behaviour: the pattern is a scan for the
+    doubled worktree name inside a ``Path(...)`` literal, not a parser, so a
+    mismatched-quote literal still (correctly, for a guard) trips it.
+    """
+    assert _HARDCODED_ROOT.search(
+        "Path(\"/x/Quantitative-Trading-Prompted/Quantitative-Trading-Prompted')"
+    ) is not None
+    assert _HARDCODED_ROOT.search(
+        "Path('/x/Quantitative-Trading-Prompted/Quantitative-Trading-Prompted\")"
+    ) is not None
+
+
+def test_hardcoded_root_regex_rejects_non_literal_argument() -> None:
+    """Variables, attribute access, and empty literals must not match."""
+    for case in [
+        'Path(SOME_ROOT)',
+        'Path(self.root)',
+        'Path("")',
+        "Path('')",
+        'Path()',
+    ]:
+        assert _HARDCODED_ROOT.search(case) is None, f"Should not match: {case}"
+
+
+def test_hardcoded_root_regex_rejects_reversed_names() -> None:
+    """The doubled segment in the wrong order must not match."""
+    assert _HARDCODED_ROOT.search(
+        'Path("/Quantitative-Trading-Prompted/Quantitative-Trading-Prompted")'
+    ) is not None  # sanity: correct order does match
+    assert _HARDCODED_ROOT.search(
+        'Path("/Promoted-Trading-Quantitative/Promoted-Trading-Quantitative")'
+    ) is None
+
+
+def test_hardcoded_root_regex_captures_single_quoted_with_prefix() -> None:
+    """Single-quoted literals with an arbitrary prefix are captured verbatim."""
+    match = _HARDCODED_ROOT.search(
+        "Path('/tmp/a/b/Quantitative-Trading-Prompted/Quantitative-Trading-Prompted')"
+    )
+    assert match is not None
+    assert match.group("p") == (
+        "/tmp/a/b/Quantitative-Trading-Prompted/Quantitative-Trading-Prompted"
+    )
+
+
+def test_read_preserves_empty_unicode_and_multiline(tmp_path: Path) -> None:
+    """_read returns exact contents for empty, unicode, and multiline files."""
+    empty = tmp_path / "empty.txt"
+    empty.write_text("")
+    assert _read(empty) == ""
+    unicode_file = tmp_path / "unicode.txt"
+    unicode_file.write_text("café — π\n")
+    assert _read(unicode_file) == "café — π\n"
+    multi = tmp_path / "multi.txt"
+    multi.write_text("line1\nline2\n")
+    assert _read(multi) == "line1\nline2\n"
+
+
+def test_read_raises_on_directory(tmp_path: Path) -> None:
+    """_read on a directory raises IsADirectoryError, not silent content."""
+    with pytest.raises(IsADirectoryError):
+        _read(tmp_path)
+
+
+def test_portability_targets_are_unique_research_python_files() -> None:
+    """Targets are unique ``research/*.py`` paths (no dupes or stray entries)."""
+    assert len(PORTABILITY_TARGETS) == len(set(PORTABILITY_TARGETS))
+    for rel in PORTABILITY_TARGETS:
+        path = Path(rel)
+        assert path.parent == Path("research"), rel
+        assert path.suffix == ".py", rel
+        assert not path.is_absolute(), rel
+
+
+def test_each_target_assigns_root_from_file_exactly() -> None:
+    """Each target contains the exact ROOT assignment, not just the token."""
+    for rel in PORTABILITY_TARGETS:
+        text = _read(ROOT / rel)
+        assert "ROOT = Path(__file__).resolve().parent.parent" in text, rel
+
+
+def test_test_root_is_repo_root_containing_research() -> None:
+    """ROOT (parents[1] of this file) is the repo root holding research/."""
+    assert ROOT.name != ""
+    assert (ROOT / "research").is_dir()
+    assert (ROOT / "tests" / "test_path_portability.py").is_file()
