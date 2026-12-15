@@ -13,6 +13,7 @@ matter for the research contract:
 from __future__ import annotations
 
 import hashlib
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -236,3 +237,349 @@ def test_committed_report_is_reproducible_from_a_fresh_run():
         "byte-identically by a fresh default run: it is stale and must be "
         "regenerated and re-committed"
     )
+
+
+def _valid_digest(session: str, symbols=SYMBOLS) -> dict:
+    prev = (pd.Timestamp(session) - pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+    return {
+        "schema_version": 1,
+        "session": session,
+        "previous_session": prev,
+        "universe": list(symbols),
+        "prices": {
+            sym: {"close": 100.0, "previous_close": 99.0} for sym in symbols
+        },
+        "slice": {"rows": 2, "columns": 5, "sha256": "a" * 64},
+    }
+
+
+def _write_digest(paper_dir: Path, payload, session: str) -> Path:
+    path = audit_mod.digest_path(paper_dir, session)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = payload if isinstance(payload, str) else json.dumps(payload)
+    path.write_text(text)
+    return path
+
+
+def test_module_constants_and_paths_pinned():
+    assert audit_mod.DEFAULT_WINDOW == 63
+    assert audit_mod.DEFAULT_MIN_PERIODS == 20
+    assert audit_mod.DEFAULT_SHARPE_THRESHOLD == 0.5
+    assert audit_mod.DIGEST_SCHEMA_VERSION == 1
+    assert audit_mod.DIGEST_PREFIX == "provider_digest_"
+    assert audit_mod.HEX_CHARS == set("0123456789abcdef")
+    assert audit_mod.STATE_PATH.name == "paper_trading_state.yaml"
+    assert audit_mod.REPORT_PATH.name == "paper_record_raw_coverage_001.md"
+
+
+def test_normalize_index_tz_aware_converts_and_strips_time():
+    idx = pd.DatetimeIndex(["2026-01-01 20:00"], tz="US/Eastern")
+    out = audit_mod._normalize_index(idx)
+    # 20:00 EST == 01:00 UTC next day, then time is stripped.
+    assert list(out.strftime("%Y-%m-%d")) == ["2026-01-02"]
+    assert out.tz is None
+
+
+def test_normalize_index_naive_preserves_order_and_strips_time():
+    idx = pd.Index(["2026-01-02 12:00", "2026-01-01 09:30"])
+    out = audit_mod._normalize_index(idx)
+    assert list(out.strftime("%Y-%m-%d")) == ["2026-01-02", "2026-01-01"]
+
+
+def test_universe_from_config_coerces_symbols(tmp_path):
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text(yaml.safe_dump({"universe": [123, "SPY"]}))
+    assert audit_mod.universe_from_config(cfg) == ["123", "SPY"]
+
+
+def test_universe_from_config_empty_or_missing_fails_closed(tmp_path):
+    for payload in ({}, {"universe": []}, {"universe": None}):
+        cfg = tmp_path / "config.yaml"
+        cfg.write_text(yaml.safe_dump(payload))
+        with pytest.raises(ValueError, match="no universe defined"):
+            audit_mod.universe_from_config(cfg)
+
+
+def test_symbol_last_date_empty_and_unsorted_max(tmp_path):
+    empty = tmp_path / "EMPTY.parquet"
+    pd.DataFrame({"Close": pd.Series([], dtype=float)}).to_parquet(empty)
+    assert audit_mod.symbol_last_date(empty) is None
+    unsorted = tmp_path / "SPY.parquet"
+    idx = pd.to_datetime(["2026-01-03", "2026-01-01", "2026-01-02"], utc=True)
+    pd.DataFrame({"Close": [1.0, 2.0, 3.0]}, index=idx).to_parquet(unsorted)
+    assert audit_mod.symbol_last_date(unsorted) == "2026-01-03"
+
+
+def test_raw_coverage_end_missing_and_empty_sorted_fatal(tmp_path):
+    raw_dir = tmp_path / "raw"
+    raw_dir.mkdir()
+    # SPY missing entirely, QQQ present but empty: both reported, sorted.
+    pd.DataFrame({"Close": pd.Series([], dtype=float)}).to_parquet(
+        raw_dir / "QQQ.parquet"
+    )
+    with pytest.raises(FileNotFoundError, match="QQQ, SPY"):
+        audit_mod.raw_coverage_end(raw_dir, ["SPY", "QQQ"])
+
+
+def test_record_series_truncates_dates_and_allows_absent_optionals():
+    state = {
+        "cumulative_dates": [pd.Timestamp("2026-01-01 12:00"), "2026-01-02T09:00"],
+        "cumulative_returns": [0.1, 0.2],
+    }
+    dates, returns = audit_mod.record_series(state)
+    assert dates == ["2026-01-01", "2026-01-02"]
+    assert returns.tolist() == [0.1, 0.2]
+
+
+def test_record_series_length_mismatches_fail_closed():
+    base = {
+        "cumulative_dates": ["2026-01-01", "2026-01-02"],
+        "cumulative_returns": [0.1],
+        "cumulative_pnl": [0.1, 0.2],
+        "run_history": [],
+    }
+    with pytest.raises(ValueError, match="2 dates vs 1 cumulative_returns"):
+        audit_mod.record_series(base)
+    base["cumulative_returns"] = [0.1, 0.2]
+    with pytest.raises(ValueError, match="run_history has 0 entries"):
+        audit_mod.record_series(base)
+    base["run_history"] = [{}, {}]
+    base["cumulative_pnl"] = [0.1]
+    with pytest.raises(ValueError, match="cumulative_pnl has 1 entries"):
+        audit_mod.record_series(base)
+
+
+def test_split_coverage_empty_all_covered_all_unverified():
+    assert audit_mod.split_coverage([], "2026-01-01") == ([], [])
+    assert audit_mod.split_coverage(DATES, DATES[-1]) == (DATES, [])
+    assert audit_mod.split_coverage(DATES, "2026-01-01") == ([], DATES)
+
+
+def test_rolling_sharpe_at_below_min_periods_and_custom_window():
+    assert np.isnan(audit_mod.rolling_sharpe_at(np.array([])))
+    assert np.isnan(audit_mod.rolling_sharpe_at(np.array([0.01] * 19)))
+    rng = np.random.default_rng(0)
+    series = rng.normal(0.0, 0.01, 20)
+    assert np.isfinite(audit_mod.rolling_sharpe_at(series))
+    custom = audit_mod.rolling_sharpe_at(
+        np.array([0.01, 0.02, 0.03]), window=2, min_periods=2
+    )
+    assert custom == pytest.approx(audit_mod.annualized_sharpe(np.array([0.02, 0.03])))
+
+
+def test_annualized_sharpe_reexport_degenerate_series():
+    assert audit_mod.annualized_sharpe(np.array([0.01] * 63)) == 0.0
+    assert audit_mod.annualized_sharpe(np.array([])) == 0.0
+    assert audit_mod.rolling_sharpe_at(np.array([0.01] * 63)) == 0.0
+
+
+def test_digest_path_format():
+    path = audit_mod.digest_path(Path("/tmp/paper"), "2026-09-30")
+    assert path == Path("/tmp/paper/provider_digest_20260930.json")
+
+
+def test_finite_positive_truth_table():
+    cases = [
+        (True, False), (False, False), (1, True), (1.5, True), (0, False),
+        (-1.0, False), (float("nan"), False), (float("inf"), False),
+        ("1.0", False), (None, False),
+    ]
+    for value, expected in cases:
+        assert audit_mod._finite_positive(value) is expected, value
+
+
+def test_digest_issues_non_dict_and_header_mismatches():
+    assert audit_mod.digest_issues([1, 2], "2026-09-30", SYMBOLS) == [
+        "payload is not a JSON object"
+    ]
+    payload = _valid_digest("2026-09-30")
+    payload["schema_version"] = 2
+    payload["session"] = "2026-09-29"
+    payload["universe"] = ["SPY"]
+    payload["previous_session"] = "2026-09-30"
+    issues = audit_mod.digest_issues(payload, "2026-09-30", SYMBOLS)
+    assert any("schema_version 2 != 1" in i for i in issues)
+    assert any("session '2026-09-29'" in i for i in issues)
+    assert any("universe does not match" in i for i in issues)
+    assert any("previous_session '2026-09-30' is not before" in i for i in issues)
+
+
+def test_digest_issues_prices_block_branches():
+    payload = _valid_digest("2026-09-30")
+    del payload["prices"]
+    assert audit_mod.digest_issues(payload, "2026-09-30", SYMBOLS) == [
+        "prices block missing"
+    ]
+    payload = _valid_digest("2026-09-30")
+    payload["prices"] = {
+        "QQQ": {"close": -1.0, "previous_close": 0.0},
+        "EXTRA": {"close": 5.0},
+    }
+    issues = audit_mod.digest_issues(payload, "2026-09-30", SYMBOLS)
+    assert any("prices['SPY'] missing" in i for i in issues)
+    assert any("prices['QQQ'].close" in i for i in issues)
+    assert any("prices['QQQ'].previous_close" in i for i in issues)
+    assert any("outside the universe: ['EXTRA']" in i for i in issues)
+
+
+def test_digest_issues_slice_block_branches():
+    payload = _valid_digest("2026-09-30")
+    payload["slice"] = {"rows": True, "columns": 0, "sha256": "ABC"}
+    issues = audit_mod.digest_issues(payload, "2026-09-30", SYMBOLS)
+    assert "slice.rows is not a positive integer" in issues
+    assert "slice.columns is not a positive integer" in issues
+    assert "slice.sha256 is not a lowercase 64-char hex digest" in issues
+    payload["slice"] = {"rows": "2", "columns": 2.0, "sha256": "A" * 64}
+    issues = audit_mod.digest_issues(payload, "2026-09-30", SYMBOLS)
+    assert "slice.rows is not a positive integer" in issues
+    assert "slice.columns is not a positive integer" in issues
+    assert "slice.sha256 is not a lowercase 64-char hex digest" in issues
+
+
+def test_digest_issues_valid_payload_and_optional_fields_absent():
+    assert audit_mod.digest_issues(
+        _valid_digest("2026-09-30"), "2026-09-30", SYMBOLS
+    ) == []
+    payload = _valid_digest("2026-09-30")
+    del payload["previous_session"]
+    for entry in payload["prices"].values():
+        del entry["previous_close"]
+    assert audit_mod.digest_issues(payload, "2026-09-30", SYMBOLS) == []
+
+
+def test_attest_unverified_skip_valid_invalid_and_unreadable(tmp_path):
+    paper_dir = tmp_path / "paper"
+    paper_dir.mkdir()
+    missing, valid, bad_json, bad_payload = DATES[0], DATES[1], DATES[2], DATES[3]
+    _write_digest(paper_dir, _valid_digest(valid), valid)
+    _write_digest(paper_dir, "{not json", bad_json)
+    bad = _valid_digest(bad_payload)
+    bad["schema_version"] = 99
+    _write_digest(paper_dir, bad, bad_payload)
+    attested, problems = audit_mod.attest_unverified(
+        [missing, valid, bad_json, bad_payload], paper_dir, SYMBOLS
+    )
+    assert attested == [valid]
+    assert set(problems) == {
+        audit_mod.digest_path(paper_dir, bad_json).name,
+        audit_mod.digest_path(paper_dir, bad_payload).name,
+    }
+    assert problems[audit_mod.digest_path(paper_dir, bad_json).name][0].startswith(
+        "unreadable JSON:"
+    )
+    assert any(
+        "schema_version 99" in i
+        for i in problems[audit_mod.digest_path(paper_dir, bad_payload).name]
+    )
+
+
+def test_required_digest_issues_missing_unreadable_valid(tmp_path):
+    paper_dir = tmp_path / "paper"
+    paper_dir.mkdir()
+    missing = audit_mod.required_digest_issues("2026-09-30", paper_dir, SYMBOLS)
+    assert missing == [
+        "missing provider digest provider_digest_20260930.json "
+        "for extended session 2026-09-30"
+    ]
+    _write_digest(paper_dir, "{bad", "2026-09-30")
+    unreadable = audit_mod.required_digest_issues("2026-09-30", paper_dir, SYMBOLS)
+    assert unreadable[0].startswith("unreadable provider digest")
+    _write_digest(paper_dir, _valid_digest("2026-09-30"), "2026-09-30")
+    assert audit_mod.required_digest_issues("2026-09-30", paper_dir, SYMBOLS) == []
+
+
+def test_audit_no_covered_session_fails_closed(tmp_path):
+    state, config, raw_dir = _fixture(tmp_path, raw_dates=["2026-08-31"])
+    with pytest.raises(ValueError, match="no record session on/before coverage end"):
+        audit_mod.audit(state, config, raw_dir)
+
+
+def test_audit_malformed_digest_fails_closed(tmp_path):
+    state, config, raw_dir = _fixture(tmp_path, lag_symbol="QQQ")
+    paper_dir = tmp_path / "paper_trading"
+    bad = _valid_digest(DATES[-1])
+    bad["slice"]["sha256"] = "xyz"
+    _write_digest(paper_dir, bad, DATES[-1])
+    with pytest.raises(ValueError, match="malformed provider digest"):
+        audit_mod.audit(state, config, raw_dir)
+
+
+def test_audit_require_digest_for_unchanged_and_missing_last_run(tmp_path):
+    state, config, raw_dir = _fixture(tmp_path)
+    result = audit_mod.audit(
+        state, config, raw_dir, require_digest_for=DATES[-1]
+    )
+    assert result["extended_session"] is None
+    payload = yaml.safe_load(state.read_text())
+    del payload["last_run_date"]
+    state.write_text(yaml.safe_dump(payload))
+    result = audit_mod.audit(
+        state, config, raw_dir, require_digest_for="2026-09-01"
+    )
+    assert result["extended_session"] is None
+    assert result["stored_last_run_date"] == "None"
+
+
+def test_audit_require_digest_for_extended_valid_and_missing(tmp_path):
+    state, config, raw_dir = _fixture(tmp_path, lag_symbol="QQQ")
+    paper_dir = tmp_path / "paper_trading"
+    with pytest.raises(ValueError, match="extended session has no valid provider digest"):
+        audit_mod.audit(state, config, raw_dir, require_digest_for=DATES[0])
+    _write_digest(paper_dir, _valid_digest(DATES[-1]), DATES[-1])
+    result = audit_mod.audit(
+        state, config, raw_dir, require_digest_for=DATES[0]
+    )
+    assert result["extended_session"] == DATES[-1]
+    assert result["attested_sessions"] == [DATES[-1]]
+    assert result["n_attested"] == 1
+
+
+def test_render_report_branches(tmp_path):
+    state, config, raw_dir = _fixture(tmp_path)
+    result = audit_mod.audit(state, config, raw_dir)
+    text = audit_mod.render_report(result)
+    assert text.count("  - (none)") == 2
+    assert "no session extended (digest requirement not triggered)" in text
+    assert "verdict is **unchanged**" in text
+    # Per-symbol rows are sorted by symbol regardless of dict order.
+    assert text.index("| `QQQ` |") < text.index("| `SPY` |")
+    result["flag_under_covered_only"] = not result["flag_under_full_window"]
+    result["extended_session"] = DATES[-1]
+    result["unverified_sessions"] = [DATES[-1]]
+    result["attested_sessions"] = [DATES[-1]]
+    text = audit_mod.render_report(result)
+    assert "verdict **differs** between conventions" in text
+    assert f"extended `{DATES[-1]}` and required digest is valid" in text
+    assert text.count(f"  - {DATES[-1]}") == 2
+
+
+def test_main_malformed_digest_returns_1_and_writes_no_report(tmp_path, capsys):
+    state, config, raw_dir = _fixture(tmp_path, lag_symbol="QQQ")
+    bad = _valid_digest(DATES[-1])
+    bad["schema_version"] = 99
+    _write_digest(tmp_path / "paper_trading", bad, DATES[-1])
+    report = tmp_path / "out" / "report.md"
+    rc = audit_mod.main(
+        ["--state", str(state), "--config", str(config), "--raw-dir", str(raw_dir),
+         "--paper-dir", str(tmp_path / "paper_trading"),
+         "--report", str(report)]
+    )
+    assert rc == 1
+    assert not report.exists()
+    assert "FAIL:" in capsys.readouterr().err
+
+
+def test_main_extend_before_valid_digest_returns_0(tmp_path, capsys):
+    state, config, raw_dir = _fixture(tmp_path, lag_symbol="QQQ")
+    _write_digest(tmp_path / "paper_trading", _valid_digest(DATES[-1]), DATES[-1])
+    report = tmp_path / "out" / "report.md"
+    rc = audit_mod.main(
+        ["--state", str(state), "--config", str(config), "--raw-dir", str(raw_dir),
+         "--paper-dir", str(tmp_path / "paper_trading"),
+         "--report", str(report), "--extend-before", DATES[0]]
+    )
+    assert rc == 0
+    captured = capsys.readouterr()
+    assert "attested=1" in captured.out
+    assert "OVERALL: PASS" in captured.out
+    assert f"extended `{DATES[-1]}` and required digest is valid" in report.read_text()
