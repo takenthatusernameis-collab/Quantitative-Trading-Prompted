@@ -608,3 +608,38 @@ Verification (exact, all passed):
 Unresolved (temporal, unchanged): `NEXT_AGENT_TASK.md` task unchanged — at/after 2026-12-15T22:00:00Z first check whether a bridge already ran the cycle (state sha / `provider_digest_20261215.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261215.md` `Status: OK`); if not, run pre-gate then background `post_gate_orchestrator.sh` (at most one `--wait-until-gate` bridge). Optional separate bounded follow-up (not this task): erratum-style decision on a near-zero-dispersion guard for the frozen pairs z-score. No manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 463 (2026-12-15T15:05Z, session 5 recovery) — read-only verification + durable handoff record; gate unreachable in-session
+
+Date: 2026-12-15T15:05Z (corrective invocation 463, this cycle)
+Gate epoch: 1797372000 (2026-12-15T22:00:00Z)
+State sha256: c28305c5f810035fd362506c0a3efc2d028f2f6a9caec7be20b7e0ef96cd473f (489 sessions)
+
+## Problem
+
+Prior corrective invocation (462, log `/home/runner/work/_temp/kilo-session-5-recovery-462.log`) exited with status 1 due to an external model-provider auth prompt ("Sign up for free to continue and explore 500 other models...") before any agent/project work — infra failure, not a project-code defect. No repository change is required or possible to resolve it. Repeating that auth-dependent approach would repeat the failed pattern.
+
+## Correction (smallest justified, materially different)
+
+Did not attempt any external-auth-dependent operation. Ran read-only pre-gate verification against the live worktree (state sha matches, data/raw clean, GATE_REACHABLE=0) plus the narrow verification suite (focused 5-module pytest + the already-modified `tests/test_tsmomentum_walkforward_embargo_audit.py`, drift invariant, Monday extension path, ruff) — all passed. Records this verdict as durable tracked-file edits: this CORRECTIVE_HANDOFF_CURRENT.md section and the NEXT_AGENT_TASK.md Current-status block replaced. No source/state/data/workflow/threshold/gate/cost/universe/clock-gate change beyond the pre-existing test-only modification; no mutating extend attempted (gate unreachable); no manual commit (controller checkpoints).
+
+## Verification results (all executed this invocation)
+
+- `GATE_EPOCH=1797372000 STATE_SHA256=c28305c5f810035fd362506c0a3efc2d028f2f6a9caec7be20b7e0ef96cd473f bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-24883s remaining, GATE_REACHABLE=0 (heartbeat cutoff 2026-12-15T18:58:44Z precedes gate 22:00:00Z), PRE_GATE_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_tsmomentum_walkforward_embargo_audit.py` → 178 passed, 1 skipped, PYTEST_EXIT=0 (36.91s)
+- `/tmp/kilo-venv/bin/python -m py_compile tests/test_tsmomentum_walkforward_embargo_audit.py` → TSMOMENTUM_COMPILE_OK
+- `/tmp/kilo-venv/bin/ruff check tests/test_tsmomentum_walkforward_embargo_audit.py src scripts` → All checks passed, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=489 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/python research/verify_monday_extension_path.py` → RESULT: PASS, canonical state hash unchanged, MONDAY_EXIT=0
+- `sha256sum data/processed/paper_trading_state.yaml` → c28305c5f810035fd362506c0a3efc2d028f2f6a9caec7be20b7e0ef96cd473f (matches baseline); `git status --porcelain -- data/raw` → empty
+- `git status --porcelain` → shows `tests/test_tsmomentum_walkforward_embargo_audit.py` modified (pre-existing test-only synthetic unit tests), `CORRECTIVE_HANDOFF_CURRENT.md` modified, `NEXT_AGENT_TASK.md` modified (durable tracked changes)
+
+## Unresolved blocker (temporal, unchanged)
+
+The mutating gate (2026-12-15T22:00:00Z, epoch 1797372000) is unreachable in this session (session cutoff 2026-12-15T18:58:44Z precedes it; T-24883s > heartbeat budget ~14007s). Model-provider auth is an external dependency, not a repository defect; no code change can resolve it. Mutating extend 489→490, provider_digest_20261215.json, and coverage audit n_attested>=3 must wait for a session at/after 2026-12-15T22:00:00Z, subject to the provider having finalized the 2026-12-15 bar.
+
+Next distinct investigation: at/after the gate in a new session, re-run `scripts/pre_gate_check.sh`; if GATE_REACHABLE=1, first check whether a bridge already ran the cycle (state sha / `provider_digest_20261215.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261215.md` `Status: OK`); if not, run `scripts/post_gate_orchestrator.sh` in the background to a log file (~8–12 min) per `NEXT_AGENT_TASK.md` (idempotent rerun if cmd4c FAILs only on the extend cycle).
+
+CORRECTIVE_VERIFICATION=PASS

@@ -17,12 +17,20 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-import pytest  # noqa: E402
+import pytest
 
-from research.tsmomentum_walkforward_embargo_audit import (  # noqa: E402
+from research.tsmomentum_walkforward_embargo_audit import (
     GATE_WF_MEAN_MIN,
     PUBLISHED_WF_MEAN,
+    AuditError,
+    _parse_number,
+    _table_rows,
+    decision_from_gates,
     fingerprint,
+    gate_table,
+    max_disjoint_test_windows,
+    mean_consecutive_overlap_days,
+    parse_published_record,
     resolve_published_record,
     run_audit,
 )
@@ -201,3 +209,135 @@ def test_fails_closed_on_missing_experiments_dir(tmp_path):
     )
     assert result.returncode != 0
     assert "ERROR" in result.stderr
+
+
+# ---------------------------------------------------------------------------
+# Synthetic unit tests for pure functions (monkeypatch-free, no network,
+# no canonical cache/state/data read or write)
+# ---------------------------------------------------------------------------
+
+
+def test_parse_number_plain_and_percent_and_decimals():
+    assert _parse_number("0.9473") == (0.9473, 4, False)
+    assert _parse_number("50.0%") == (50.0, 1, True)
+    assert _parse_number("100") == (100.0, 0, False)
+    assert _parse_number("  1.5  ") == (1.5, 1, False)
+
+
+def test_parse_number_rejects_non_numeric():
+    with pytest.raises(AuditError):
+        _parse_number("not-a-number")
+    with pytest.raises(AuditError):
+        _parse_number("1.2.3")
+
+
+def test_mean_consecutive_overlap_days_empty_and_single():
+    assert mean_consecutive_overlap_days([]) == 0.0
+    single = [{"test_start": "2020-01-01", "test_end": "2020-01-10"}]
+    assert mean_consecutive_overlap_days(single) == 0.0
+
+
+def test_mean_consecutive_overlap_days_overlap_and_disjoint():
+    rows = [
+        {"test_start": "2020-01-01", "test_end": "2020-01-10"},
+        {"test_start": "2020-01-09", "test_end": "2020-01-20"},
+        {"test_start": "2020-01-21", "test_end": "2020-01-31"},
+    ]
+    assert mean_consecutive_overlap_days(rows) == 0.5
+    disjoint = [
+        {"test_start": "2020-01-01", "test_end": "2020-01-10"},
+        {"test_start": "2020-01-11", "test_end": "2020-01-20"},
+    ]
+    assert mean_consecutive_overlap_days(disjoint) == 0.0
+
+
+def test_max_disjoint_test_windows_all_disjoint_and_overlapping():
+    all_disjoint = [
+        {"test_start": "2020-01-01", "test_end": "2020-01-10"},
+        {"test_start": "2020-01-11", "test_end": "2020-01-20"},
+        {"test_start": "2020-01-21", "test_end": "2020-01-31"},
+    ]
+    assert max_disjoint_test_windows(all_disjoint) == 3
+    all_overlapping = [
+        {"test_start": "2020-01-01", "test_end": "2020-01-31"},
+        {"test_start": "2020-01-05", "test_end": "2020-01-10"},
+        {"test_start": "2020-01-15", "test_end": "2020-01-25"},
+    ]
+    assert max_disjoint_test_windows(all_overlapping) == 1
+    assert max_disjoint_test_windows([]) == 0
+
+
+def test_table_rows_skips_separator_and_non_table_lines():
+    text = (
+        "intro line\n"
+        "| Metric | Value |\n"
+        "|---|---|\n"
+        "| mean_test_sharpe | 0.9473 |\n"
+        "trailing line\n"
+    )
+    rows = _table_rows(text, "Metric")
+    assert rows == [["mean_test_sharpe", "0.9473"]]
+    assert _table_rows("no table here", "Metric") == []
+
+
+def test_gate_table_pass_and_fail_and_empty():
+    pass_summary = {
+        "mean_test_sharpe": 1.0,
+        "pct_positive_sharpe": 0.8,
+        "total_test_trades": 200,
+    }
+    gates = gate_table(pass_summary)
+    assert len(gates) == 3
+    assert all(g["status"] == "PASS" for g in gates)
+    fail_summary = {
+        "mean_test_sharpe": 0.5,
+        "pct_positive_sharpe": 0.2,
+        "total_test_trades": 10,
+    }
+    gates = gate_table(fail_summary)
+    assert all(g["status"] == "FAIL" for g in gates)
+    assert gate_table({}) == []
+
+
+def test_decision_from_gates_pass_and_fail_and_empty():
+    pass_gates = [
+        {"gate": "a", "status": "PASS"},
+        {"gate": "b", "status": "PASS"},
+    ]
+    assert decision_from_gates(pass_gates)["label"] == "Passes preliminary gates"
+    fail_gates = [
+        {"gate": "a", "status": "PASS"},
+        {"gate": "b", "status": "FAIL"},
+    ]
+    assert decision_from_gates(fail_gates)["label"] == "Rejected/Failed"
+    assert decision_from_gates([])["label"] == "Insufficient folds"
+
+
+def test_parse_published_record_valid_and_invalid():
+    valid = (
+        "# Published Walk-Forward Record\n\n"
+        "## Per-Fold Results\n\n"
+        "| Fold | Train Start | Train End | Test Start | Test End | Train Sharpe | "
+        "Test Sharpe | Test Ann. Ret. | Test Max DD | Test Trades |\n"
+        "|---|---|---|---|---|---|---|---|---|---|\n"
+        "| 1 | 1993-01-01 | 2002-08-29 | 2002-09-30 | 2003-09-16 | 1.2280 | "
+        "2.5550 | 0.2376 | -0.0307 | 94 |\n\n"
+        "### Aggregate Walk-Forward Statistics\n\n"
+        "| Metric | Value |\n|---|---|\n"
+        "| Mean Test Sharpe | 0.9473 |\n| Folds | 1 |\n\n"
+        "## Gates\n\n"
+        "| Threshold | Value | Observed | Status |\n|---|---|---|---|\n"
+        "| Walk-Forward Mean OOS Sharpe Min | 0.9 | 0.9473 | PASS |\n"
+    )
+    parsed = parse_published_record(valid)
+    assert parsed is not None
+    assert parsed["aggregate"]["mean_test_sharpe"]["value"] == 0.9473
+    assert parsed["aggregate"]["n_folds"]["value"] == 1
+    assert len(parsed["folds"]) == 1
+    assert parsed["gates"]["wf_mean_oos_sharpe_min"] == 0.9
+
+    missing = "# Not a record\n\nno sections here\n"
+    assert parse_published_record(missing) is None
+
+    wrong_mean = valid.replace("| Mean Test Sharpe | 0.9473 |", "| Mean Test Sharpe | 0.5000 |")
+    assert parse_published_record(wrong_mean) is None
