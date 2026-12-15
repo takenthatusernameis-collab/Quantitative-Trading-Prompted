@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import warnings
 from pathlib import Path
 
 import pytest
@@ -236,3 +237,186 @@ def test_main_self_output_artifact_change_is_excluded(monkeypatch, tmp_path):
     )
     assert mod.main() == 0
     assert mod.OUT_REPORT.exists()
+
+
+# ---------------------------------------------------------------------------
+# Further synthetic branch tests (session 7): block boundaries, empty
+# selection, fail-closed missing inputs, CI-zero boundaries, duplicate
+# benchmark folds, primary-CI selection, fingerprint paths, artifact
+# removal, context formatting, and write-before-verify ordering
+# ---------------------------------------------------------------------------
+
+
+def _payload_folds(rp_rows, bench_rows):
+    return {
+        "fold_rows": {"riskparity_001": rp_rows, "one_over_n": bench_rows},
+        "excess": {
+            "riskparity_001": {
+                "excess": 0.038820,
+                "ci": {"2000": {"ci_low": -0.001639, "ci_high": 0.082736}},
+            }
+        },
+    }
+
+
+def _row(fold, sharpe):
+    return {
+        "fold": fold,
+        "test_sharpe": sharpe,
+        "test_start": f"start{fold}",
+        "test_end": f"end{fold}",
+    }
+
+
+def test_main_block_boundary_sixteen_vs_twentyfour_folds(monkeypatch, tmp_path):
+    for selected, expected_block, sub in ((16, 2, "a"), (24, 3, "b")):
+        sub_path = tmp_path / sub
+        sub_path.mkdir()
+        rp = [_row(i, 1.0) for i in range(1, 2 * selected + 1)]
+        bench = [_row(i, 0.0) for i in range(1, 2 * selected + 1)]
+        calls = _setup_main(
+            monkeypatch, sub_path, _payload_folds(rp, bench), _POSITIVE_CI
+        )
+        assert mod.main() == 0
+        assert {c[1] for c in calls} == {expected_block}
+        assert len(calls[0][0]) == selected
+
+
+def test_main_empty_even_selection_nan_excess(monkeypatch, tmp_path, capsys):
+    rp = [_row(7, 1.0), _row(9, 2.0)]
+    bench = [_row(7, 0.0), _row(9, 0.0)]
+    ci = {2000: {"ci_low": -0.1, "ci_high": 0.2}, 1000: {"ci_low": -0.2, "ci_high": 0.3}}
+    calls = _setup_main(monkeypatch, tmp_path, _payload_folds(rp, bench), ci)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        assert mod.main() == 0
+    out = capsys.readouterr().out
+    assert "N_FOLDS|0" in out
+    assert "EXCESS|nan" in out
+    assert [c[0] for c in calls] == [[], []]
+    assert {c[1] for c in calls} == {2}
+    text = mod.OUT_REPORT.read_text()
+    assert "| 7 |" not in text and "| 9 |" not in text
+    assert "**Significance does not survive.**" in text
+
+
+def test_main_missing_benchmark_fold_keyerror_no_write(monkeypatch, tmp_path):
+    payload = _default_payload()
+    payload["fold_rows"]["one_over_n"] = payload["fold_rows"]["one_over_n"][:1]
+    _setup_main(monkeypatch, tmp_path, payload, _POSITIVE_CI)
+    with pytest.raises(KeyError, match="8"):
+        mod.main()
+    assert not mod.OUT_REPORT.exists()
+
+
+def test_main_missing_excess_key_keyerror_after_bootstrap_no_write(monkeypatch, tmp_path):
+    payload = _default_payload()
+    del payload["excess"]
+    calls = _setup_main(monkeypatch, tmp_path, payload, _POSITIVE_CI)
+    with pytest.raises(KeyError, match="excess"):
+        mod.main()
+    assert len(calls) == 2
+    assert not mod.OUT_REPORT.exists()
+
+
+def test_main_run_comparison_error_propagates_no_write(monkeypatch, tmp_path):
+    _setup_main(monkeypatch, tmp_path, _default_payload(), _POSITIVE_CI)
+
+    def boom():
+        raise RuntimeError("comparison failed")
+
+    monkeypatch.setattr(mod, "run_comparison", boom)
+    with pytest.raises(RuntimeError, match="comparison failed"):
+        mod.main()
+    assert not mod.OUT_REPORT.exists()
+
+
+def test_main_ci_low_exactly_zero_includes_zero(monkeypatch, tmp_path, capsys):
+    ci = {2000: {"ci_low": 0.0, "ci_high": 0.5}, 1000: {"ci_low": 0.0, "ci_high": 0.4}}
+    _setup_main(monkeypatch, tmp_path, _default_payload(), ci)
+    assert mod.main() == 0
+    assert "EXCLUDES_ZERO|False" in capsys.readouterr().out
+    assert "**Significance does not survive.**" in mod.OUT_REPORT.read_text()
+
+
+def test_main_ci_high_exactly_zero_includes_zero(monkeypatch, tmp_path, capsys):
+    ci = {2000: {"ci_low": -0.5, "ci_high": 0.0}, 1000: {"ci_low": -0.4, "ci_high": 0.0}}
+    _setup_main(monkeypatch, tmp_path, _default_payload(), ci)
+    assert mod.main() == 0
+    assert "EXCLUDES_ZERO|False" in capsys.readouterr().out
+    assert "**Significance does not survive.**" in mod.OUT_REPORT.read_text()
+
+
+def test_main_duplicate_benchmark_fold_last_wins(monkeypatch, tmp_path):
+    payload = _payload([2.0, 2.0], [0.0, 10.0])
+    payload["fold_rows"]["one_over_n"].append(_row(8, 0.5))
+    calls = _setup_main(monkeypatch, tmp_path, payload, _POSITIVE_CI)
+    assert mod.main() == 0
+    assert calls[0][0] == pytest.approx([1.5])
+    assert "| 8 | start8 .. end8 | 2.000000 | 0.500000 | 1.500000 |" in (
+        mod.OUT_REPORT.read_text()
+    )
+
+
+def test_main_primary_ci_is_first_draws_entry(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(mod, "BOOTSTRAP_DRAWS", (1000, 2000))
+    calls = _setup_main(monkeypatch, tmp_path, _default_payload(), _POSITIVE_CI)
+    assert mod.main() == 0
+    assert [c[2] for c in calls] == [1000, 2000]
+    assert "CI2000|0.050000|0.800000" in capsys.readouterr().out
+    text = mod.OUT_REPORT.read_text()
+    assert "- **95% CI (2000 draws)**: [0.050000, 0.800000]" in text
+    assert "- **95% CI (1000 draws)**: [0.050000, 0.800000]" in text
+
+
+def test_main_fingerprint_paths_data_config_before_after(monkeypatch, tmp_path):
+    _setup_main(monkeypatch, tmp_path, _default_payload(), _POSITIVE_CI)
+    seen = []
+
+    def fake_fp(path):
+        seen.append(Path(path))
+        return "same"
+
+    monkeypatch.setattr(mod, "fingerprint", fake_fp)
+    assert mod.main() == 0
+    assert seen == [
+        tmp_path / "data",
+        tmp_path / "config",
+        tmp_path / "data",
+        tmp_path / "config",
+    ]
+
+
+def test_main_artifact_removed_raises(monkeypatch, tmp_path):
+    _setup_main(
+        monkeypatch, tmp_path, _default_payload(), _POSITIVE_CI,
+        artifacts_seq=[{"research/reports/other.md": "abc"}, {}],
+    )
+    with pytest.raises(RuntimeError, match="committed artefacts changed"):
+        mod.main()
+
+
+def test_main_context_uses_payload_excess_formatting(monkeypatch, tmp_path):
+    payload = _payload([1, 2, 3, 4], [0, 0, 0, 0])
+    payload["excess"]["riskparity_001"]["excess"] = -0.1234567
+    payload["excess"]["riskparity_001"]["ci"]["2000"] = {
+        "ci_low": -1.5,
+        "ci_high": 2.25,
+    }
+    _setup_main(monkeypatch, tmp_path, payload, _POSITIVE_CI)
+    assert mod.main() == 0
+    text = mod.OUT_REPORT.read_text()
+    assert "excess over 1/N is +-0.123457" in text
+    assert "bootstrap 95% CI [-1.500000, 2.250000]" in text
+    assert "| 8 | start8 .. end8 | 2.000000 | 0.000000 | 2.000000 |" in text
+
+
+def test_main_fingerprint_failure_after_write_leaves_report(monkeypatch, tmp_path):
+    _setup_main(
+        monkeypatch, tmp_path, _default_payload(), _POSITIVE_CI,
+        fingerprints=["d1", "c1", "d2", "c1"],
+    )
+    with pytest.raises(RuntimeError, match="data/ changed"):
+        mod.main()
+    assert mod.OUT_REPORT.exists()
+    assert mod.OUT_REPORT.read_text().startswith("# Cycle 932")
