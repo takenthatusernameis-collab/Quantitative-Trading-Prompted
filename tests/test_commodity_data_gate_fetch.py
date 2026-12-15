@@ -263,3 +263,186 @@ def test_main_propagates_fetch_failure(monkeypatch, tmp_path) -> None:
     with pytest.raises(mod.FetchError, match="no data returned for DBC"):
         mod.main(["--out-dir", str(out_dir), "--end", "2024-06-10"])
     assert not (out_dir / "commodity_fetch_report.json").exists()
+
+
+def test_fetch_symbol_drops_all_nan_close_rows(monkeypatch) -> None:
+    """Rows with NaN Close are dropped even if other OHLCV columns have values."""
+    def fake_download(symbol, **kwargs):
+        return _frame(
+            [
+                ("2024-06-03", 10.0, 10.5, 9.5, 10.25, 100.0),
+                ("2024-06-04", 11.0, 11.5, 10.5, float("nan"), 200.0),
+                ("2024-06-05", 12.0, 12.5, 11.5, float("nan"), 300.0),
+            ]
+        )
+
+    monkeypatch.setattr(mod.yf, "download", fake_download)
+    out = mod.fetch_symbol("DBC", "2000-01-01", "2024-06-10")
+    assert len(out) == 1
+    assert out["Close"].tolist() == [10.25]
+
+
+def test_fetch_symbol_handles_all_columns_nan_except_close(monkeypatch) -> None:
+    """Missing OHLC columns are filled with NaN; Close is preserved."""
+    idx = pd.to_datetime(["2024-06-03"])
+    flat = pd.DataFrame({"close": [42.0]}, index=idx)
+    monkeypatch.setattr(mod.yf, "download", lambda *a, **k: flat)
+    out = mod.fetch_symbol("GLD", "2000-01-01", "2024-06-10")
+    assert list(out.columns) == ["Open", "High", "Low", "Close", "Volume"]
+    assert out["Close"].tolist() == [42.0]
+    assert pd.isna(out["Open"].iloc[0])
+    assert pd.isna(out["High"].iloc[0])
+    assert pd.isna(out["Low"].iloc[0])
+    assert pd.isna(out["Volume"].iloc[0])
+
+
+def test_fetch_symbol_duplicate_timestamps_keep_last(monkeypatch) -> None:
+    """Duplicate timestamps are resolved by keeping the last occurrence."""
+    def fake_download(symbol, **kwargs):
+        return _frame(
+            [
+                ("2024-06-03", 10.0, 10.5, 9.5, 10.0, 100.0),
+                ("2024-06-03", 11.0, 11.5, 10.5, 11.0, 200.0),
+                ("2024-06-03", 12.0, 12.5, 11.5, 12.0, 300.0),
+            ]
+        )
+
+    monkeypatch.setattr(mod.yf, "download", fake_download)
+    out = mod.fetch_symbol("DBC", "2000-01-01", "2024-06-10")
+    assert len(out) == 1
+    assert out["Close"].iloc[0] == 12.0
+    assert out["Volume"].iloc[0] == 300.0
+
+
+def test_fetch_symbol_sorts_index_chronologically(monkeypatch) -> None:
+    """Output index is sorted ascending regardless of download order."""
+    def fake_download(symbol, **kwargs):
+        return _frame(
+            [
+                ("2024-06-05", 12.0, 12.5, 11.5, 12.0, 300.0),
+                ("2024-06-03", 10.0, 10.5, 9.5, 10.0, 100.0),
+                ("2024-06-04", 11.0, 11.5, 10.5, 11.0, 200.0),
+            ]
+        )
+
+    monkeypatch.setattr(mod.yf, "download", fake_download)
+    out = mod.fetch_symbol("DBC", "2000-01-01", "2024-06-10")
+    dates = [str(d.date()) for d in out.index]
+    assert dates == ["2024-06-03", "2024-06-04", "2024-06-05"]
+
+
+def test_fetch_symbol_preserves_utc_timezone_on_naive_index(monkeypatch) -> None:
+    """Naive datetime index is localized to UTC."""
+    idx = pd.DatetimeIndex(["2024-06-03", "2024-06-04"])
+    frame = pd.DataFrame({"close": [10.0, 11.0]}, index=idx)
+    monkeypatch.setattr(mod.yf, "download", lambda *a, **k: frame)
+    out = mod.fetch_symbol("DBC", "2000-01-01", "2024-06-10")
+    assert out.index.tz is not None
+    assert str(out.index.tz) == "UTC"
+
+
+def test_fetch_symbol_converts_aware_index_to_utc(monkeypatch) -> None:
+    """Timezone-aware index is converted to UTC."""
+    # June in London is BST (UTC+1): local midnight is 23:00 UTC previous day.
+    idx = pd.DatetimeIndex(["2024-06-03 00:00", "2024-06-04 00:00"], tz="Europe/London")
+    frame = pd.DataFrame({"close": [10.0, 11.0]}, index=idx)
+    monkeypatch.setattr(mod.yf, "download", lambda *a, **k: frame)
+    out = mod.fetch_symbol("DBC", "2000-01-01", "2024-06-10")
+    assert out.index.tz is not None
+    assert str(out.index.tz) == "UTC"
+    assert out.index[0] == pd.Timestamp("2024-06-02 23:00", tz="UTC")
+    assert out.index[1] == pd.Timestamp("2024-06-03 23:00", tz="UTC")
+
+
+def test_describe_single_row_frame(monkeypatch) -> None:
+    """describe works correctly with a single-row frame."""
+    frame = _synthetic_frame()
+    frame = frame.iloc[[0]]
+    rec = mod.describe("DBC", frame, "2024-06-10")
+    assert rec["rows"] == 1
+    assert rec["close_rows"] == 1
+    assert rec["first_date"] == rec["last_date"] == "2024-06-03"
+    assert rec["first_close"] == rec["last_close"] == 10.25
+
+
+def test_describe_nan_in_non_close_columns(monkeypatch) -> None:
+    """describe ignores NaN in non-Close columns; only Close NaN drops rows."""
+    frame = _synthetic_frame()
+    frame.loc[frame.index[0], "Open"] = float("nan")
+    frame.loc[frame.index[0], "Volume"] = float("nan")
+    rec = mod.describe("DBC", frame, "2024-06-10")
+    assert rec["rows"] == 2
+    assert rec["close_rows"] == 2
+    assert rec["first_close"] == 10.25
+    assert rec["last_close"] == 11.25
+
+
+def test_main_custom_start_date(monkeypatch, tmp_path) -> None:
+    """main respects custom --start argument."""
+    seen = {}
+
+    def fake_fetch(symbol, start, end):
+        seen[symbol] = (start, end)
+        return _synthetic_frame(symbol)
+
+    monkeypatch.setattr(mod, "fetch_symbol", fake_fetch)
+    out_dir = tmp_path / "fetch-custom"
+    assert mod.main(["--out-dir", str(out_dir), "--start", "2010-01-01", "--end", "2024-06-10"]) == 0
+    assert seen["DBC"][0] == "2010-01-01"
+    assert seen["DBC"][1] == "2024-06-10"
+
+
+def test_main_retrieval_date_is_today_utc(monkeypatch, tmp_path) -> None:
+    """Report retrieval_date_utc matches today in UTC."""
+    monkeypatch.setattr(mod, "fetch_symbol", lambda s, start, end: _synthetic_frame(s))
+    out_dir = tmp_path / "fetch-retrieval"
+    assert mod.main(["--out-dir", str(out_dir), "--end", "2024-06-10"]) == 0
+    import json
+    from datetime import UTC, datetime
+    report = json.loads((out_dir / "commodity_fetch_report.json").read_text())
+    today = datetime.now(UTC).date().isoformat()
+    assert report["retrieval_date_utc"] == today
+
+
+def test_main_report_contains_expected_keys(monkeypatch, tmp_path) -> None:
+    """Report JSON contains all expected top-level keys."""
+    monkeypatch.setattr(mod, "fetch_symbol", lambda s, start, end: _synthetic_frame(s))
+    out_dir = tmp_path / "fetch-keys"
+    assert mod.main(["--out-dir", str(out_dir), "--end", "2024-06-10"]) == 0
+    import json
+    report = json.loads((out_dir / "commodity_fetch_report.json").read_text())
+    expected_keys = {
+        "cycle", "task", "retrieval_date_utc", "source", "price_field",
+        "adjusted_vs_raw", "request_start", "request_end", "output_dir",
+        "symbols", "provenance"
+    }
+    assert set(report.keys()) == expected_keys
+    assert isinstance(report["provenance"], list)
+    assert len(report["provenance"]) == len(mod.SYMBOLS)
+
+
+def test_guard_out_dir_resolves_symlinks(monkeypatch, tmp_path) -> None:
+    """_guard_out_dir resolves symlinks before checking repo containment."""
+    real_dir = tmp_path / "real-scratch"
+    real_dir.mkdir()
+    link_dir = tmp_path / "link-scratch"
+    link_dir.symlink_to(real_dir)
+    resolved = mod._guard_out_dir(link_dir)
+    assert resolved == real_dir.resolve()
+    assert mod.REPO_ROOT not in resolved.parents
+
+
+def test_fetch_symbol_returns_empty_frame_after_dropna(monkeypatch) -> None:
+    """If all rows have NaN Close after normalization, fetch_symbol returns empty frame (describe will raise)."""
+    def fake_download(symbol, **kwargs):
+        return _frame(
+            [
+                ("2024-06-03", 10.0, 10.5, 9.5, float("nan"), 100.0),
+                ("2024-06-04", 11.0, 11.5, 10.5, float("nan"), 200.0),
+            ]
+        )
+
+    monkeypatch.setattr(mod.yf, "download", fake_download)
+    out = mod.fetch_symbol("DBC", "2000-01-01", "2024-06-10")
+    assert len(out) == 0
+    assert list(out.columns) == ["Open", "High", "Low", "Close", "Volume"]

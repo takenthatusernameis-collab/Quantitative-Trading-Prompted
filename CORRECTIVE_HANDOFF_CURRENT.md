@@ -688,3 +688,25 @@ Verification (exact, all executed this invocation):
 Unresolved (temporal, unchanged): mutating extend 489→490 requires a session at/after 2026-12-15T22:00:00Z (epoch 1797372000). Next distinct investigation is in `NEXT_AGENT_TASK.md` (post-gate cycle at/after the gate; remaining thin candidates at 12: `commodity_data_gate_fetch`, `real_extension_path`, `refresh_raw_cache`, `reversal_001_erratum_001`, `tsmomentum_fold_regime_bootstrap_ci`). No manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+## Corrective invocation 497 (2026-12-15T17:04Z, session 13) — independent re-verification of durable thin-test extension
+
+Problem: recovery-496 log (`/home/runner/work/_temp/kilo-session-13-recovery-496.log`) and recovery-490…495 logs show only the external model-provider quota prompt (`Sign up for free to continue…`, exit 1) before any agent work — no code defect, no durable change attempted in those invocations. The durable session-13 change already in the worktree (thin test extension `tests/test_commodity_data_gate_fetch.py` 12→25, +183 lines; `NEXT_AGENT_TASK.md` status block) had not been independently re-verified since 490–496 died.
+
+Correction (materially different from 490–496, which never ran): did not invent new code or churn a further test extension; independently re-ran the narrow verification suite against the live durable diff at 2026-12-15T17:04Z and recorded the verdict in tracked files. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no network; no manual commit (controller checkpoints); no mutating extend (gate unreachable).
+
+Verification (exact commands and outputs, this invocation, all executed):
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_commodity_data_gate_fetch.py` → 25 passed, EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check tests/test_commodity_data_gate_fetch.py` → All checks passed, RUFF_EXIT=0.
+- `GATE_EPOCH=1797372000 STATE_SHA256=c28305c5f810035fd362506c0a3efc2d028f2f6a9caec7be20b7e0ef96cd473f bash scripts/pre_gate_check.sh` → EXIT=0, `GATE_REACHABLE=0`, T-17731s at 2026-12-15T17:04:29Z, cutoff 2026-12-15T18:58:44Z, state sha matches, `data/raw` clean.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_commodity_data_gate_fetch.py` → 183 passed, 1 skipped, EXIT=0 (21.77s).
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=489 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, EXIT=0.
+- `git status --porcelain -- data/raw` → empty.
+
+Unresolved (temporal, unchanged): mutating extend 489→490 (provider digest 20261215, coverage attested>=3) cannot run before 2026-12-15T22:00:00Z (epoch 1797372000); session cutoff 18:58:44Z precedes it. Next distinct investigation: at/after the gate in a new session, re-run `pre_gate_check.sh` to confirm `GATE_REACHABLE=1`, then background `post_gate_orchestrator.sh` per `NEXT_AGENT_TASK.md` (~8–12 min to a log file; idempotent rerun if cmd4c FAILs only on the extend cycle). Remaining thin candidates at 12: `real_extension_path`, `refresh_raw_cache`, `reversal_001_erratum_001`, `tsmomentum_fold_regime_bootstrap_ci`.
+
+Files changed: `tests/test_commodity_data_gate_fetch.py` (already durable from session 13, re-verified here), `NEXT_AGENT_TASK.md` (status block replaced), `CORRECTIVE_HANDOFF_CURRENT.md` (this section).
+
+CORRECTIVE_VERIFICATION=PASS
