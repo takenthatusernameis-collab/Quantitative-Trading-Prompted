@@ -122,3 +122,65 @@ def test_design_b_splits_empty_and_too_short():
     cfg = {"train_years": 0.01, "test_months": 0.1, "purge_days": 1, "embargo_days": 1}
     assert mod.design_b_splits("2020-01-10", "2020-01-01", cfg) == []
     assert mod.design_b_splits("2020-01-01", "2020-01-02", cfg) == []
+
+
+# ---------------------------------------------------------------------------
+# Synthetic unit tests for design_b_splits / mean_consecutive_overlap_days /
+# max_disjoint edge cases (pure functions; tmp/monkeypatch only, no network,
+# no canonical cache/state/data read or write)
+# ---------------------------------------------------------------------------
+
+
+def test_design_b_splits_stops_at_200_fold_guard():
+    cfg = {"train_years": 0.01, "test_months": 0.1, "purge_days": 0, "embargo_days": 0}
+    splits = mod.design_b_splits("2010-01-01", "2030-12-31", cfg)
+    assert len(splits) == 200
+    starts = [s["train_start"] for s in splits]
+    assert starts == sorted(starts)
+    assert len(set(starts)) == 200
+
+
+def test_design_b_splits_train_window_larger_than_range_returns_empty():
+    cfg = {"train_years": 50, "test_months": 0.1, "purge_days": 0, "embargo_days": 0}
+    assert mod.design_b_splits("2020-01-01", "2020-01-31", cfg) == []
+
+
+def test_design_b_splits_purge_pushes_test_beyond_range_returns_empty():
+    cfg = {"train_years": 0.01, "test_months": 0.1, "purge_days": 400, "embargo_days": 0}
+    assert mod.design_b_splits("2020-01-01", "2020-01-31", cfg) == []
+
+
+def test_mean_consecutive_overlap_days_positive_overlap():
+    rows = [
+        {"test_start": "2020-01-01", "test_end": "2020-01-10"},
+        {"test_start": "2020-01-05", "test_end": "2020-01-15"},
+        {"test_start": "2020-01-08", "test_end": "2020-01-20"},
+    ]
+    assert mod.mean_consecutive_overlap_days(rows) == 6.0
+
+
+def test_max_disjoint_all_overlapping_returns_one():
+    rows = [
+        {"test_start": "2020-01-01", "test_end": "2020-01-31"},
+        {"test_start": "2020-01-05", "test_end": "2020-01-10"},
+        {"test_start": "2020-01-15", "test_end": "2020-01-25"},
+    ]
+    assert mod.max_disjoint(rows) == 1
+
+
+def test_design_a_splits_passthrough_coerces_cfg_values(monkeypatch):
+    seen = {}
+
+    def fake_generate(start, end, train_years, test_months, step_months, purge_days, embargo_days):
+        seen["args"] = (train_years, test_months, step_months, purge_days, embargo_days)
+        return [{"s": 1}]
+
+    monkeypatch.setattr(mod, "generate_walkforward_splits", fake_generate)
+    cfg = {"train_years": "2", "test_months": "6.5", "purge_days": "3", "embargo_days": "5"}
+    assert mod.design_a_splits("2020-01-01", "2021-01-01", cfg) == [{"s": 1}]
+    assert seen["args"] == (2.0, 6.5, 12.0, 3, 5)
+
+
+def test_design_b_splits_no_business_days_returns_empty():
+    cfg = {"train_years": 0.01, "test_months": 0.1, "purge_days": 0, "embargo_days": 0}
+    assert mod.design_b_splits("2020-01-04", "2020-01-05", cfg) == []
