@@ -52,7 +52,7 @@ Nothing is published unless the default path reproduces the incumbent's publishe
 | 48-fold walk-forward mean OOS Sharpe | 0.947307 | 0.947307 |
 | Same, from `research/run_cycle6.py::run_walkforward` | 0.947307 | 0.947307 |
 | Folds | 48 | 48 |
-| Committed sessions overlapping the price cache | 466 of 489 (max abs diff = 5.421e-20) |
+| Committed sessions overlapping the price cache | 466 of 490 (max abs diff = 5.421e-20) |
 
 The published record is resolved by content and all 48 published folds are reproduced: test windows exactly, OOS Sharpe to the published precision, trade counts exactly.
 
@@ -118,13 +118,13 @@ The corrected path's own backtest reference is 1.335983, below the unchanged fix
 
 | Gate | Published record | Corrected record | Threshold |
 |---|---|---|---|
-| `track_record_length` | 489.000000 | 466.000000 | >= 126 |
-| `full_period_sharpe` | 1.479441 | 1.410227 | >= 0.9 |
-| `rolling_63d_sharpe` | -1.443697 | -1.621363 | >= 0.9 |
+| `track_record_length` | 490.000000 | 466.000000 | >= 126 |
+| `full_period_sharpe` | 1.477920 | 1.410227 | >= 0.9 |
+| `rolling_63d_sharpe` | -1.386156 | -1.621363 | >= 0.9 |
 | `max_drawdown` | -0.065625 | -0.078141 | >= -0.15 |
 | `rolling_63d_max_dd` | -0.065445 | -0.073811 | >= -0.15 |
 | `regime_flips` | 9.000000 | 9.000000 | >= 1 |
-| `psr` | 0.535602 | 0.495713 | >= 0.95 |
+| `psr` | 0.535019 | 0.495713 | >= 0.95 |
 | **decision** | **NO-GO** | **NO-GO** | failed gates: rolling_63d_sharpe, psr |
 
 The corrected gate table is computed by the production code `src.simulation.evaluation.evaluate_go_no_go` on the corrected return series with the committed configuration. It is **NO-GO** with the same failed gates as the published path; the correction is not the cause of the gate failure and it does not rescue anything.
@@ -166,9 +166,9 @@ A record that mixes the same-session and the lagged paths measures neither; the 
 
 ## 6. Checks
 
-- [committed_record_loaded]: PASS (observed: 489 sessions (state paper_trading_state.yaml, last 2026-12-14), expected: >= 126 sessions and >= 126-session gate)
-- [committed_record_series_are_length_consistent]: PASS (observed: returns 489, dates 489, run_history 489, expected: all equal)
-- [excluded_sessions_are_only_the_post_cache_tail]: PASS (observed: 23 excluded session(s) after cache end 2026-11-10: ['2026-11-11', '2026-11-12', '2026-11-13', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-27', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14'], expected: every excluded date strictly after the cache's last session)
+- [committed_record_loaded]: PASS (observed: 490 sessions (state paper_trading_state.yaml, last 2026-12-15), expected: >= 126 sessions and >= 126-session gate)
+- [committed_record_series_are_length_consistent]: PASS (observed: returns 490, dates 490, run_history 490, expected: all equal)
+- [excluded_sessions_are_only_the_post_cache_tail]: PASS (observed: 24 excluded session(s) after cache end 2026-11-10: ['2026-11-11', '2026-11-12', '2026-11-13', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-27', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14', '2026-12-15'], expected: every excluded date strictly after the cache's last session)
 - [default_path_reproduces_every_committed_session]: PASS (observed: max |diff| = 5.421e-20, expected: <= 1e-12)
 - [published_walk_forward_mean_reproduced]: PASS (observed: 0.947307472025, expected: 0.947307472025)
 - [published_walk_forward_fold_count_reproduced]: PASS (observed: 48 folds, expected: 48 folds)
