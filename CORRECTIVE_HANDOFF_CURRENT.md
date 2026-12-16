@@ -734,3 +734,37 @@ Unresolved blocker (temporal, unchanged): mutating extend 489→490 (provider di
 Files changed: `tests/test_real_extension_path.py` (6 test-side fixes, 39→45 passing), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 353 (2026-12-16T09:50Z, session 11 recovery) — read-only verification + durable handoff record; gate unreachable in-session
+
+Date: 2026-12-16T09:50Z (corrective invocation 353, this cycle)
+Gate epoch: 1797458400 (2026-12-16T22:00:00Z)
+State sha256: c918a09749abebcc313f2b692463021d6e03acedca630310f2ac46a3b3d31d20 (490 sessions)
+
+## Problem
+
+Prior corrective invocation (#352, log `/home/runner/work/_temp/kilo-session-11-recovery-352.log`) exited with status 1 due to an external model-provider auth prompt ("Sign up for free to continue and explore 500 other models...") before any agent/project work — infra failure, not a project-code defect. No repository change is required or possible to resolve it. Repeating that auth-dependent approach would repeat the failed pattern.
+
+## Correction (smallest justified, materially different)
+
+Did not attempt any external-auth-dependent operation. Ran read-only pre-gate verification against the live worktree (state sha matches, data/raw clean, GATE_REACHABLE=0) plus the narrow verification suite (focused 5-module pytest, drift invariant, ruff check src, verify_monday_extension_path) — all passed. Records this verdict as durable tracked-file edits: this CORRECTIVE_HANDOFF_CURRENT.md section and the NEXT_AGENT_TASK.md Current-status block replaced. No source/state/data/workflow/threshold/gate/cost/universe/clock-gate change; no mutating extend attempted (gate unreachable); no manual commit (controller checkpoints).
+
+## Verification results (all executed this invocation)
+
+- `GATE_EPOCH=1797458400 STATE_SHA256=c918a09749abebcc313f2b692463021d6e03acedca630310f2ac46a3b3d31d20 bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-43770s remaining, GATE_REACHABLE=0 (heartbeat cutoff 2026-12-16T12:22:48Z precedes gate 2026-12-16T22:00:00Z), PRE_GATE_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → 163 passed, 1 skipped, PYTEST_EXIT=0 (21.92s)
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=490 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python research/verify_monday_extension_path.py` → RESULT: PASS, canonical state hash unchanged, MONDAY_EXIT=0
+- `sha256sum data/processed/paper_trading_state.yaml` → c918a09749abebcc313f2b692463021d6e03acedca630310f2ac46a3b3d31d20 (matches baseline); `git status --porcelain -- data/raw` → empty
+- `git status --porcelain` → shows CORRECTIVE_HANDOFF_CURRENT.md modified, NEXT_AGENT_TASK.md modified (durable tracked changes)
+
+## Unresolved blocker (temporal, unchanged)
+
+The mutating gate (2026-12-16T22:00:00Z, epoch 1797458400) is unreachable in this session (session cutoff 2026-12-16T12:22:48Z precedes it; T-43770s > remaining budget 9138s). Model-provider auth is an external dependency, not a repository defect; no code change can resolve it. Mutating extend 490→491, provider_digest_20261216.json, and coverage audit n_attested>=3 must wait for a session at/after 2026-12-16T22:00:00Z, subject to the provider having finalized the 2026-12-16 bar.
+
+Next distinct investigation: at/after the gate in a new session, re-run `scripts/pre_gate_check.sh`; if GATE_REACHABLE=1, first check whether a bridge already ran the cycle (state sha / `provider_digest_20261216.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261216.md` `Status: OK`); if not, run `scripts/post_gate_orchestrator.sh` in the background to a log file (~8–12 min) per `NEXT_AGENT_TASK.md` (idempotent rerun if cmd4c FAILs only on the extend cycle).
+
+CORRECTIVE_VERIFICATION=PASS
