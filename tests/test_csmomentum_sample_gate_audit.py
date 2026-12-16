@@ -4,9 +4,22 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+from research.csmomentum_sample_gate_audit import (
+    _fmt,
+    breadth_stats,
+    build_gate_table,
+    compare_published,
+    decimals_of,
+    diagnostic_counts,
+    max_disjoint_test_windows,
+    mean_consecutive_overlap_days,
+)
+
 TOOL = REPO / "research" / "csmomentum_sample_gate_audit.py"
 POLICY = REPO / "config" / "sample_policy.yaml"
 CONFIG_CAND = REPO / "config" / "csmomentum_candidate_001.yaml"
@@ -37,7 +50,7 @@ def sha_file(path):
 
 def run_tool(*args):
     return subprocess.run(
-        [sys.executable, str(TOOL), *args], capture_output=True, text=True
+        [sys.executable, str(TOOL), *args], check=False, capture_output=True, text=True
     )
 
 
@@ -259,3 +272,166 @@ def test_changed_paths_names_added_removed_and_modified():
     }
     assert changed_paths(before, after) == ["data/b.parquet", "data/gone.parquet", "data/new.parquet"]
     assert changed_paths(before, before) == []
+
+
+def test_decimals_of_counts_digits_after_decimal():
+    assert decimals_of("0.6975") == 4
+    assert decimals_of("1.5") == 1
+    assert decimals_of("1") == 0
+    assert decimals_of("1.0") == 1
+    assert decimals_of("100") == 0
+
+
+def test_max_disjoint_test_windows_empty_single_and_greedy():
+    assert max_disjoint_test_windows([]) == 0
+    assert (
+        max_disjoint_test_windows(
+            [{"test_start": "2026-01-01", "test_end": "2026-01-10"}]
+        )
+        == 1
+    )
+    disjoint = [
+        {"test_start": "2026-01-01", "test_end": "2026-01-10"},
+        {"test_start": "2026-01-11", "test_end": "2026-01-20"},
+        {"test_start": "2026-01-21", "test_end": "2026-01-30"},
+    ]
+    assert max_disjoint_test_windows(disjoint) == 3
+    overlapping = [
+        {"test_start": "2026-01-01", "test_end": "2026-01-15"},
+        {"test_start": "2026-01-10", "test_end": "2026-01-25"},
+        {"test_start": "2026-01-20", "test_end": "2026-01-30"},
+    ]
+    assert max_disjoint_test_windows(overlapping) == 2
+
+
+def test_mean_consecutive_overlap_days_empty_single_overlap_and_none():
+    assert mean_consecutive_overlap_days([]) == 0.0
+    assert (
+        mean_consecutive_overlap_days(
+            [{"test_start": "2026-01-01", "test_end": "2026-01-10"}]
+        )
+        == 0.0
+    )
+    overlap = [
+        {"test_start": "2026-01-01", "test_end": "2026-01-15"},
+        {"test_start": "2026-01-10", "test_end": "2026-01-25"},
+    ]
+    assert mean_consecutive_overlap_days(overlap) == 5.0
+    none = [
+        {"test_start": "2026-01-01", "test_end": "2026-01-10"},
+        {"test_start": "2026-01-15", "test_end": "2026-01-25"},
+    ]
+    assert mean_consecutive_overlap_days(none) == 0.0
+
+
+def test_breadth_stats_empty_mixed_and_all_above_fallback():
+    empty = pd.Series([], dtype=int)
+    assert breadth_stats(empty) == {
+        "sessions": 0,
+        "sessions_with_zero_selectable_assets": 0,
+    }
+    idx = pd.date_range("2026-01-01", periods=5)
+    s = pd.Series([0, 3, 5, 10, 2], index=idx)
+    st = breadth_stats(s)
+    assert st["sessions"] == 5
+    assert st["opening_breadth"] == 0
+    assert st["breadth_min"] == 0
+    assert st["breadth_median"] == 3.0
+    assert st["breadth_max"] == 10
+    assert st["sessions_with_zero_selectable_assets"] == 1
+    assert st["sessions_below_fallback"] == 3
+    assert st["first_session_below_fallback"] == "2026-01-01"
+    assert st["last_session_below_fallback"] == "2026-01-05"
+    assert st["first_session_with_a_selectable_asset"] == "2026-01-02"
+    all_above = pd.Series([5, 6, 7], index=idx[:3])
+    st = breadth_stats(all_above)
+    assert st["sessions_below_fallback"] == 0
+    assert st["sessions_with_zero_selectable_assets"] == 0
+
+
+def test_diagnostic_counts_empty_and_populated():
+    assert diagnostic_counts([]) == {"folds": 0}
+    diag = [
+        {
+            "train_end_assets_valid_momentum": 3,
+            "train_min_assets_valid_momentum": 2,
+            "test_start_assets_valid_momentum": 4,
+            "test_min_assets_valid_momentum": 4,
+            "test_sessions_in_sample": 5,
+            "test_sessions_below_fallback": 5,
+        },
+        {
+            "train_end_assets_valid_momentum": 6,
+            "train_min_assets_valid_momentum": 6,
+            "test_start_assets_valid_momentum": 6,
+            "test_min_assets_valid_momentum": 6,
+            "test_sessions_in_sample": 5,
+            "test_sessions_below_fallback": 0,
+        },
+    ]
+    out = diagnostic_counts(diag)
+    assert out["folds"] == 2
+    assert out["folds_with_train_end_breadth_below_fallback"] == 1
+    assert out["folds_with_train_window_breadth_below_fallback"] == 1
+    assert out["folds_with_test_window_breadth_below_fallback"] == 1
+    assert out["folds_entirely_below_fallback_in_test"] == 1
+    assert out["min_train_end_assets_valid_momentum"] == 3
+    assert out["min_test_start_assets_valid_momentum"] == 4
+    assert out["min_test_min_assets_valid_momentum"] == 4
+
+
+def test_build_gate_table_pass_fail_boundaries_and_plateau():
+    gate_cfg = {
+        "wf_mean_oos_sharpe_min": 0.9,
+        "positive_fold_rate_min": 0.5,
+        "pooled_oos_trades_min": 100,
+        "plateau_fraction_min": 0.66,
+    }
+    wf = {"mean_test_sharpe": 0.95, "pct_positive_sharpe": 0.8, "total_test_trades": 200}
+    gates = build_gate_table(wf, gate_cfg)
+    assert {g["gate"]: g["status"] for g in gates} == {
+        "wf_mean_oos_sharpe": "PASS",
+        "positive_fold_rate": "PASS",
+        "pooled_oos_trades": "PASS",
+        "plateau": "NOT EVALUATED",
+    }
+    wf = {"mean_test_sharpe": 0.9, "pct_positive_sharpe": 0.5, "total_test_trades": 101}
+    gates = build_gate_table(wf, gate_cfg)
+    assert gates[0]["status"] == "PASS"
+    assert gates[1]["status"] == "PASS"
+    assert gates[2]["status"] == "PASS"
+    wf = {"mean_test_sharpe": 0.89, "pct_positive_sharpe": 0.49, "total_test_trades": 99}
+    gates = build_gate_table(wf, gate_cfg)
+    assert gates[0]["status"] == "FAIL"
+    assert gates[1]["status"] == "FAIL"
+    assert gates[2]["status"] == "FAIL"
+    plat = next(g for g in gates if g["gate"] == "plateau")
+    assert plat["status"] == "NOT EVALUATED"
+    assert plat["observed"] is None
+    assert plat["reason"]
+
+
+def test_compare_published_match_tolerance_and_decimals():
+    r = compare_published(0.6975, "0.6975")
+    assert r["match"] is True
+    assert r["decimals"] == 4
+    assert r["tolerance"] == 1e-4
+    assert r["abs_diff"] == 0.0
+    r = compare_published(0.6976, "0.6975")
+    assert r["match"] is True
+    r = compare_published(0.69761, "0.6975")
+    assert r["match"] is False
+    r = compare_published(48, "48")
+    assert r["match"] is True
+    assert r["decimals"] == 0
+    assert r["tolerance"] == 1.0
+
+
+def test_fmt_none_nan_and_formatting():
+    import math
+
+    assert _fmt(None) == "n/a"
+    assert _fmt(float("nan")) == "nan"
+    assert _fmt(0.6975, ".4f") == "0.6975"
+    assert _fmt(1.5, ".2f") == "1.50"
+    assert _fmt(math.inf) == "inf"
