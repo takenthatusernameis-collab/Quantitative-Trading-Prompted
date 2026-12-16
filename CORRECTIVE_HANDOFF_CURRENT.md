@@ -906,3 +906,34 @@ CORRECTIVE_VERIFICATION=PASS
 ---
 
 # Corrective invocation 317 (2026-12-16T18:30Z, this session) — gate reachable in-session; bridge confirmed alive; pre-gate verification re-confirmed
+
+Date: 2026-12-16T18:33:55Z (corrective invocation 317, this cycle)
+Gate epoch: 1797458400 (2026-12-16T22:00:00Z)
+State sha256: c918a09749abebcc313f2b692463021d6e03acedca630310f2ac46a3b3d31d20 (490 sessions)
+
+## Problem
+
+Prior corrective invocation (#316, session-2.log, 17:39Z) ran read-only pre-gate verification and wrote only to gitignored `.kilo-runtime/worker-disposition.json` — no durable tracked-file change resulted. Repeating that gitignored-only approach is the failed pattern. The gate (2026-12-16T22:00:00Z) is reachable in-session (heartbeat cutoff 2026-12-16T23:24:00Z follows the gate) but not yet released; T-12594s > remaining session budget, so no mutating extend 490→491 can be attempted before gate release. A persistent background bridge (pids 3666/3694, `post_gate_orchestrator.sh --wait-until-gate`, started 17:32Z) is alive and will execute the mutating extend 490→491 at the gate.
+
+## Correction (smallest justified, materially different)
+
+Did not attempt any mutating extend or relaunch the orchestrator (bridge confirmed running — relaunch would risk a duplicate bridge race). Re-ran the full narrow verification suite against the live worktree for fresh evidence — all passed. Records this verdict as durable tracked-file edits: this CORRECTIVE_HANDOFF_CURRENT.md section and the NEXT_AGENT_TASK.md Current-status block replaced. No source/state/data/workflow/threshold/gate/cost/universe/clock-gate change; no mutating extend attempted (gate unreachable pre-release); no manual commit (controller checkpoints).
+
+## Verification commands and outputs (all executed this invocation)
+
+- `GATE_EPOCH=1797458400 STATE_SHA256=c918a09749abebcc313f2b692463021d6e03acedca630310f2ac46a3b3d31d20 bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-12594s remaining, `GATE_REACHABLE=1` (heartbeat cutoff 2026-12-16T23:24:00Z follows gate 2026-12-16T22:00:00Z), PRE_GATE_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → 165 passed, 1 skipped, PYTEST_EXIT=0 (24.78s)
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=490 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed, RUFF_EXIT=0
+- `sha256sum data/processed/paper_trading_state.yaml` → c918a09749abebcc313f2b692463021d6e03acedca630310f2ac46a3b3d31d20 (matches baseline); `git status --porcelain -- data/raw` → empty
+- Background bridge confirmed alive: pids 3666/3694 running `post_gate_orchestrator.sh --wait-until-gate` at gate epoch 1797458400; /tmp/orch_20261216.log heartbeats through 18:34Z waiting for gate
+
+## Unresolved blocker (temporal, unchanged)
+
+The mutating gate (2026-12-16T22:00:00Z, epoch 1797458400) is not yet released. Mutating extend 490→491, `provider_digest_20261216.json`, and coverage audit n_attested>=3 must wait for a session at/after 2026-12-16T22:00:00Z, subject to the provider having finalized the 2026-12-16 bar. The persistent bridge will execute the cycle at the gate; the next session at/after the gate must check whether the bridge already completed (state sha / `provider_digest_20261216.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261216.md` `Status: OK` + `Mode: full cycle (extend included)`).
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (Current-status block replaced). No source/state/config/threshold/gate/cost/universe/workflow/data/raw change; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
