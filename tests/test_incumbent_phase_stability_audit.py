@@ -26,6 +26,7 @@ from research.incumbent_phase_stability_audit import (  # noqa: E402
     resolve_published_record,
     run_audit,
 )
+from research.tsmomentum_walkforward_embargo_audit import AuditError  # noqa: E402
 
 TOOL = "research/incumbent_phase_stability_audit.py"
 REPORT = REPO / "research" / "reports" / "incumbent_phase_stability_001.md"
@@ -248,3 +249,107 @@ def test_fails_closed_on_missing_experiments_dir(tmp_path):
     )
     assert result.returncode != 0
     assert "ERROR" in result.stderr
+
+
+# --- Synthetic unit tests for the pure helpers (no cache/state/report read or write) ---
+
+
+def test_fingerprint_empty_dir_returns_empty_dict(tmp_path):
+    assert fingerprint(tmp_path) == {}
+
+
+def test_fingerprint_nonexistent_dir_returns_empty_dict(tmp_path):
+    assert fingerprint(tmp_path / "does_not_exist") == {}
+
+
+def test_fingerprint_single_file_returns_sha256(tmp_path):
+    p = tmp_path / "a.txt"
+    p.write_bytes(b"hello world")
+    result = fingerprint(tmp_path)
+    assert result == {"a.txt": hashlib.sha256(b"hello world").hexdigest()}
+
+
+def test_fingerprint_nested_dirs_relative_paths_skips_dirs(tmp_path):
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "b.txt").write_bytes(b"nested")
+    (tmp_path / "top.txt").write_bytes(b"top")
+    result = fingerprint(tmp_path)
+    assert set(result) == {"sub/b.txt", "top.txt"}
+    assert result["top.txt"] == hashlib.sha256(b"top").hexdigest()
+    # directories themselves are not keys
+    assert "sub" not in result
+
+
+def test_fingerprint_is_deterministic(tmp_path):
+    (tmp_path / "a.txt").write_bytes(b"deterministic data")
+    assert fingerprint(tmp_path) == fingerprint(tmp_path)
+
+
+def test_resolve_published_record_missing_dir_raises(tmp_path):
+    with pytest.raises(AuditError):
+        resolve_published_record(tmp_path / "no_such_dir")
+
+
+def test_resolve_published_record_no_match_raises(tmp_path):
+    records = tmp_path / "records"
+    records.mkdir()
+    (records / "nomatch.md").write_text("# no published anchor here\n")
+    with pytest.raises(AuditError):
+        resolve_published_record(records)
+
+
+def test_resolve_published_record_multiple_matches_raises(tmp_path):
+    records = tmp_path / "records"
+    records.mkdir()
+    minimal = f"""# Published record
+
+| Metric | Value |
+|---|---|
+| Folds | 3 |
+| Mean Test Sharpe | {PUBLISHED_WF_MEAN} |
+
+## Per-Fold Results
+| Fold | Train Start | Train End | Test Start | Test End | Train Sharpe | Test Sharpe | Test Ann. Ret. | Test Max DD | Test Trades |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 2000-01-01 | 2000-06-01 | 2000-07-01 | 2000-12-01 | 1.0 | 0.5 | 0.1 | -0.05 | 100 |
+| 2 | 2000-07-01 | 2000-12-01 | 2001-01-01 | 2001-06-01 | 1.0 | 0.5 | 0.1 | -0.05 | 100 |
+| 3 | 2001-01-01 | 2001-06-01 | 2001-07-01 | 2001-12-01 | 1.0 | 0.5 | 0.1 | -0.05 | 100 |
+
+| Threshold | Value |
+|---|---|
+| Walk-Forward Mean OOS Sharpe | 0.9 |
+"""
+    (records / "rec1.md").write_text(minimal)
+    (records / "rec2.md").write_text(minimal)
+    with pytest.raises(AuditError):
+        resolve_published_record(records)
+
+
+def test_resolve_published_record_single_match_returns_path_and_parsed(tmp_path):
+    records = tmp_path / "records"
+    records.mkdir()
+    minimal = f"""# Published record
+
+| Metric | Value |
+|---|---|
+| Folds | 3 |
+| Mean Test Sharpe | {PUBLISHED_WF_MEAN} |
+
+## Per-Fold Results
+| Fold | Train Start | Train End | Test Start | Test End | Train Sharpe | Test Sharpe | Test Ann. Ret. | Test Max DD | Test Trades |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 2000-01-01 | 2000-06-01 | 2000-07-01 | 2000-12-01 | 1.0 | 0.5 | 0.1 | -0.05 | 100 |
+| 2 | 2000-07-01 | 2000-12-01 | 2001-01-01 | 2001-06-01 | 1.0 | 0.5 | 0.1 | -0.05 | 100 |
+| 3 | 2001-01-01 | 2001-06-01 | 2001-07-01 | 2001-12-01 | 1.0 | 0.5 | 0.1 | -0.05 | 100 |
+
+| Threshold | Value |
+|---|---|
+| Walk-Forward Mean OOS Sharpe | 0.9 |
+"""
+    (records / "rec.md").write_text(minimal)
+    path, parsed = resolve_published_record(records)
+    assert path.name == "rec.md"
+    assert parsed["aggregate"]["n_folds"]["value"] == 3
+    assert abs(parsed["aggregate"]["mean_test_sharpe"]["value"] - PUBLISHED_WF_MEAN) <= 1e-9
+    assert len(parsed["folds"]) == 3
+    assert parsed["gates"]["wf_mean_oos_sharpe_min"] == 0.9
