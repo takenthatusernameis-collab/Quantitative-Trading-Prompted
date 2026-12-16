@@ -1014,3 +1014,35 @@ The mutating gate (2026-12-16T22:00:00Z) is not yet released. The bridge (3666/3
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (Current-status block replaced), both **committed** this invocation so HEAD advances past `8146fbe`. No source/state/config/threshold/gate/cost/universe/workflow/data/raw change; no second bridge; no mutating extend.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective Handoff — corrective invocation 236 (2026-12-16T19:29Z)
+
+Gate epoch: 1797458400 (2026-12-16T22:00:00Z). State sha256: c918a09749abebcc313f2b692463021d6e03acedca630310f2ac46a3b3d31d20 (490 sessions, last_run_date=2026-12-15). Prior corrective invocation 235 exited status 1 on an external model-provider auth prompt before any agent work — no durable change was attempted, so this correction does not repeat a prior failed approach.
+
+## Problem
+
+The mutating post-gate cycle (extend 490→491) requires gate release at 2026-12-16T22:00:00Z. Current wall-clock 2026-12-16T19:29Z precedes the gate, so no mutating extend may run before release (scope boundary) and a second `--wait-until-gate` bridge is forbidden (race with the running bridge). `schedule_wakeup` is not available in this session, so a post-gate confirmation wakeup cannot be scheduled here; the detached bridge is solely responsible for post-gate execution and writes durable evidence into the repo.
+
+## Correction (smallest justified — read-only verification + durable record)
+
+No code/state/config/threshold/gate/cost/universe/workflow/data/raw change. Confirmed baseline health against the live worktree and recorded it as a durable tracked-file edit (this section). No mutating extend attempted. No manual commit (controller checkpoints).
+
+## Verification commands and outputs (this session)
+
+- `date -u` → 2026-12-16T19:29:40Z; T-to-gate = 1797458400 - 1797449397 = 9003s (~2.5h).
+- `GATE_EPOCH=1797458400 STATE_SHA256=c918a09749abebcc313f2b692463021d6e03acedca630310f2ac46a3b3d31d20 bash scripts/pre_gate_check.sh` → PRE-GATE OK; `GATE_REACHABLE=1` (T-9003s <= heartbeat budget, cutoff 2026-12-16T23:24:00Z, gate inside session); PRE_GATE_EXIT=0 (mutating extend 490→491 NOT attempted; gate not yet released).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → 165 passed, 1 skipped, PYTEST_EXIT=0 (24.87s).
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=490 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed, RUFF_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → c918a09749abebcc313f2b692463021d6e03acedca630310f2ac46a3b3d31d20 (matches baseline); `git status --porcelain -- data/raw` → empty.
+- Bridge health: `ps` confirms pids 3666/3694 (`post_gate_orchestrator.sh --wait-until-gate`) alive since 17:32Z; `/tmp/orch_20261216.log` heartbeating ("still waiting for gate ... target 2026-12-16T22:00:00Z") through 19:29:03Z.
+
+## Unresolved blocker (temporal; execution assured via running bridge)
+
+The mutating gate (2026-12-16T22:00:00Z) is not yet released. The bridge (3666/3694) will execute the full cycle 490→491 at 22:00Z (expected complete ~22:08–22:12Z, within the 23:24Z cutoff) and write `CORRECTIVE_HANDOFF_POSTGATE_20261216.md` (`Status: OK`, `Mode: full cycle (extend included)`). Post-gate confirmation (state sha changed from c918a097…, run_history=491, last_run_date=2026-12-16, provider_digest_20261216.json exists, drift sessions=491, coverage attested>=3, reconciliation exit 0, focused pytest exit 0, data/raw clean, ruff clean) is deferred to the next session at/after the gate; it must check `/tmp/orch_20261216.log` for "cycle complete" and, if the bridge failed, re-run `post_gate_orchestrator.sh` idempotently (never a second bridge). The gate being unreached before 22:00Z is a documented temporal constraint, not a verification failure.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/data/raw change; no second bridge; no mutating extend; no manual commit.
+
+CORRECTIVE_VERIFICATION=PASS
