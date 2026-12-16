@@ -1313,3 +1313,32 @@ def test_idempotent_reextend_with_unchanged_state_is_verified(tmp_path: Path) ->
     assert "cmd4 idempotency verified: state sha unchanged" in proc.stdout, proc.stdout
     assert handoff.exists(), proc.stdout
     assert "**Status:** OK" in handoff.read_text()
+
+
+def test_cmd7a_inventory_failure_marks_handoff_failed(tmp_path: Path) -> None:
+    # cmd7a captures the pre-pipe exit code (the fix that stops a failing
+    # inventory script from being masked by `| tail`). No prior test drove a
+    # single inventory script to fail, so a regression that reintroduced a
+    # pipeline (making the recorded rc `tail`'s 0) would silently yield
+    # "Status: OK" for a cycle whose data-cost gate failed. Pin the exact step
+    # label and the durable FAILED status.
+    handoff = tmp_path / "handoff.md"
+    stub = _python_stub(tmp_path, fail_when="data_cost_inventory_001.py")
+    proc = _run(["--read-only"], PAST_GATE, handoff, env_extra={"PYTHON": str(stub)})
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "STEP FAILED (rc=1): cmd7a inventory 001" in proc.stdout, proc.stdout
+    assert handoff.exists()
+    assert "**Status:** FAILED" in handoff.read_text()
+
+
+def test_cmd7b_inventory_failure_marks_handoff_failed(tmp_path: Path) -> None:
+    # Symmetric guard for cmd7b, including the documented data_cost_inventory_002
+    # NO-GO case: its nonzero exit must surface and mark the handoff FAILED
+    # rather than being recorded as PASSED by a trailing `tail`.
+    handoff = tmp_path / "handoff.md"
+    stub = _python_stub(tmp_path, fail_when="data_cost_inventory_002.py")
+    proc = _run(["--read-only"], PAST_GATE, handoff, env_extra={"PYTHON": str(stub)})
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "STEP FAILED (rc=1): cmd7b inventory 002" in proc.stdout, proc.stdout
+    assert handoff.exists()
+    assert "**Status:** FAILED" in handoff.read_text()
