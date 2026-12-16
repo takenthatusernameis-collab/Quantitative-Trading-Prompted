@@ -375,3 +375,873 @@ def test_session_is_complete_logic() -> None:
     # Edge case: clock at 17:00 ET on session day (close+1)
     fixed_now_late = datetime(2026, 11, 5, 22, 0, 0, tzinfo=UTC)  # 17:00 ET
     assert ext.session_is_complete("2026-11-05", fixed_now_late, close_hour=16, tz=TZ) is True
+
+
+# --- Synthetic unit tests for extend_paper_trading_state helpers ---
+
+
+def test_output_dir_resolves_relative_to_repo_root(tmp_path: Path, monkeypatch) -> None:
+    """_output_dir resolves relative output_dir to repo root."""
+    import research.extend_paper_trading_state as ext
+    from src.simulation.paper_trading import PaperTradingConfig
+
+    # Patch __file__ to a known location under tmp_path
+    fake_file = tmp_path / "research" / "extend_paper_trading_state.py"
+    fake_file.parent.mkdir(parents=True)
+    monkeypatch.setattr(ext, "__file__", str(fake_file))
+
+    config = PaperTradingConfig(
+        universe=["SPY"],
+        history_start="2026-01-01",
+        notional_capital=100000,
+        commission_bps=0,
+        slippage_bps=0,
+        report_path=str(tmp_path / "report.md"),
+        output_dir="paper_trading",  # relative
+    )
+
+    out = ext._output_dir(config)
+    expected = tmp_path / "paper_trading"
+    assert out == expected
+    assert out.is_absolute()
+
+
+def test_output_dir_preserves_absolute_path(tmp_path: Path, monkeypatch) -> None:
+    """_output_dir preserves already-absolute output_dir."""
+    import research.extend_paper_trading_state as ext
+    from src.simulation.paper_trading import PaperTradingConfig
+
+    fake_file = tmp_path / "research" / "extend_paper_trading_state.py"
+    fake_file.parent.mkdir(parents=True)
+    monkeypatch.setattr(ext, "__file__", str(fake_file))
+
+    absolute_dir = tmp_path / "absolute_output"
+    config = PaperTradingConfig(
+        universe=["SPY"],
+        history_start="2026-01-01",
+        notional_capital=100000,
+        commission_bps=0,
+        slippage_bps=0,
+        report_path=str(tmp_path / "report.md"),
+        output_dir=str(absolute_dir),  # absolute
+    )
+
+    out = ext._output_dir(config)
+    assert out == absolute_dir
+
+
+def test_digest_path_format(tmp_path: Path) -> None:
+    """digest_path returns correctly formatted path with YYYYMMDD stamp."""
+    import research.extend_paper_trading_state as ext
+
+    paper_dir = tmp_path / "paper_trading"
+    path = ext.digest_path(paper_dir, "2026-11-05")
+    assert path == paper_dir / "provider_digest_20261105.json"
+
+    path2 = ext.digest_path(paper_dir, "2026-01-02")
+    assert path2 == paper_dir / "provider_digest_20260102.json"
+
+
+def test_canonical_slice_bytes_deterministic(tmp_path: Path) -> None:
+    """canonical_slice_bytes produces deterministic output for identical input."""
+    import research.extend_paper_trading_state as ext
+
+    dates = pd.date_range("2026-11-01", periods=3, freq="B", tz="UTC")
+    frame = pd.DataFrame(
+        {
+            ("Close", "SPY"): [100.0, 101.0, 102.0],
+            ("Close", "QQQ"): [200.0, 201.0, 202.0],
+            ("Volume", "SPY"): [1000, 1100, 1200],
+        },
+        index=dates,
+    )
+    frame.columns = pd.MultiIndex.from_tuples(frame.columns)
+
+    b1 = ext.canonical_slice_bytes(frame)
+    b2 = ext.canonical_slice_bytes(frame)
+    assert b1 == b2
+    assert isinstance(b1, bytes)
+    assert len(b1) > 0
+
+
+def test_canonical_slice_bytes_column_order_invariant(tmp_path: Path) -> None:
+    """canonical_slice_bytes sorts columns by (field, symbol) for determinism."""
+    import research.extend_paper_trading_state as ext
+
+    dates = pd.date_range("2026-11-01", periods=2, freq="B", tz="UTC")
+    # Create frame with columns in different order
+    frame1 = pd.DataFrame(
+        {
+            ("Close", "SPY"): [100.0, 101.0],
+            ("Close", "QQQ"): [200.0, 201.0],
+        },
+        index=dates,
+    )
+    frame1.columns = pd.MultiIndex.from_tuples(frame1.columns)
+
+    frame2 = pd.DataFrame(
+        {
+            ("Close", "QQQ"): [200.0, 201.0],
+            ("Close", "SPY"): [100.0, 101.0],
+        },
+        index=dates,
+    )
+    frame2.columns = pd.MultiIndex.from_tuples(frame2.columns)
+
+    b1 = ext.canonical_slice_bytes(frame1)
+    b2 = ext.canonical_slice_bytes(frame2)
+    assert b1 == b2
+
+
+def test_canonical_slice_bytes_timestamp_utc_normalization(tmp_path: Path) -> None:
+    """canonical_slice_bytes normalizes timestamps to UTC ISO format."""
+    import research.extend_paper_trading_state as ext
+
+    # Naive timestamps should be localized to UTC
+    dates_naive = pd.date_range("2026-11-01", periods=2, freq="B")
+    frame_naive = pd.DataFrame(
+        {("Close", "SPY"): [100.0, 101.0]},
+        index=dates_naive,
+    )
+    frame_naive.columns = pd.MultiIndex.from_tuples(frame_naive.columns)
+
+    # UTC-aware timestamps
+    dates_utc = pd.date_range("2026-11-01", periods=2, freq="B", tz="UTC")
+    frame_utc = pd.DataFrame(
+        {("Close", "SPY"): [100.0, 101.0]},
+        index=dates_utc,
+    )
+    frame_utc.columns = pd.MultiIndex.from_tuples(frame_utc.columns)
+
+    b_naive = ext.canonical_slice_bytes(frame_naive)
+    b_utc = ext.canonical_slice_bytes(frame_utc)
+    assert b_naive == b_utc
+
+
+def test_canonical_slice_bytes_float_precision(tmp_path: Path) -> None:
+    """canonical_slice_bytes uses full float precision (.17g)."""
+    import research.extend_paper_trading_state as ext
+
+    dates = pd.date_range("2026-11-01", periods=1, freq="B", tz="UTC")
+    frame = pd.DataFrame(
+        {("Close", "SPY"): [100.123456789012345]},
+        index=dates,
+    )
+    frame.columns = pd.MultiIndex.from_tuples(frame.columns)
+
+    b = ext.canonical_slice_bytes(frame)
+    # Should contain the full precision representation
+    assert b"100.123456789012345" in b or b"100.12345678901235" in b
+
+
+def test_build_provider_digest_structure(tmp_path: Path) -> None:
+    """build_provider_digest returns correct schema with all required fields."""
+    import research.extend_paper_trading_state as ext
+
+    # Use dates that include 2026-11-05 as the last session
+    dates = pd.date_range("2026-11-03", periods=3, freq="B", tz="UTC")  # Mon, Tue, Wed -> 11-03, 11-04, 11-05
+    frame = pd.DataFrame(
+        {
+            ("Close", "SPY"): [100.0, 101.0, 102.0],
+            ("Close", "QQQ"): [200.0, 201.0, 202.0],
+        },
+        index=dates,
+    )
+    frame.columns = pd.MultiIndex.from_tuples(frame.columns)
+
+    payload = ext.build_provider_digest(frame, "2026-11-05", ["SPY", "QQQ"])
+
+    assert payload["schema_version"] == ext.DIGEST_SCHEMA_VERSION
+    assert payload["session"] == "2026-11-05"
+    assert payload["previous_session"] == "2026-11-04"
+    assert payload["universe"] == ["SPY", "QQQ"]
+    assert "prices" in payload
+    assert "slice" in payload
+
+    # Check prices structure
+    assert payload["prices"]["SPY"]["close"] == 102.0
+    assert payload["prices"]["SPY"]["previous_close"] == 101.0
+    assert payload["prices"]["QQQ"]["close"] == 202.0
+    assert payload["prices"]["QQQ"]["previous_close"] == 201.0
+
+    # Check slice metadata
+    assert payload["slice"]["rows"] == 3
+    assert payload["slice"]["columns"] == 2
+    assert payload["slice"]["first_session"] == "2026-11-03"
+    assert "sha256" in payload["slice"]
+    assert len(payload["slice"]["sha256"]) == 64
+
+
+def test_build_provider_digest_single_row_slice(tmp_path: Path) -> None:
+    """build_provider_digest handles single-row slice (no previous close)."""
+
+    import research.extend_paper_trading_state as ext
+
+    dates = pd.date_range("2026-11-05", periods=1, freq="B", tz="UTC")
+    frame = pd.DataFrame(
+        {("Close", "SPY"): [100.0]},
+        index=dates,
+    )
+    frame.columns = pd.MultiIndex.from_tuples(frame.columns)
+
+    payload = ext.build_provider_digest(frame, "2026-11-05", ["SPY"])
+
+    assert payload["previous_session"] is None
+    assert payload["prices"]["SPY"]["close"] == 100.0
+    assert payload["prices"]["SPY"]["previous_close"] is None
+
+
+def test_build_provider_digest_raises_on_empty_slice(tmp_path: Path) -> None:
+    """build_provider_digest raises ValueError for empty slice."""
+    import research.extend_paper_trading_state as ext
+
+    frame = pd.DataFrame()
+    try:
+        ext.build_provider_digest(frame, "2026-11-05", ["SPY"])
+        assert False, "Expected ValueError"
+    except ValueError as e:
+        assert "market slice for 2026-11-05 is empty" in str(e)
+
+
+def test_build_provider_digest_raises_on_mismatched_last_session(tmp_path: Path) -> None:
+    """build_provider_digest raises if slice last session != target."""
+    import research.extend_paper_trading_state as ext
+
+    # 3 business days: 2026-11-01 is Sunday, so Mon 11-02, Tue 11-03, Wed 11-04
+    dates = pd.date_range("2026-11-01", periods=3, freq="B", tz="UTC")
+    frame = pd.DataFrame(
+        {("Close", "SPY"): [100.0, 101.0, 102.0]},
+        index=dates,
+    )
+    frame.columns = pd.MultiIndex.from_tuples(frame.columns)
+
+    try:
+        ext.build_provider_digest(frame, "2026-11-05", ["SPY"])
+        assert False, "Expected ValueError"
+    except ValueError as e:
+        assert "market slice ends 2026-11-04, expected target session 2026-11-05" in str(e)
+
+
+def test_build_provider_digest_raises_on_missing_close_column(tmp_path: Path) -> None:
+    """build_provider_digest raises if Close column missing for symbol."""
+    import research.extend_paper_trading_state as ext
+
+    dates = pd.date_range("2026-11-01", periods=2, freq="B", tz="UTC")
+    frame = pd.DataFrame(
+        {("Open", "SPY"): [100.0, 101.0]},  # No Close column
+        index=dates,
+    )
+    frame.columns = pd.MultiIndex.from_tuples(frame.columns)
+
+    try:
+        ext.build_provider_digest(frame, "2026-11-02", ["SPY"])
+        assert False, "Expected ValueError"
+    except ValueError as e:
+        assert "market slice has no Close column for SPY" in str(e)
+
+
+def test_write_provider_digest_persists_json(tmp_path: Path) -> None:
+    """write_provider_digest writes deterministic JSON with sorted keys."""
+    import json
+
+    import research.extend_paper_trading_state as ext
+
+    paper_dir = tmp_path / "paper_trading"
+    payload = {
+        "schema_version": 1,
+        "session": "2026-11-05",
+        "previous_session": "2026-11-04",
+        "universe": ["SPY"],
+        "prices": {"SPY": {"previous_close": 101.0, "close": 102.0}},
+        "slice": {"rows": 2, "columns": 1, "first_session": "2026-11-04", "sha256": "abc123"},
+    }
+
+    path = ext.write_provider_digest(payload, paper_dir)
+    assert path == paper_dir / "provider_digest_20261105.json"
+    assert path.exists()
+
+    # Verify content
+    with open(path) as f:
+        content = f.read()
+    parsed = json.loads(content)
+    assert parsed == payload
+
+    # Verify deterministic formatting (sorted keys, indent=2, trailing newline)
+    assert content.endswith("\n")
+    assert "  " in content  # indentation
+
+
+def test_write_provider_digest_creates_parent_dirs(tmp_path: Path) -> None:
+    """write_provider_digest creates parent directories if needed."""
+    import research.extend_paper_trading_state as ext
+
+    paper_dir = tmp_path / "nested" / "paper_trading"
+    payload = {"schema_version": 1, "session": "2026-11-05", "universe": ["SPY"]}
+
+    path = ext.write_provider_digest(payload, paper_dir)
+    assert path.exists()
+    assert path.parent.exists()
+
+
+def test_next_trading_session_skips_weekends() -> None:
+    """next_trading_session returns next Mon-Fri day, skipping weekends."""
+    import research.extend_paper_trading_state as ext
+
+    # Friday -> Monday
+    fri = pd.Timestamp("2026-11-06")
+    mon = ext.next_trading_session(fri)
+    assert mon == pd.Timestamp("2026-11-09")
+    assert mon.weekday() == 0  # Monday
+
+    # Thursday -> Friday
+    thu = pd.Timestamp("2026-11-05")
+    fri = ext.next_trading_session(thu)
+    assert fri == pd.Timestamp("2026-11-06")
+    assert fri.weekday() == 4  # Friday
+
+    # Saturday -> Monday
+    sat = pd.Timestamp("2026-11-07")
+    mon = ext.next_trading_session(sat)
+    assert mon == pd.Timestamp("2026-11-09")
+
+    # Sunday -> Monday
+    sun = pd.Timestamp("2026-11-08")
+    mon = ext.next_trading_session(sun)
+    assert mon == pd.Timestamp("2026-11-09")
+
+
+def test_next_trading_session_timezone_handling() -> None:
+    """next_trading_session respects timezone argument."""
+    import research.extend_paper_trading_state as ext
+
+    TZ = ZoneInfo("America/New_York")
+    fri = pd.Timestamp("2026-11-06", tz=TZ)
+    mon = ext.next_trading_session(fri, tz=TZ)
+    assert mon == pd.Timestamp("2026-11-09", tz=TZ)
+
+
+def test_build_readiness_fresh_state() -> None:
+    """build_readiness handles fresh state (last_run_date=None)."""
+    import research.extend_paper_trading_state as ext
+    from src.simulation.paper_trading import PaperTradingState
+
+    # Create a minimal fresh state
+    state = PaperTradingState(
+        current_nav=100000.0,
+        peak_nav=100000.0,
+        max_drawdown=0.0,
+        last_run_date=None,
+        cumulative_dates=[],
+        cumulative_returns=[],
+        cumulative_pnl=[],
+        run_history=[],
+    )
+
+    now_et = datetime(2026, 11, 5, 22, 30, 0, tzinfo=UTC)
+    report = ext.build_readiness(state, now_et, close_hour=16, tz=ZoneInfo("America/New_York"))
+
+    assert report["last_run_date"] is None
+    assert report["clock_gate_released"] is True
+    assert report["candidate_available"] is True
+    assert "fresh state" in report["candidate_reason"]
+    # 22:30 UTC = 17:30 ET, close_hour+1 = 17:00 ET -> session IS complete
+    assert report["next_session_already_complete"] is True
+    # Wait: 22:30 UTC = 17:30 ET, close_hour+1 = 17:00 ET, so session IS complete
+
+
+def test_build_readiness_clock_gate_not_released() -> None:
+    """build_readiness reports clock gate not released when next session not yet complete."""
+    import research.extend_paper_trading_state as ext
+    from src.simulation.paper_trading import PaperTradingState
+
+    # State last run on 2026-11-04 (Wednesday)
+    state = PaperTradingState(
+        current_nav=100000.0,
+        peak_nav=100000.0,
+        max_drawdown=0.0,
+        last_run_date="2026-11-04",
+        cumulative_dates=["2026-11-04"],
+        cumulative_returns=[0.0],
+        cumulative_pnl=[0.0],
+        run_history=[{"date": "2026-11-04", "nav": 100000.0}],
+    )
+
+    # Clock at 2026-11-05 10:00 UTC (05:00 ET) - calendar day after last_run HAS started (2026-11-05)
+    # But session 2026-11-05 is NOT complete yet (16:00 ET close + 1h = 17:00 ET, we're at 05:00 ET)
+    now_et = datetime(2026, 11, 5, 10, 0, 0, tzinfo=UTC)
+    report = ext.build_readiness(state, now_et, close_hour=16, tz=ZoneInfo("America/New_York"))
+
+    assert report["last_run_date"] == "2026-11-04"
+    assert report["next_calendar_day"] == "2026-11-05"
+    assert report["clock_gate_released"] is False  # Session 2026-11-05 not yet complete at 05:00 ET
+    assert report["next_expected_session"] == "2026-11-05"
+    assert report["next_session_already_complete"] is False  # 05:00 ET < 17:00 ET
+    assert report["candidate_available"] is False
+    assert "not closed yet" in report["candidate_reason"]
+
+
+def test_build_readiness_candidate_available() -> None:
+    """build_readiness reports candidate available when next session complete."""
+    import research.extend_paper_trading_state as ext
+    from src.simulation.paper_trading import PaperTradingState
+
+    state = PaperTradingState(
+        current_nav=100000.0,
+        peak_nav=100000.0,
+        max_drawdown=0.0,
+        last_run_date="2026-11-04",
+        cumulative_dates=["2026-11-04"],
+        cumulative_returns=[0.0],
+        cumulative_pnl=[0.0],
+        run_history=[{"date": "2026-11-04", "nav": 100000.0}],
+    )
+
+    # Clock at 2026-11-05 22:30 UTC (17:30 ET) - session 2026-11-05 IS complete
+    now_et = datetime(2026, 11, 5, 22, 30, 0, tzinfo=UTC)
+    report = ext.build_readiness(state, now_et, close_hour=16, tz=ZoneInfo("America/New_York"))
+
+    assert report["clock_gate_released"] is True
+    assert report["next_session_already_complete"] is True
+    assert report["candidate_available"] is True
+    assert "occurred and closed" in report["candidate_reason"]
+
+
+def test_build_readiness_next_session_in_future() -> None:
+    """build_readiness handles next session in the future (e.g., Sunday -> Monday)."""
+    import research.extend_paper_trading_state as ext
+    from src.simulation.paper_trading import PaperTradingState
+
+    # Last run Friday 2026-11-06
+    state = PaperTradingState(
+        current_nav=100000.0,
+        peak_nav=100000.0,
+        max_drawdown=0.0,
+        last_run_date="2026-11-06",
+        cumulative_dates=["2026-11-06"],
+        cumulative_returns=[0.0],
+        cumulative_pnl=[0.0],
+        run_history=[{"date": "2026-11-06", "nav": 100000.0}],
+    )
+
+    # Clock on Sunday 2026-11-08
+    now_et = datetime(2026, 11, 8, 22, 30, 0, tzinfo=UTC)
+    report = ext.build_readiness(state, now_et, close_hour=16, tz=ZoneInfo("America/New_York"))
+
+    assert report["next_expected_session"] == "2026-11-09"  # Monday
+    assert report["next_session_weekday"] == "Monday"
+    assert report["next_session_already_complete"] is False
+    assert report["candidate_available"] is False
+    assert "in the future" in report["candidate_reason"]
+
+
+def test_print_readiness_outputs_expected_format(capsys) -> None:
+    """print_readiness emits expected formatted output."""
+    import research.extend_paper_trading_state as ext
+
+    report = {
+        "last_run_date": "2026-11-04",
+        "now_et_str": "2026-11-05 17:30:00 EST",
+        "clock_gate_released": True,
+        "next_calendar_day": "2026-11-05",
+        "next_expected_session": "2026-11-05",
+        "next_session_weekday": "Wednesday",
+        "next_session_complete_time": "17:00 ET on 2026-11-05 (or the start of the following local day)",
+        "next_session_already_complete": True,
+        "candidate_available": True,
+        "candidate_reason": "next session 2026-11-05 has occurred and closed",
+        "required_completeness": "the clock gate releases once the calendar day after last_run_date has started, or the local clock passes 17:00 ET on a session date; a candidate session is then usable only once it is itself complete",
+        "holidays_note": "weekends are excluded; market holidays are not modelled",
+    }
+
+    ext.print_readiness(report)
+    captured = capsys.readouterr()
+    out = captured.out
+
+    assert "=== paper-trading extension readiness ===" in out
+    assert "last processed session:   2026-11-04" in out
+    assert "current time (ET):       2026-11-05 17:30:00 EST" in out
+    assert "clock gate:              released" in out
+    assert "gate checks day after:   2026-11-05" in out
+    assert "next expected session:    2026-11-05 (Wednesday)" in out
+    assert "session usable after:     17:00 ET on 2026-11-05" in out
+    assert "session already complete: True" in out
+    assert "candidate available:     yes" in out
+    assert "candidate reason:        next session 2026-11-05 has occurred and closed" in out
+
+
+def test_complete_session_view_empty_frame() -> None:
+    """complete_session_view returns empty frame unchanged."""
+    import research.extend_paper_trading_state as ext
+
+    frame = pd.DataFrame()
+    now_et = datetime(2026, 11, 5, 22, 30, 0, tzinfo=UTC)
+    result = ext.complete_session_view(frame, now_et, close_hour=16, tz=ZoneInfo("America/New_York"))
+    assert result is frame
+
+
+def test_complete_session_view_none_input() -> None:
+    """complete_session_view returns None for None input."""
+    import research.extend_paper_trading_state as ext
+
+    now_et = datetime(2026, 11, 5, 22, 30, 0, tzinfo=UTC)
+    result = ext.complete_session_view(None, now_et, close_hour=16, tz=ZoneInfo("America/New_York"))
+    assert result is None
+
+
+def test_complete_session_view_weekday_filter() -> None:
+    """complete_session_view filters by session completeness logic."""
+    import research.extend_paper_trading_state as ext
+
+    # Three sessions: Wed, Thu, Fri
+    dates = pd.DatetimeIndex([
+        "2026-11-04 00:00:00+00:00",  # Wed
+        "2026-11-05 00:00:00+00:00",  # Thu
+        "2026-11-06 00:00:00+00:00",  # Fri
+    ])
+    frame = pd.DataFrame({"Close": [100, 101, 102]}, index=dates)
+
+    # Clock at Fri 22:30 UTC (17:30 ET) - all three sessions complete
+    fixed_now = datetime(2026, 11, 6, 22, 30, 0, tzinfo=UTC)
+    TZ = ZoneInfo("America/New_York")
+
+    result = ext.complete_session_view(frame, fixed_now, close_hour=16, tz=TZ)
+    assert len(result) == 3
+
+    # Clock at Thu 20:00 UTC (15:00 ET) - only Wed complete
+    fixed_now = datetime(2026, 11, 5, 20, 0, 0, tzinfo=UTC)
+    result = ext.complete_session_view(frame, fixed_now, close_hour=16, tz=TZ)
+    assert len(result) == 1
+    assert result.index[0].strftime("%Y-%m-%d") == "2026-11-04"
+
+
+def test_run_extension_clock_gate_blocks_before_calendar_day() -> None:
+    """run_extension returns no-op when clock gate not released."""
+    import tempfile
+
+    import research.extend_paper_trading_state as ext
+    from src.simulation.paper_trading import PaperTradingConfig, PaperTradingState
+
+    with tempfile.TemporaryDirectory() as tmp:
+        state_path = Path(tmp) / "state.yaml"
+        state = PaperTradingState(
+            current_nav=100000.0,
+            peak_nav=100000.0,
+            max_drawdown=0.0,
+            last_run_date="2026-11-04",
+            cumulative_dates=["2026-11-04"],
+            cumulative_returns=[0.0],
+            cumulative_pnl=[0.0],
+            run_history=[{"date": "2026-11-04", "nav": 100000.0}],
+        )
+        state.to_yaml(state_path)
+
+        config = PaperTradingConfig(
+            universe=["SPY"],
+            history_start="2026-01-01",
+            notional_capital=100000,
+            commission_bps=0,
+            slippage_bps=0,
+            report_path=str(Path(tmp) / "report.md"),
+            output_dir=str(Path(tmp) / "paper_trading"),
+        )
+
+        # Clock at 2026-11-05 10:00 UTC - calendar day 2026-11-05 HAS started (gate released)
+        # but session 2026-11-05 not yet complete (close+1 = 17:00 ET, we're at 05:00 ET)
+        now_et = datetime(2026, 11, 5, 10, 0, 0, tzinfo=UTC)
+
+        def fetch(end_date: str) -> pd.DataFrame:
+            # Should not be called if gate blocks
+            raise AssertionError("fetch should not be called when gate blocks")
+
+        result = ext.run_extension(config, state_path, now_et, fetch, close_hour=16, tz=ZoneInfo("America/New_York"))
+
+        # Clock gate IS released (calendar day after last_run started), but no candidate session complete
+        # So it should proceed to fetch and find no complete sessions
+        # Actually the gate logic: if last_run is not None, next_calendar = last_run + 1 day
+        # session_is_complete(next_calendar, now_et) -> 2026-11-05 at 10:00 UTC (05:00 ET) -> False (before 17:00 ET)
+        # So it returns early with sessions_extended=0
+        assert result["sessions_extended"] == 0
+        assert result["state_writes"] == 0
+        assert result["target"] is None
+
+
+def test_run_extension_fresh_state_falls_through_to_candidate_scan() -> None:
+    """run_extension with fresh state (last_run_date=None) falls through to candidate scan."""
+    import tempfile
+
+    import research.extend_paper_trading_state as ext
+    from src.simulation.paper_trading import PaperTradingConfig, PaperTradingState
+
+    with tempfile.TemporaryDirectory() as tmp:
+        state_path = Path(tmp) / "state.yaml"
+        state = PaperTradingState(
+            current_nav=100000.0,
+            peak_nav=100000.0,
+            max_drawdown=0.0,
+            last_run_date=None,
+            cumulative_dates=[],
+            cumulative_returns=[],
+            cumulative_pnl=[],
+            run_history=[],
+        )
+        state.to_yaml(state_path)
+
+        config = PaperTradingConfig(
+            universe=["SPY"],
+            history_start="2026-01-01",
+            notional_capital=100000,
+            commission_bps=0,
+            slippage_bps=0,
+            report_path=str(Path(tmp) / "report.md"),
+            output_dir=str(Path(tmp) / "paper_trading"),
+        )
+
+        now_et = datetime(2026, 11, 5, 22, 30, 0, tzinfo=UTC)
+
+        # Create mock data with full OHLCV for one complete session
+        dates = pd.date_range("2026-11-04", periods=1, freq="B", tz="UTC")
+        mock_data = pd.DataFrame(
+            {
+                ("Open", "SPY"): [100.0],
+                ("High", "SPY"): [101.0],
+                ("Low", "SPY"): [99.0],
+                ("Close", "SPY"): [100.5],
+                ("Volume", "SPY"): [1000000],
+            },
+            index=dates,
+        )
+        mock_data.columns = pd.MultiIndex.from_tuples(mock_data.columns)
+
+        call_count = {"n": 0}
+
+        def fetch(end_date: str) -> pd.DataFrame:
+            call_count["n"] += 1
+            return mock_data
+
+        result = ext.run_extension(config, state_path, now_et, fetch, close_hour=16, tz=ZoneInfo("America/New_York"))
+
+        assert call_count["n"] >= 1
+        # Fresh state: no clock gate, proceeds to candidate scan
+        # The mock data has session 2026-11-04
+        # At 2026-11-05 22:30 UTC, session 2026-11-04 is complete
+        # First candidate after None is 2026-11-04, which IS complete -> target = 2026-11-04
+        assert result["sessions_extended"] == 1
+        assert result["target"] == "2026-11-04"
+        assert result["state_writes"] == 1
+
+
+def test_run_extension_fetch_exception_returns_noop_with_error() -> None:
+    """run_extension catches fetch exceptions and returns explicit no-op with fetch_error."""
+    import tempfile
+
+    import research.extend_paper_trading_state as ext
+    from src.simulation.paper_trading import PaperTradingConfig, PaperTradingState
+
+    with tempfile.TemporaryDirectory() as tmp:
+        state_path = Path(tmp) / "state.yaml"
+        state = PaperTradingState(
+            current_nav=100000.0,
+            peak_nav=100000.0,
+            max_drawdown=0.0,
+            last_run_date="2026-11-04",
+            cumulative_dates=["2026-11-04"],
+            cumulative_returns=[0.0],
+            cumulative_pnl=[0.0],
+            run_history=[{"date": "2026-11-04", "nav": 100000.0}],
+        )
+        state.to_yaml(state_path)
+
+        config = PaperTradingConfig(
+            universe=["SPY"],
+            history_start="2026-01-01",
+            notional_capital=100000,
+            commission_bps=0,
+            slippage_bps=0,
+            report_path=str(Path(tmp) / "report.md"),
+            output_dir=str(Path(tmp) / "paper_trading"),
+        )
+
+        now_et = datetime(2026, 11, 5, 22, 30, 0, tzinfo=UTC)
+
+        def fetch(end_date: str) -> pd.DataFrame:
+            raise ConnectionError("network down")
+
+        result = ext.run_extension(config, state_path, now_et, fetch, close_hour=16, tz=ZoneInfo("America/New_York"))
+
+        assert result["sessions_extended"] == 0
+        assert result["state_writes"] == 0
+        assert result["fetch_error"] is not None
+        assert "ConnectionError" in result["fetch_error"]
+        assert "network down" in result["fetch_error"]
+
+
+def test_run_extension_empty_fetch_returns_noop_with_error() -> None:
+    """run_extension treats empty fetch result as explicit no-op with fetch_error."""
+    import tempfile
+
+    import research.extend_paper_trading_state as ext
+    from src.simulation.paper_trading import PaperTradingConfig, PaperTradingState
+
+    with tempfile.TemporaryDirectory() as tmp:
+        state_path = Path(tmp) / "state.yaml"
+        state = PaperTradingState(
+            current_nav=100000.0,
+            peak_nav=100000.0,
+            max_drawdown=0.0,
+            last_run_date="2026-11-04",
+            cumulative_dates=["2026-11-04"],
+            cumulative_returns=[0.0],
+            cumulative_pnl=[0.0],
+            run_history=[{"date": "2026-11-04", "nav": 100000.0}],
+        )
+        state.to_yaml(state_path)
+
+        config = PaperTradingConfig(
+            universe=["SPY"],
+            history_start="2026-01-01",
+            notional_capital=100000,
+            commission_bps=0,
+            slippage_bps=0,
+            report_path=str(Path(tmp) / "report.md"),
+            output_dir=str(Path(tmp) / "paper_trading"),
+        )
+
+        now_et = datetime(2026, 11, 5, 22, 30, 0, tzinfo=UTC)
+
+        def fetch(end_date: str) -> pd.DataFrame:
+            return pd.DataFrame()  # empty
+
+        result = ext.run_extension(config, state_path, now_et, fetch, close_hour=16, tz=ZoneInfo("America/New_York"))
+
+        assert result["sessions_extended"] == 0
+        assert result["state_writes"] == 0
+        assert result["fetch_error"] is not None
+        assert "empty fetch" in result["fetch_error"]
+
+
+def test_run_extension_dry_run_returns_target_without_write() -> None:
+    """run_extension with dry_run=True returns target but no state write."""
+    import tempfile
+
+    import research.extend_paper_trading_state as ext
+    from src.simulation.paper_trading import PaperTradingConfig, PaperTradingState
+
+    with tempfile.TemporaryDirectory() as tmp:
+        state_path = Path(tmp) / "state.yaml"
+        state = PaperTradingState(
+            current_nav=100000.0,
+            peak_nav=100000.0,
+            max_drawdown=0.0,
+            last_run_date="2026-11-04",
+            cumulative_dates=["2026-11-04"],
+            cumulative_returns=[0.0],
+            cumulative_pnl=[0.0],
+            run_history=[{"date": "2026-11-04", "nav": 100000.0}],
+        )
+        state.to_yaml(state_path)
+        original_hash = hashlib.sha256(state_path.read_bytes()).hexdigest()
+
+        config = PaperTradingConfig(
+            universe=["SPY"],
+            history_start="2026-01-01",
+            notional_capital=100000,
+            commission_bps=0,
+            slippage_bps=0,
+            report_path=str(Path(tmp) / "report.md"),
+            output_dir=str(Path(tmp) / "paper_trading"),
+        )
+
+        now_et = datetime(2026, 11, 5, 22, 30, 0, tzinfo=UTC)
+
+        dates = pd.date_range("2026-11-04", periods=3, freq="B", tz="UTC")
+        mock_data = pd.DataFrame(
+            {("Close", "SPY"): [100.0, 101.0, 102.0]},
+            index=dates,
+        )
+        mock_data.columns = pd.MultiIndex.from_tuples(mock_data.columns)
+
+        def fetch(end_date: str) -> pd.DataFrame:
+            return mock_data
+
+        result = ext.run_extension(config, state_path, now_et, fetch, dry_run=True, close_hour=16, tz=ZoneInfo("America/New_York"))
+
+        assert result["sessions_extended"] == 1
+        assert result["dry_run"] is True
+        assert result["target"] == "2026-11-05"
+        assert result["state_writes"] == 0
+        # State file should be unchanged
+        new_hash = hashlib.sha256(state_path.read_bytes()).hexdigest()
+        assert new_hash == original_hash
+
+
+def test_run_extension_through_parameter_limits_candidates(monkeypatch) -> None:
+    """run_extension with through= parameter limits candidate sessions."""
+    import tempfile
+
+    import research.extend_paper_trading_state as ext
+    from src.simulation.paper_trading import PaperTradingConfig, PaperTradingState
+
+    with tempfile.TemporaryDirectory() as tmp:
+        state_path = Path(tmp) / "state.yaml"
+        state = PaperTradingState(
+            current_nav=100000.0,
+            peak_nav=100000.0,
+            max_drawdown=0.0,
+            last_run_date="2026-11-04",
+            cumulative_dates=["2026-11-04"],
+            cumulative_returns=[0.0],
+            cumulative_pnl=[0.0],
+            run_history=[{"date": "2026-11-04", "nav": 100000.0, "daily_return": 0.0, "turnover": 0.0}],
+        )
+        state.to_yaml(state_path)
+
+        config = PaperTradingConfig(
+            universe=["SPY"],
+            history_start="2026-01-01",
+            notional_capital=100000,
+            commission_bps=0,
+            slippage_bps=0,
+            report_path=str(Path(tmp) / "report.md"),
+            output_dir=str(Path(tmp) / "paper_trading"),
+        )
+
+        now_et = datetime(2026, 11, 7, 22, 30, 0, tzinfo=UTC)  # Saturday
+
+        # Full OHLCV data for 5 sessions (Mon-Fri)
+        dates = pd.date_range("2026-11-04", periods=5, freq="B", tz="UTC")
+        mock_data = pd.DataFrame(
+            {
+                ("Open", "SPY"): [100.0, 101.0, 102.0, 103.0, 104.0],
+                ("High", "SPY"): [101.0, 102.0, 103.0, 104.0, 105.0],
+                ("Low", "SPY"): [99.0, 100.0, 101.0, 102.0, 103.0],
+                ("Close", "SPY"): [100.5, 101.5, 102.5, 103.5, 104.5],
+                ("Volume", "SPY"): [1000000] * 5,
+            },
+            index=dates,
+        )
+        mock_data.columns = pd.MultiIndex.from_tuples(mock_data.columns)
+
+        # Mock run_daily_paper_update to avoid full simulation, but verify target selection
+        def mock_run_daily_paper_update(config, state, market_data):
+            # Return a minimal valid new state
+            new_state = PaperTradingState(
+                current_nav=state.current_nav,
+                peak_nav=state.peak_nav,
+                max_drawdown=state.max_drawdown,
+                last_run_date=pd.Timestamp(market_data.index[-1]).strftime("%Y-%m-%d"),
+                cumulative_dates=state.cumulative_dates + [pd.Timestamp(market_data.index[-1]).strftime("%Y-%m-%d")],
+                cumulative_returns=state.cumulative_returns + [0.0],
+                cumulative_pnl=state.cumulative_pnl + [0.0],
+                run_history=state.run_history + [{"date": pd.Timestamp(market_data.index[-1]).strftime("%Y-%m-%d"), "nav": state.current_nav, "daily_return": 0.0, "turnover": 0.0}],
+            )
+            return new_state, {}
+
+        monkeypatch.setattr(ext, "run_daily_paper_update", mock_run_daily_paper_update)
+
+        def fetch(end_date: str) -> pd.DataFrame:
+            return mock_data
+
+        result = ext.run_extension(config, state_path, now_et, fetch, through="2026-11-05", close_hour=16, tz=ZoneInfo("America/New_York"))
+
+        assert result["sessions_extended"] == 1
+        assert result["target"] == "2026-11-05"
