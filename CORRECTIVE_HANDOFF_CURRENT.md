@@ -902,3 +902,7 @@ The mutating gate (2026-12-16T22:00:00Z, epoch 1797458400) is unreachable in thi
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (Current-status block replaced). No source/state/config/threshold/gate/cost/universe/workflow/data/raw change; no manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 317 (2026-12-16T18:30Z, this session) — gate reachable in-session; bridge confirmed alive; pre-gate verification re-confirmed
