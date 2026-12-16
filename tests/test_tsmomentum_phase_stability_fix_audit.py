@@ -218,3 +218,47 @@ def test_main_audit_error_exit_2(monkeypatch, tmp_path, capsys):
     rc = mod.main(["--report-out", str(tmp_path / "r.md"), "--experiment-out", str(tmp_path / "e.md")])
     assert rc == 2
     assert "synthetic failure" in capsys.readouterr().err
+
+
+def test_fmt_negative_and_integer():
+    assert mod._fmt(-1.234567) == "-1.234567"
+    assert mod._fmt(42) == "42.000000"
+    assert mod._fmt(-0.0) == "-0.000000"
+    assert mod._fmt(-3.14, 2) == "-3.14"
+
+
+def test_fold_table_multiple_rows():
+    rows = [
+        {"fold": 1, "train_start": "2010", "train_end": "2020", "test_start": "2020", "test_end": "2021",
+         "train_sharpe": 1.0, "test_sharpe": 0.5, "test_ann_return": 0.1, "test_max_dd": -0.05, "test_trades": 7},
+        {"fold": 2, "train_start": "2011", "train_end": "2021", "test_start": "2021", "test_end": "2022",
+         "train_sharpe": 1.5, "test_sharpe": 0.8, "test_ann_return": 0.2, "test_max_dd": -0.03, "test_trades": 12},
+    ]
+    out = mod._fold_table(rows)
+    assert len(out) == 4  # header + separator + 2 rows
+    assert "| 1 |" in out[2] and "0.5000" in out[2] and "1.0000" in out[2]
+    assert "| 2 |" in out[3] and "0.8000" in out[3] and "1.5000" in out[3]
+
+
+def test_gate_lines_fail_status_and_int_observed():
+    gates = [
+        {"gate": "WF mean", "threshold": 0.9, "observed": 0.8, "margin": -0.1, "status": "FAIL"},
+        {"gate": "Trades", "threshold": 100, "observed": 50, "margin": -50, "status": "FAIL"},
+    ]
+    out = mod._gate_lines(gates)
+    assert len(out) == 2
+    assert "FAIL" in out[0] and "FAIL" in out[1]
+    assert "-0.100000" in out[0]
+    assert "50" in out[1]  # int observed passed through unformatted
+
+
+def test_render_report_read_only_no():
+    payload = dict(_payload())
+    payload["read_only"] = {
+        "data_unchanged": False,
+        "config_unchanged": True,
+        "committed_artifacts_unchanged": True,
+    }
+    txt = mod.render_report(payload)
+    assert "Cycle 913" in txt
+    assert "**NO**" in txt
