@@ -389,3 +389,77 @@ def test_main_pass_and_fail_paths(tmp_path: Path, monkeypatch, capsys) -> None:
     out = capsys.readouterr().out
     assert "FAIL stored flags reproduce from state" in out
     assert "high_turnover: stored" in out
+
+
+def test_artifact_agreement_multiple_regime_rows_uses_last(
+    tmp_path: Path,
+) -> None:
+    """Multiple rows in regime artifact: the check uses the last row's exposure."""
+    state = _state([1.0, 1.0, 0.0], [0.01, 0.01, 0.51])
+    stamp = state["run_history"][-1]["date"].replace("-", "")
+    pd.DataFrame(
+        [
+            {"date": state["run_history"][-1]["date"], "regime_exposure": 1.0},
+            {"date": state["run_history"][-1]["date"], "regime_exposure": 0.0},
+        ]
+    ).to_parquet(tmp_path / f"regime_{stamp}.parquet", index=False)
+    pd.DataFrame(
+        [{"symbol": "A", "weight": 0.0, "date": state["run_history"][-1]["date"]}]
+    ).to_parquet(tmp_path / f"positions_{stamp}.parquet", index=False)
+    violations = check_artifact_agreement(state, tmp_path)
+    assert violations == []
+
+
+def test_artifact_agreement_mixed_position_weights_flags_nonzero(
+    tmp_path: Path,
+) -> None:
+    """At zero exposure, any non-zero weight must flag even if others are zero."""
+    state = _state([1.0, 1.0, 0.0], [0.01, 0.01, 0.51])
+    stamp = state["run_history"][-1]["date"].replace("-", "")
+    pd.DataFrame(
+        [{"date": state["run_history"][-1]["date"], "regime_exposure": 0.0}]
+    ).to_parquet(tmp_path / f"regime_{stamp}.parquet", index=False)
+    pd.DataFrame(
+        [
+            {"symbol": "A", "weight": 0.0, "date": state["run_history"][-1]["date"]},
+            {"symbol": "B", "weight": 0.25, "date": state["run_history"][-1]["date"]},
+        ]
+    ).to_parquet(tmp_path / f"positions_{stamp}.parquet", index=False)
+    violations = check_artifact_agreement(state, tmp_path)
+    assert any("zero exposure" in item for item in violations)
+
+
+def test_flag_reproduction_stale_regime_persistence_low_date(
+    tmp_path: Path,
+) -> None:
+    """Stale date on regime_persistence_low flag must be detected."""
+    state = _state([1.0, 1.0, 0.0], [0.01, 0.01, 0.51])
+    state["drift_flags"]["regime_persistence_low"]["date"] = "2026-01-01"
+    violations = check_flag_reproduction(state, THRESHOLD)
+    assert any("flag date" in item and "regime_persistence_low" in item for item in violations)
+
+
+def test_coupling_consecutive_high_turnover_no_transition() -> None:
+    """Multiple consecutive high-turnover days without transition each produce a violation."""
+    history = _history([1.0, 1.0, 1.0, 1.0, 1.0], [0.01, 0.6, 0.7, 0.8, 0.9])
+    violations = check_turnover_regime_coupling(history, THRESHOLD)
+    assert len(violations) == 4
+    assert [v.split(":")[0] for v in violations] == [
+        "2026-01-02",
+        "2026-01-03",
+        "2026-01-04",
+        "2026-01-05",
+    ]
+
+
+def test_flag_reproduction_regime_persistence_low_validated_on_flip() -> None:
+    """regime_persistence_low flag value is validated only on regime flip days."""
+    state = _state([1.0, 1.0, 0.0], [0.01, 0.01, 0.51])
+    # On flip day, persistence should be 1
+    state["drift_flags"]["regime_persistence_low"]["value"] = 5
+    violations = check_flag_reproduction(state, THRESHOLD)
+    assert any("regime_persistence_low: flipped session stored value" in item for item in violations)
+    # Correct value should pass
+    state["drift_flags"]["regime_persistence_low"]["value"] = 1
+    violations = check_flag_reproduction(state, THRESHOLD)
+    assert not any("regime_persistence_low" in item for item in violations)
