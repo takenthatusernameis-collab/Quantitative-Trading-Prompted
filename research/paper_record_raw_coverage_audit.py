@@ -42,6 +42,10 @@ Checks (all read-only; no network, no writes outside the report files):
      that the record advanced during this cycle, the new session MUST carry a
      valid ``provider_digest_YYYYMMDD.json``; a missing or malformed digest is a
      hard error, because the extension path cannot re-derive that session.
+     When no extension is claimed (default or no-extension run), the report is
+     attributed to the state's last session when a valid digest attests it, so
+     a read-only run cannot erase the last real extension record or render a
+     committed report that is not reproducible from a fresh default run.
 
 Exit codes:
   0  audit ran; output is internally consistent (an "unverified" count > 0 is a
@@ -304,17 +308,30 @@ def audit(
     # cycle's extension. When the record advanced, the new session must carry the
     # provider digest written by that extension; a silent digest failure must
     # fail the cycle instead of leaving "Status: OK" without an attestation.
+    last_run = str(state.get("last_run_date") or "")
     extended_session: str | None = None
-    if require_digest_for is not None:
-        last_run = str(state.get("last_run_date") or "")
-        if last_run and last_run != str(require_digest_for):
-            extended_session = last_run
-            required_issues = required_digest_issues(last_run, paper_dir, symbols)
-            if required_issues:
+    if last_run:
+        issues = required_digest_issues(last_run, paper_dir, symbols)
+        if issues:
+            if require_digest_for is not None and last_run != str(require_digest_for):
+                # This cycle advanced the record: the new session must carry
+                # the provider digest the extension wrote; a silent digest
+                # failure must fail the cycle instead of leaving "Status: OK"
+                # without an attestation.
                 raise ValueError(
                     "extended session has no valid provider digest: "
-                    + "; ".join(required_issues)
+                    + "; ".join(issues)
                 )
+            # No extension claimed and the last session is unattested: do not
+            # claim one (leave extended_session None).
+        else:
+            # Attribute the report to the state's last session when a valid
+            # provider digest attests it. This keeps a default or no-extension
+            # read-only run from erasing the last real extension record and
+            # from rendering a committed report that a fresh default run cannot
+            # reproduce. A run that claims a cycle extension still fails closed
+            # above when that new session lacks a valid digest.
+            extended_session = last_run
 
     stored_sharpe = float(state["rolling_sharpe_63d"])
     reproduced_sharpe = rolling_sharpe_at(returns)
@@ -358,11 +375,12 @@ def render_report(result: dict) -> str:
     attested_lines = "\n".join(f"  - {d}" for d in attested) if attested else "  - (none)"
     required_session = result.get("extended_session")
     if required_session:
-        required_line = f"extended `{required_session}` and required digest is valid"
+        required_line = (
+            "Last attested extension: "
+            f"extended `{required_session}` and required digest is valid"
+        )
     else:
-        # Invocation-independent: the same committed state must render identically
-        # whether or not --extend-before was passed (avoids spurious git diffs).
-        required_line = "no session extended (digest requirement not triggered)"
+        required_line = "no session extended with a valid provider digest"
     symbol_lines = "\n".join(
         f"| `{sym}` | `{last}` |" for sym, last in sorted(result["per_symbol_last_date"].items())
     )
@@ -414,7 +432,7 @@ a session re-derivable, but it can be compared against a later governed
 
 Digest-attested unverified sessions: {attested_lines}
 
-This cycle's extension: {required_line}
+{required_line}
 
 Digests are validated for schema, session/universe consistency and positive,
 finite closes; a malformed digest fails the audit (exit 1) rather than being

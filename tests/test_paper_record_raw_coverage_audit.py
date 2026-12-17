@@ -478,8 +478,10 @@ def test_required_digest_issues_missing_unreadable_valid(tmp_path):
     paper_dir.mkdir()
     missing = audit_mod.required_digest_issues("2026-09-30", paper_dir, SYMBOLS)
     assert missing == [
-        "missing provider digest provider_digest_20260930.json "
-        "for extended session 2026-09-30"
+        (
+            "missing provider digest provider_digest_20260930.json "
+            "for extended session 2026-09-30"
+        )
     ]
     _write_digest(paper_dir, "{bad", "2026-09-30")
     unreadable = audit_mod.required_digest_issues("2026-09-30", paper_dir, SYMBOLS)
@@ -534,12 +536,48 @@ def test_audit_require_digest_for_extended_valid_and_missing(tmp_path):
     assert result["n_attested"] == 1
 
 
+def test_default_run_attributes_last_attested_extension(tmp_path):
+    """A default read-only run must not erase the last real extension."""
+    state, config, raw_dir = _fixture(tmp_path, lag_symbol="QQQ")
+    _write_digest(tmp_path / "paper_trading", _valid_digest(DATES[-1]), DATES[-1])
+    result = audit_mod.audit(state, config, raw_dir)
+    assert result["extended_session"] == DATES[-1]
+    text = audit_mod.render_report(result)
+    assert (
+        f"Last attested extension: extended `{DATES[-1]}` "
+        "and required digest is valid"
+    ) in text
+    assert "This cycle's extension" not in text
+
+
+def test_default_run_does_not_claim_extension_without_valid_digest(tmp_path):
+    state, config, raw_dir = _fixture(tmp_path, lag_symbol="QQQ")
+    result = audit_mod.audit(state, config, raw_dir)
+    assert result["extended_session"] is None
+    text = audit_mod.render_report(result)
+    assert "no session extended with a valid provider digest" in text
+
+
+def test_no_extension_with_valid_digest_preserves_attestation(tmp_path):
+    """Orchestrator no-extension path (--extend-before == last_run) must not
+    erase the last attested extension or fail closed."""
+    state, config, raw_dir = _fixture(tmp_path, lag_symbol="QQQ")
+    _write_digest(tmp_path / "paper_trading", _valid_digest(DATES[-1]), DATES[-1])
+    result = audit_mod.audit(state, config, raw_dir, require_digest_for=DATES[-1])
+    assert result["extended_session"] == DATES[-1]
+    text = audit_mod.render_report(result)
+    assert (
+        f"Last attested extension: extended `{DATES[-1]}` "
+        "and required digest is valid"
+    ) in text
+
+
 def test_render_report_branches(tmp_path):
     state, config, raw_dir = _fixture(tmp_path)
     result = audit_mod.audit(state, config, raw_dir)
     text = audit_mod.render_report(result)
     assert text.count("  - (none)") == 2
-    assert "no session extended (digest requirement not triggered)" in text
+    assert "no session extended with a valid provider digest" in text
     assert "verdict is **unchanged**" in text
     # Per-symbol rows are sorted by symbol regardless of dict order.
     assert text.index("| `QQQ` |") < text.index("| `SPY` |")
@@ -549,7 +587,10 @@ def test_render_report_branches(tmp_path):
     result["attested_sessions"] = [DATES[-1]]
     text = audit_mod.render_report(result)
     assert "verdict **differs** between conventions" in text
-    assert f"extended `{DATES[-1]}` and required digest is valid" in text
+    assert (
+        f"Last attested extension: extended `{DATES[-1]}` "
+        "and required digest is valid"
+    ) in text
     assert text.count(f"  - {DATES[-1]}") == 2
 
 
