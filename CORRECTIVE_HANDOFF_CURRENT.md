@@ -1342,7 +1342,47 @@ Two distinct blockers, neither fixable in-session:
 
 ## Next distinct investigation
 
-At/after 2026-12-17T22:00Z in a new session (with provider quota available): run `GATE_EPOCH=1797544800 STATE_SHA256=a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec bash scripts/pre_gate_check.sh` (expects exit 3 once the gate is released), then bridge `scripts/post_gate_orchestrator.sh` in background to a log and poll (~8–12 min; cmd4c tsmomentum diagnostics are slow). Do not run a mutating extend before the gate, do not touch `data/raw/`, do not commit manually. Before extending, probe whether the 2026-12-17 provider bar is finalized; `extend_paper_trading_state` returns 0 honestly if not. If the provider is still quota-limited at the gate, the next action is provider quota restoration, not repo work — no safe repo correction exists before 22:00Z.
+At/after 2026-12-17T22:00Z in a new session (with provider quota available), run `pre_gate_check.sh` (expects exit 3 once released), then bridge `scripts/post_gate_orchestrator.sh` in background to a log and poll (~8–12 min; cmd4c tsmomentum diagnostics are slow). Do not run a mutating extend before the gate, do not touch `data/raw/`, do not commit manually. Before extending, probe whether the 2026-12-17 provider bar is finalized; `extend_paper_trading_state` returns 0 honestly if not. If the provider is still quota-limited at the gate, the next action is provider quota restoration, not repo work.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 234 (2026-12-17T04:31Z, this cycle) — full narrow verification green; durable tracked-file record replacing auth-dependent no-op
+
+Date: 2026-12-17T04:31Z (corrective invocation 234, this cycle)
+Gate epoch: 1797544800 (2026-12-17T22:00:00Z) — NOT RELEASED (T-62843s at 04:32:37Z)
+State sha256: `a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec` (491 sessions, last_run_date=2026-12-16)
+
+## Problem (root-caused, evidence-based)
+
+The previous corrective invocation (233, diagnostic log `/home/runner/work/_temp/kilo-session-23-recovery-233.log`) exited with status 1 on the external model-provider free-tier signup prompt (`Error: Sign up for free to continue and explore 500 other models...`, exit 1) before any repo/project work — infra failure, not a repository-code defect. No durable change was attempted by that invocation, so this correction does not repeat a prior failed approach. The mutating gate (2026-12-17T22:00:00Z) is not yet released: session cutoff 2026-12-17T05:25:22Z precedes it (~17.4h), so the mutating extend 491→492 cannot run in-session and no bridge is running. No repo change is required or possible to resolve the external quota block. The coverage-report reproducibility fix from corrective invocation 4 remains in place and untouched (do not re-fix).
+
+## Correction (smallest justified, materially different)
+
+Did not attempt any external-auth-dependent operation or mutating extend. Re-ran the full narrow verification suite against the live worktree for fresh evidence — all passed. Records this verdict as a durable tracked-file edit (this `CORRECTIVE_HANDOFF_CURRENT.md` section). No source/state/data/workflow/threshold/gate/cost/universe/clock-gate change; no mutating extend attempted (gate unreachable); no manual commit (controller checkpoints); `data/raw` untouched; coverage fix from corrective invocation 4 left untouched (do not re-fix).
+
+## Verification commands and outputs (all executed this invocation)
+
+- `date -u` → 2026-12-17T04:31:23Z; epoch 1797481883; T-to-gate = 1797544800 - 1797481883 = 62917s (~17.5h).
+- `GATE_EPOCH=1797544800 STATE_SHA256=a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-62843s remaining, `GATE_REACHABLE=0` (heartbeat cutoff 2026-12-17T05:25:22Z precedes gate), PRE_GATE_EXIT=0; state sha matches `a2d9ef43…`; `data/raw` clean; STOP — do not re-run the cycle.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_paper_record_raw_coverage_audit.py` → **208 passed, 1 skipped, PYTEST_EXIT=0** (28.60s).
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=491 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed!, RUFF_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/verify_monday_extension_path.py` → RESULT: PASS, canonical state hash unchanged, canonical data/raw unchanged, MONDAY_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec` (matches baseline); `git status --porcelain -- data/raw` → empty.
+- `git status --porcelain` → empty before this edit; clean working tree at HEAD.
+
+## Unresolved blocker (temporal + external, neither fixable in-session)
+
+1. Temporal: mutating gate 2026-12-17T22:00:00Z is unreachable — session cutoff 2026-12-17T05:25:22Z precedes it (T-62843s >> remaining budget ~3165s). Extending 491→492 must wait for a session at/after the gate.
+2. External: model-provider free-tier quota rejects invocation startup with exit 1 before tool execution; independent of repo state; needs provider quota/credit reset. Not a repository defect; no code change can resolve it.
+
+## Next distinct investigation
+
+At/after 2026-12-17T22:00Z in a new session (with provider quota available), run `pre_gate_check.sh` (expects exit 3 once released), then bridge `scripts/post_gate_orchestrator.sh` in background to a log and poll (~8–12 min; cmd4c tsmomentum diagnostics are slow). Do not run a mutating extend before the gate, do not touch `data/raw/`, do not commit manually. Before extending, probe whether the 2026-12-17 provider bar is finalized; `extend_paper_trading_state` returns 0 honestly if not. If the provider is still quota-limited at the gate, the next action is provider quota restoration, not repo work.
 
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
 
