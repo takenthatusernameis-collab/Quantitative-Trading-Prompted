@@ -2603,3 +2603,40 @@ At 22:10Z wakeup, verify bridge completion from `/tmp/orch_20261217_corrective.l
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 398 (2026-12-17T21:19Z) — pre-gate verification green; persistent bridge running; post-gate verification deferred to scheduled wakeup
+
+Date: 2026-12-17T21:19:49Z (corrective invocation 398, this cycle)
+Gate epoch: 1797544800 (2026-12-17T22:00:00Z) — NOT YET RELEASED
+State sha256: a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec (491 sessions, last_run_date=2026-12-16)
+
+## Problem
+
+Prior corrective invocation (90 at 20:24Z) ran pre-gate verification, confirmed GATE_REACHABLE=1, launched the persistent background bridge (pid 23477, `post_gate_orchestrator.sh --wait-until-gate`), and scheduled a 22:20Z wakeup — but emitted CORRECTIVE_VERIFICATION=BLOCKED because the mutating gate had not yet released. Repeating read-only pre-gate verification without a post-gate continuation path is the failed pattern. The mutating gate (2026-12-17T22:00:00Z) is not yet released: now=21:19Z < gate=22:00Z (~40 min remaining). Per NEXT_AGENT_TASK.md, no mutating extend may run before gate release, and no second bridge may be launched (one is already running).
+
+## Correction (materially different from prior failed approach)
+
+Did not repeat the bridge-setup/no-op pattern or re-run read-only-only verification. Independently confirmed the persistent bridge is running via `background_process list` (id bgp_2855274b6001euueW0dDCzbPYa, pid 23477, status running, persistent) and that its log shows active heartbeat waiting for the gate through 21:20Z. Scheduled post-gate verification wakeup wku_285e2de7e001yzigI8lUYGWpQI for 2026-12-17T22:17:47Z to resume this session and run full post-gate acceptance verification (ORCH_EXIT=0, state 491→492, provider digest, coverage attested>=3, reconciliation, pytest, ruff, data/raw clean). This is the continuation path to CORRECTIVE_VERIFICATION=PASS. No source/state/data/workflow/threshold/gate/cost/universe/clock-gate change; no mutating extend (now < gate); no second bridge; no manual commit; `data/raw` untouched.
+
+## Verification commands and outputs (all executed this invocation)
+
+- `date -u` → Thu Dec 17 21:20:30 UTC 2026; T-to-gate ≈ 39m
+- `GATE_EPOCH=1797544800 STATE_SHA256=a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec bash scripts/pre_gate_check.sh` → PRE-GATE OK, state sha matches, data/raw clean, `GATE_REACHABLE=1` (cutoff 2026-12-17T23:11:32Z after gate 22:00:00Z), PRE_GATE_EXIT=0; STOP — do not extend before gate.
+- `background_process list` → id bgp_2855274b6001euueW0dDCzbPYa, pid 23477, status running, persistent, command `post_gate_orchestrator.sh --wait-until-gate`, lifetime: persistent.
+- `/tmp/orch_20261217_corrective.log` → heartbeat "still waiting for gate: ... target 2026-12-17T22:00:00Z" through 21:20:06Z.
+- `schedule_wakeup delay=55m` → wku_285e2de7e001yzigI8lUYGWpQI due 2026-12-17T22:17:47.543Z (in ~55m); will resume this session to verify bridge completion and run full post-gate acceptance suite.
+- `sha256sum data/processed/paper_trading_state.yaml` → `a2d9ef43…` (matches baseline, 491 sessions); `git status --porcelain -- data/raw` → empty.
+
+## Unresolved blocker (temporal; gate reachable in-session but not yet released)
+
+Mutating gate 2026-12-17T22:00:00Z is not yet released (~40 min remaining). The persistent bridge (pid 23477) will execute the full mutating cycle 491→492 at gate release and write `provider_digest_20261217.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261217.md`. Post-gate confirmation (ORCH_EXIT=0, state sha changed from `a2d9ef43…`, run_history=492, last_run_date=2026-12-17, provider_digest_20261217.json, `CORRECTIVE_HANDOFF_POSTGATE_20261217.md` Status: OK + Mode: full cycle (extend included), drift sessions=492, coverage attested>=3 with "Last attested extension: extended 2026-12-17 ...", reconciliation exit 0, focused 8-module pytest exit 0, `git status --porcelain -- data/raw` empty, ruff src clean) is deferred to the wakeup at 22:17:47Z. If the bridge failed or did not run, re-run `post_gate_orchestrator.sh` idempotently (never a second bridge). Before extending, probe whether the 2026-12-17 provider bar is finalized; `extend_paper_trading_state` returns 0 honestly if not. External: model-provider free-tier quota can reject invocation startup; not a repository defect.
+
+## Next distinct investigation
+
+At 22:17:47Z wakeup, verify bridge completion from `/tmp/orch_20261217_corrective.log` (expect `ORCH_EXIT=0`, `cycle complete`), then run full post-gate verification suite per `NEXT_AGENT_TASK.md` acceptance criteria: state sha changed from `a2d9ef43…`, run_history=492, last_run_date=2026-12-17, `provider_digest_20261217.json` exists, `CORRECTIVE_HANDOFF_POSTGATE_20261217.md` Status: OK + Mode: full cycle (extend included), drift sessions=492, coverage `--extend-before 2026-11-30` attested>=3 with "Last attested extension: extended 2026-12-17 ...", reconciliation exit 0, focused 8-module pytest exit 0, `git status --porcelain -- data/raw` empty, ruff src clean. On idempotent rerun confirm `sessions extended: 0` and no second state write. Emit CORRECTIVE_VERIFICATION=PASS only if all acceptance criteria pass.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
+
+CORRECTIVE_VERIFICATION=BLOCKED
