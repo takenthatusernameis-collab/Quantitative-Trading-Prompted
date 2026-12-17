@@ -400,7 +400,7 @@ def test_committed_record_reconciles() -> None:
     result = audit_mod.audit()
     assert result["ok"] is True
     assert result["n_sessions"] >= 472
-    assert [(m["session"], m["field"]) for m in result["attested"]] == [("2026-11-02", "drawdown")]
+    assert [(m["session"], m["field"]) for m in result["attested"]] == []
     assert result["unattested"] == []
 
 

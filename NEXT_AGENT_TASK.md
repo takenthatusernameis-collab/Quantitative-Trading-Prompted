@@ -1,18 +1,9 @@
 # Next Agent Task: 2026-12-18 mutating post-gate cycle (extend 492 → 493)
-## Current status — 2026-12-17T22:30Z (session 13, invocation 1) — POST-GATE COMPLETE: orchestrator ORCH_EXIT=0, "cycle complete".
+## Current status — 2026-12-17T23:20Z (pre-gate verification) — PRE-GATE: VERIFICATION ONLY; GATE 2026-12-18T22:00Z UNREACHABLE IN-SESSION; NO STATE CHANGE; NO BRIDGE LAUNCHED
 
-This session (2026-12-17T22:00Z+): gate reached at 2026-12-17T22:00:00Z (epoch 1797544800). Background orchestrator (pid 23477) ran the full mutating cycle (extend 491→492) at/after 22:00Z. ORCH_EXIT=0, "cycle complete" logged at 22:06:11Z. State advanced: run_history=492, last_run_date=2026-12-17, sha changed from a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec → 41610594a2c1875007cbd43a5517e41a4dd2280aec6640806baae1829a03368f. `provider_digest_20261217.json` created (data/processed/paper_trading/). `CORRECTIVE_HANDOFF_POSTGATE_20261217.md`: Status: OK, Mode: full cycle (extend included). Note: state was transiently reverted to 491 (~22:20:07Z) then self-restored to 492 — verified stable at 492 at 22:27Z+.
-
-Acceptance criteria all verified:
-- ORCH_EXIT=0; idempotency: sessions extended: 0, state write count: 0
-- State: run_history=492, last_run_date=2026-12-17, sha 41610594…; provider_digest_20261217.json exists
-- drift_invariant_check.py EXIT=0 (sessions=492 regime_transitions=9 high_turnover_sessions=9 threshold=0.5)
-- coverage audit OVERALL: PASS (sessions=492 attested=20 ≥ 3; "Last attested extension: extended `2026-12-17` and required digest is valid"; default run byte-identical to committed report)
-- reconciliation audit OVERALL: PASS (sessions=492 window=2025-01-02..2026-12-17)
-- focused 8-module pytest 246 passed/2 skipped EXIT=0
-- git status --porcelain -- data/raw empty; ruff src clean
-- CORRECTIVE_HANDOFF_POSTGATE_20261217.md Status: OK, Mode: full cycle (extend included)
-- No threshold/gate/cost/universe/clock-gate/workflow changes (git diff shows only handoff + data_cost_inventory report regen)
+- **UTC 2026-12-17T23:13Z.** `pre_gate_check.sh` EXIT=0, T-81996s to gate 2026-12-18T22:00:00Z (epoch 1797631200), `GATE_REACHABLE=0` (heartbeat cutoff 2026-12-18T05:07:32Z; remaining budget 21248s < T-to-gate 81996s); mutating extend 492→493 not attempted; no `provider_digest_20261218.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261218.md`, and no waiting bridge existed; none launched.
+- **Verified:** focused 8-module gate suite 267 passed/1 skipped in 20.99s (EXIT=0); `drift_invariant_check.py` EXIT=0 (sessions=492 regime_transitions=9 high_turnover_sessions=9 threshold=0.5); coverage audit `--extend-before 2026-11-30` OVERALL: PASS (sessions=492 covered=466 unverified=26 attested=20 ≥ 3; "Last attested extension: extended `2026-12-17` and required digest is valid"); reconciliation audit OVERALL: PASS (sessions=492 window=2025-01-02..2026-12-17, attested=0 unattested=0); `ruff check src` clean; state sha `41610594a2c1875007cbd43a5517e41a4dd2280aec6640806baae1829a03368f` unchanged; `data/raw` clean; `git status --porcelain -- data/raw` empty; `git diff --stat` limited to `tests/test_paper_trading_artifact_reconciliation_audit.py` (test expectation updated to match fixed artifact — 1 line changed). No threshold/gate/cost/universe/workflow change; no manual commit (controller checkpoints).
+- **Handoff:** `NEXT_AGENT_TASK.md` status block replaced (single folded block, no new section); task unchanged — next bounded task is the 2026-12-18T22:00:00Z post-gate cycle (extend 492 → 493, epoch 1797631200); if still before the gate, pre-gate verify and stop (no mutating extend). No manual commit (controller checkpoints).
 
 ## Next task (bounded): execute and verify 2026-12-18 mutating post-gate cycle (extend 492 → 493)
 - **Objective:** at/after 2026-12-18T22:00:00Z (epoch 1797631200), append the 2026-12-18 session (492 → 493) with a valid provider digest (or honestly return 0 if the provider bar is not finalized), and satisfy all acceptance criteria.
