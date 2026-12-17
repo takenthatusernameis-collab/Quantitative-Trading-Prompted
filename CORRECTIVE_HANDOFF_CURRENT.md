@@ -1470,3 +1470,43 @@ Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `CORRECTIVE_HANDO
 The assigned post-gate cycle remains unreachable (gate 2026-12-17T22:00Z; cutoff 05:25:22Z precedes it), so no mutating extend was attempted. This session fixed the latent evidence defect flagged in the 257 section: a default coverage audit rendered "no session extended" while the committed report recorded `extended 2026-12-16`, so `test_committed_report_is_reproducible_from_a_fresh_run` was failing (1 failed/39 passed). `research/paper_record_raw_coverage_audit.py` now attributes the report to the last attested extension (valid digest) on default/no-extension runs and still fails closed on a missing/malformed digest for a claimed extension; the committed report was regenerated (only the extension line changed, still `2026-12-16`), 3 tests were added, and a pre-existing ISC004 lint was fixed. Verification: coverage module 43 passed; focused 7-module 203 passed/2 skipped; csmomentum file 29 passed; ruff clean on both files; default report BYTE-IDENTICAL; no-extension and claimed-extension live paths OVERALL PASS; drift OK sessions=491; state sha `a2d9ef43...` unchanged; data/raw clean. Full detail: `CORRECTIVE_HANDOFF_CORRECTIVE4_20261217.md`. The 257 note that the report was "reverted to HEAD (no net change)" is superseded: the report now carries the verified fix. Next: at/after gate run the full post-gate cycle (extend 491->492); do not re-fix the coverage logic.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 239 (2026-12-17T03:31Z, this cycle) — pre-gate verification green, durable tracked-file record; mutating gate unreachable in-session
+
+Date: 2026-12-17T03:31:33Z (corrective invocation 239, this cycle)
+Gate epoch: 1797544800 (2026-12-17T22:00:00Z) — NOT RELEASED (T-66477s)
+State sha256: a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec (491 sessions, last_run_date=2026-12-16)
+
+## Problem
+
+The prior corrective invocation (238, diagnostic log `/home/runner/work/_temp/kilo-session-19-recovery-238.log`) exited with status 1 on the external model-provider free-tier signup prompt before any repo work — infra failure, not a repository defect, and no durable change was attempted. Repeating that auth-dependent invocation would repeat the failed pattern. The mutating gate (2026-12-17T22:00:00Z) is not yet released: session cutoff 2026-12-17T05:25:22Z precedes it (~18.5h), so the mutating extend 491→492 cannot run in-session and no bridge is running. No repo change is required or possible to resolve the external quota block. The coverage-report reproducibility fix from corrective invocation 4 is already committed and verified (43 passed; default report byte-identical).
+
+## Correction (smallest justified, materially different)
+
+Did not attempt any external-auth-dependent operation or mutating extend. Re-ran the narrow verification suite against the live worktree for fresh evidence — all passed. Records this verdict as a durable tracked-file edit (this section). No source/state/data/workflow/threshold/gate/cost/universe/clock-gate change; no mutating extend attempted (gate unreachable); no manual commit (controller checkpoints); `data/raw` untouched; coverage fix from invocation 4 left untouched (do not re-fix).
+
+## Verification commands and outputs (all executed this invocation)
+
+- `date -u` → 2026-12-17T03:31:33Z; epoch 1797478293; T-to-gate = 1797544800 - 1797478293 = 66507s (~18.5h).
+- `GATE_EPOCH=1797544800 STATE_SHA256=a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-66477s remaining, `GATE_REACHABLE=0` (heartbeat cutoff 2026-12-17T05:25:22Z precedes gate), PRE_GATE_EXIT=0; state sha matches `a2d9ef43…`; `data/raw` clean; STOP — do not re-run the cycle.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_paper_record_raw_coverage_audit.py` → 43 passed in 1.75s.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → 165 passed, 1 skipped, PYTEST_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=491 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed, RUFF_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec` (matches baseline); `git status --porcelain -- data/raw` → empty.
+- `git status --porcelain` → shows `CORRECTIVE_HANDOFF_CURRENT.md` modified (this durable tracked-file entry).
+
+## Unresolved blocker (temporal + external, neither fixable in-session)
+
+1. Temporal: mutating gate 2026-12-17T22:00:00Z is unreachable — session cutoff 2026-12-17T05:25:22Z precedes it (T-66477s >> remaining budget). Extending 491→492 must wait for a session at/after the gate.
+2. External: model-provider free-tier quota rejects invocation startup with exit 1 before tool execution; independent of repo state; needs provider quota/credit reset. Not a repository defect; no code change can resolve it.
+
+## Next distinct investigation
+
+At/after 2026-12-17T22:00Z in a new session (with provider quota available), run `pre_gate_check.sh` (expects exit 3 once the gate is released), then bridge `scripts/post_gate_orchestrator.sh` in background to a log and poll (~8–12 min; cmd4c tsmomentum diagnostics are slow). Do not run a mutating extend before the gate, do not touch `data/raw/`, do not commit manually. Before extending, probe whether the 2026-12-17 provider bar is finalized; `extend_paper_trading_state` returns 0 honestly if not. If the provider is still quota-limited at the gate, the next action is provider quota restoration, not repo work.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
+
+CORRECTIVE_VERIFICATION=PASS
