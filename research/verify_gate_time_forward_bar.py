@@ -130,12 +130,16 @@ def main() -> int:
     def synth_fetch(end_date: str) -> pd.DataFrame:
         return ext.complete_session_view(synth, FIXED_NOW, close_hour=16, tz=TZ)
 
-    backup = Path(str(STATE_PATH) + ".gatebak")
-    shutil.copy2(STATE_PATH, backup)
+    # Run the extension against a scratch copy of the canonical state so the
+    # canonical paper_trading_state.yaml is never modified. The config is
+    # already sandboxed (output_dir/report_path redirected to tmp), so the
+    # report and provider digest also land in the temp tree.
+    tmp_state = Path(tmp) / "state.yaml"
+    shutil.copy2(STATE_PATH, tmp_state)
     ok = True
     try:
         result = ext.run_extension(
-            config, STATE_PATH, FIXED_NOW, synth_fetch, close_hour=16, tz=TZ
+            config, tmp_state, FIXED_NOW, synth_fetch, close_hour=16, tz=TZ
         )
         print("RESULT:", result)
         print("target:", result["target"])
@@ -143,7 +147,7 @@ def main() -> int:
         print("state_writes:", result["state_writes"])
         print("nav_before:", result["nav_before"])
         print("nav_after:", result["nav_after"])
-        new_state = PaperTradingState.from_yaml(STATE_PATH)
+        new_state = PaperTradingState.from_yaml(tmp_state)
         print("new last_run_date:", new_state.last_run_date, "NAV:", new_state.current_nav)
 
         if result["target"] != TARGET_DATE:
@@ -157,8 +161,6 @@ def main() -> int:
         if new_state.last_run_date != TARGET_DATE:
             print(f"FAIL: written last_run_date != {TARGET_DATE}"); ok = False
     finally:
-        shutil.copy2(backup, STATE_PATH)
-        backup.unlink(missing_ok=True)
         shutil.rmtree(tmp, ignore_errors=True)
 
     after_canonical = hashlib.sha256(STATE_PATH.read_bytes()).hexdigest()
