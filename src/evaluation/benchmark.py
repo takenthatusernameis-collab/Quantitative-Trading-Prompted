@@ -58,6 +58,26 @@ def compute_rf_returns(dates: pd.DatetimeIndex, rf_annual: float = 0.02) -> pd.S
     return pd.Series(daily_rf, index=dates)
 
 
+def _nan_regression_result(n_observations: int, frequency: str) -> dict:
+    """Fail-closed NaN result for a regression that is not estimable.
+
+    Used when the benchmark has no usable variation (so the design matrix is
+    rank deficient / the slope is undefined) or when OLS cannot be fit.
+    Returns the full result key set so callers can rely on ``n_observations``,
+    ``alpha_daily`` and ``freq`` being present on every path.
+    """
+    return {
+        "alpha": np.nan,
+        "alpha_daily": np.nan,
+        "beta": np.nan,
+        "r_squared": np.nan,
+        "t_stat_alpha": np.nan,
+        "p_value_alpha": np.nan,
+        "n_observations": int(n_observations),
+        "freq": frequency,
+    }
+
+
 def alpha_beta_regression(
     strategy_returns: pd.Series,
     benchmark_returns: pd.Series,
@@ -71,6 +91,14 @@ def alpha_beta_regression(
         Series of excess returns (over risk-free rate).
     frequency:
         "daily" or "monthly" — affects annualization of alpha.
+
+    Returns
+    -------
+    dict
+        Full result key set (including ``alpha_daily`` and ``n_observations``).
+        When the regression is not estimable (fewer than three aligned
+        observations, or a constant/rank-deficient benchmark) every statistic
+        is NaN and ``n_observations`` still reports the aligned sample size.
     """
     if frequency == "monthly":
         s = strategy_returns.resample("ME").sum()
@@ -83,16 +111,24 @@ def alpha_beta_regression(
 
     aligned = pd.concat([s, b], axis=1).dropna()
     if len(aligned) < 3:
-        return {"alpha": np.nan, "beta": np.nan, "r_squared": np.nan, "t_stat_alpha": np.nan, "p_value_alpha": np.nan}
+        return _nan_regression_result(len(aligned), frequency)
 
     s_vals = aligned.iloc[:, 0].values
     b_vals = aligned.iloc[:, 1].values
 
     X = sm.add_constant(b_vals)
+    # ``add_constant`` drops the constant when the benchmark is itself constant,
+    # leaving a single-column design; in that case the slope is undefined.
+    if X.shape[1] < 2 or np.linalg.matrix_rank(X) < X.shape[1]:
+        return _nan_regression_result(len(aligned), frequency)
+
     try:
         model = sm.OLS(s_vals, X).fit()
     except (np.linalg.LinAlgError, ValueError):
-        return {"alpha": np.nan, "beta": np.nan, "r_squared": np.nan, "t_stat_alpha": np.nan, "p_value_alpha": np.nan}
+        return _nan_regression_result(len(aligned), frequency)
+
+    if len(model.params) < X.shape[1]:
+        return _nan_regression_result(len(aligned), frequency)
 
     alpha_annual = float(model.params[0]) * periods
     beta = float(model.params[1])
