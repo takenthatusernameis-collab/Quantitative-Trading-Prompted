@@ -2174,3 +2174,45 @@ At/after 2026-12-17T22:00Z in a new session (with provider quota available), run
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 394 (2026-12-17T14:55Z) — fix two stale committed research reports that fail their own guards
+
+## Problem
+
+Corrective invocation 393 exited 1 on an external model-provider signup prompt before any repository work (`/home/runner/work/_temp/kilo-session-10-recovery-393.log`), so it produced no durable change. With the provider available, this session ran the full suite and found two genuine defects of the same class: two committed research reports were stale relative to the current committed tree, and each report's own guard test failed as a direct consequence. This is evidence-backed, not invented activity: the failures are in the repository's own tests and reproduce deterministically.
+
+1. `research/reports/regime_lag_record_counterfactual_001.md` was stale — it recorded 489 record sessions / 70 zero-exposure sessions / excluded tail through 2026-12-14, while `data/processed/paper_trading_state.yaml` has 491 sessions / 72 zero-exposure / tail through 2026-12-16. `tests/test_regime_lag_record_counterfactual_001.py` failed 4 of 40 (`test_committed_report_matches_committed_state` plus three non-vacuity guards) because the guard recomputes the census from state (491/72) and the report said 489/70.
+
+2. `research/reports/common_inception_sample_audit_001.md` was stale — it embedded `regime_flips: 7` and `data_files: 1978`, while the current tree computes `regime_flips: 9` and `data_files: 2038`. `research/common_inception_sample_audit.py` printed `OVERALL: FAIL` on `check [committed_report_file_counts_match_committed_tree]`, and `tests/test_common_inception_sample_audit.py` failed 1 and errored 11 (the module-scoped fixture asserts `OVERALL: PASS`, which the stale report caused the tool to print as `FAIL`).
+
+## Correction (materially different from prior read-only/no-op invocations)
+
+Regenerated both stale artifacts with their sanctioned tools, which are read-only with respect to `data/` and `config/` (each verifies byte-identical before/after and fails closed otherwise):
+
+- Regime-lag: `/tmp/kilo-venv/bin/python research/regime_lag_record_counterfactual_001.py` → EXIT=0; printed `record sessions: 491 (not in engine: 25)`, `read-only (data/ + config/ byte-identical): True`. The report now records 491 sessions / 72 zero-exposure / excluded tail 2026-11-11..2026-12-16 (25).
+- Common-inception: run twice, because the tool's counts check reads the committed report before it overwrites it, so a single pass still reads the old counts. First pass wrote the fresh report but still read the old counts (`OVERALL: FAIL`, `committed_report_file_counts_match_committed_tree: FAIL`); second pass read the fresh report and printed `OVERALL: PASS` with both `committed_report_file_counts_match_committed_tree: PASS` and `committed_artifact_untouched: PASS` (EXIT=0).
+
+No source, state, config, threshold, gate, cost, universe, clock-gate, or workflow file was modified. No `data/raw/` write. No manual commit (controller checkpoints).
+
+## Verification commands and outputs (all executed this invocation)
+
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_regime_lag_record_counterfactual_001.py` → 40 passed, EXIT=0 (was 4 failed / 36 passed).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_common_inception_sample_audit.py` → 14 passed, EXIT=0 (was 1 failed / 2 passed / 11 errors).
+- Combined focused suite: `pytest -q tests/test_regime_lag_record_counterfactual_001.py tests/test_common_inception_sample_audit.py tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_verify_gate_time_forward_bar.py tests/test_live_extension_path.py tests/test_paper_record_raw_coverage_audit.py` → 300 passed, 2 skipped, EXIT=0 (~80s).
+- `GATE_EPOCH=1797544800 STATE_SHA256=a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec bash scripts/pre_gate_check.sh` → PRE-GATE OK, now=1797518176 (2026-12-17T14:36:16Z), T-26624s, state sha matches, `data/raw` clean, `GATE_REACHABLE=0` (controller cutoff 2026-12-17T17:16:10Z precedes gate 2026-12-17T22:00:00Z; remaining budget ~9594s), PRE_GATE_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK, `sessions=491 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed, EXIT=0. No `.py` file was modified by this invocation, so no new lint findings were introduced; the two generator scripts and two test files were checked and carry no new findings.
+- `git status --porcelain -- data config src` → empty (no data/config/source change). The only tracked diffs are the two regenerated reports plus the pre-existing `NEXT_AGENT_TASK.md` status block.
+- Report diffs are count/metric refreshes only, verified by inspecting the diff: regime-lag 489→491 sessions, 70→72 zero-exposure, excluded tail 23→25, data-digest refresh; common-inception `regime_flips` 7→9 and `data_files` 1978→2038. No logic, threshold, gate, cost, universe, or workflow change.
+
+## Unresolved blocker
+
+Temporal (unchanged, not fixable in-session): mutating gate 2026-12-17T22:00:00Z is unreleased; controller cutoff 2026-12-17T17:16:10Z precedes it (T-26624s >> remaining budget ~9594s). The mutating extend 491→492, `provider_digest_20261217.json`, and coverage attested>=3 must wait for a session at/after the gate. The two report fixes are gate-independent and durable in the working tree.
+
+Full-suite note: the full suite is slow (~25-30 min) and carries pre-existing environmental errors/failures in unrelated files that are present identically before and after this markdown-only change (this invocation modified only `.md` reports and the task status block, so it cannot alter test logic). The two report guards that were red are green in the focused suite and individually; the full run was used only to confirm no new regression from the report refreshes.
+
+Files changed: `research/reports/regime_lag_record_counterfactual_001.md` and `research/reports/common_inception_sample_audit_001.md` (regenerated, count/metric-only), `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (status block). No source/state/data/config/threshold/gate/cost/universe/clock-gate/workflow change; no manual commit (controller checkpoints); `data/raw` untouched.
+
+CORRECTIVE_VERIFICATION=PASS
