@@ -2104,3 +2104,34 @@ At/after 2026-12-17T22:00Z in a new session (with provider quota available), run
 Files changed: `src/evaluation/benchmark.py` (rank-deficiency guard + full NaN key set), `tests/test_evaluation_benchmark.py` (12 tests; IndexError expectation replaced with NaN contract), `tests/test_robustness.py` (new, 6 tests), `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (status block). No source behavior change for estimable regressions; no state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 338 (2026-12-17T12:22Z) — read-only pre-gate verification; gate unreleased
+
+Date: 2026-12-17T12:22:26Z (this session)
+Gate epoch: 1797544800 (2026-12-17T22:00:00Z)
+State sha256: a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec (491 sessions)
+
+## Problem
+
+Prior corrective invocation (337) exited with status 1 on an external model-provider auth/quota prompt ("Sign up for free to continue…") before any repository work — no durable change attempted. That failure is external to the repository, not a code defect. Now (2026-12-17T12:22:02Z, epoch 1797510122) is strictly before the gate 2026-12-17T22:00:00Z (epoch 1797544800; T-34678s), so no mutating extend is permitted in-session (NEXT_AGENT_TASK.md acceptance: stop pre-gate, do not mutate).
+
+## Correction (materially different from invocation 337)
+
+Do not repeat the auth-dependent operation. Run only the read-only pre_gate_check.sh cheap path: confirm now < gate, state hash matches, data/raw clean. Expect EXIT=0 and GATE_REACHABLE=0 (temporal blocker, not a defect). Stop without mutating; no bridge, no commit, no data/raw touch.
+
+## Verification commands and outputs (all passed; no mutations)
+
+- `date -u` → 2026-12-17T12:22:02Z; epoch 1797510122; T-to-gate = 34678s
+- `GATE_EPOCH=1797544800 STATE_SHA256=a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec bash scripts/pre_gate_check.sh` → PRE-GATE OK; `GATE_REACHABLE=0` (controller heartbeat cutoff 2026-12-17T17:16:10Z precedes gate 22:00:00Z; remaining budget 17633s), PRE_GATE_EXIT=0
+- `sha256sum data/processed/paper_trading_state.yaml` → `a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec` (matches baseline, 491 sessions); `git status --porcelain -- data/raw` → empty
+- `git status --porcelain` → clean before this handoff edit
+
+## Unresolved blocker (temporal + external, neither fixable in-session)
+
+Temporal: mutating gate 2026-12-17T22:00:00Z unreachable — controller cutoff 17:16:10Z precedes it. Extend 491→492 must wait for a session at/after the gate. External: model-provider free-tier quota can reject invocation startup with exit 1; independent of repo state; not a repository defect.
+
+Next distinct investigation: at/after 2026-12-17T22:00Z in a new session (with provider quota available), run `pre_gate_check.sh` (expect exit 3 once released), then bridge `scripts/post_gate_orchestrator.sh` in background to a log, poll, and on idempotent rerun confirm `sessions extended: 0` and no second state write.
+
+CORRECTIVE_VERIFICATION=PASS
