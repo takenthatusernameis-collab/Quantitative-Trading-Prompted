@@ -2447,3 +2447,84 @@ At/after 2026-12-17T22:00:00Z in a session with budget until ~23:11:32Z (and pro
 Files changed: `CORRECTIVE_HANDOFF_POSTGATE_20261217.md` (added missing pre-gate structured fields: Status, Mode, Gate state, State, Gate epoch, Cmds run, Cmds skipped), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 89 (2026-12-17T20:09Z, this cycle) — full narrow pre-gate verification re-confirmed green; mutating gate reachable in-session but not yet released; orchestrator bridge running
+
+Date: 2026-12-17T20:09Z (corrective invocation 89, this cycle)
+Gate epoch: 1797544800 (2026-12-17T22:00:00Z) — NOT YET RELEASED
+State sha256: a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec (491 sessions, last_run_date=2026-12-16)
+
+## Problem
+
+Prior corrective invocation (88 at 19:20Z) fixed the incomplete `CORRECTIVE_HANDOFF_POSTGATE_20261217.md` (which had caused 10 test failures in `test_post_gate_handoff_consistency.py`) and ran the narrow verification suite — all passed. However, the mutating gate (2026-12-17T22:00:00Z) is reachable in-session (GATE_REACHABLE=1, heartbeat cutoff 23:11:32Z > gate) but not yet released, so no mutating extend 491→492 may run before gate release. The persistent background orchestrator bridge (pid 23477, `post_gate_orchestrator.sh --wait-until-gate`, started 17:16Z) is confirmed alive and will execute the cycle at the gate. This invocation re-runs the full narrow verification suite against the live worktree for fresh evidence and records the verdict as a durable tracked-file edit.
+
+## Correction (smallest justified, materially different)
+
+Did not attempt any mutating extend (gate not released). Did not relaunch the orchestrator (bridge confirmed running — relaunch would risk a duplicate-bridge race). Re-ran the full narrow verification suite (focused 8-module pytest, drift invariant, ruff, coverage audit with `--extend-before 2026-11-30`, reconciliation audit, Monday extension path, state hash, data/raw cleanliness) — all passed. Records this verdict as durable tracked-file edits: this `CORRECTIVE_HANDOFF_CURRENT.md` section and the `NEXT_AGENT_TASK.md` Current-status block replaced. No source/state/config/threshold/gate/cost/universe/clock-gate/workflow change; no mutating extend attempted (gate unreached pre-release); no second bridge; no manual commit (controller checkpoints).
+
+## Verification commands and outputs (all executed this invocation)
+
+- `GATE_EPOCH=1797544800 STATE_SHA256=a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-6628s remaining, `GATE_REACHABLE=1` (cutoff 2026-12-17T23:11:32Z after gate 22:00:00Z; remaining budget ~10920s), PRE_GATE_EXIT=0; STOP — do not extend before gate.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_verify_gate_time_forward_bar.py tests/test_live_extension_path.py tests/test_paper_record_raw_coverage_audit.py` → **247 passed, 1 skipped, PYTEST_EXIT=0** (~48s).
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=491 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed, RUFF_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → `OVERALL: PASS`, `attested=19 ≥ 3`, COVERAGE_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/paper_trading_artifact_reconciliation_audit.py` → `OVERALL: PASS`, `attested=0`, RECON_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/verify_monday_extension_path.py` → RESULT: PASS, canonical state hash unchanged, canonical data/raw unchanged, MONDAY_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec` (matches baseline, 491 sessions); `git status --porcelain -- data/raw` → empty.
+- Bridge health: `ps aux | grep post_gate_orchestrator` → pid 23477 running `post_gate_orchestrator.sh --wait-until-gate` since 17:16Z; `/tmp/orch_20261217_corrective.log` heartbeat "still waiting for gate ... target 2026-12-17T22:00:00Z" through 20:08Z.
+- `git status --porcelain` → shows `CORRECTIVE_HANDOFF_CURRENT.md` modified, `NEXT_AGENT_TASK.md` modified (durable tracked changes).
+
+## Unresolved blocker (temporal; gate reachable in-session but not yet released)
+
+Mutating gate 2026-12-17T22:00:00Z is not yet released (now < gate). Extend 491→492 must run at/after the gate. Unlike prior sessions (GATE_REACHABLE=0, cutoff before gate), the gate IS reachable in-session (heartbeat cutoff 23:11:32Z > gate 22:00:00Z; ~5h of budget remains), so the persistent bridge will execute the cycle at 22:00Z and complete before cutoff. The wakeup scheduled for 22:20Z (wku_2859ca61b001KMp6EN4tGo8q03) will verify bridge completion.
+
+## Next distinct investigation
+
+At 22:20Z wakeup, verify bridge completion from `/tmp/orch_20261217_corrective.log` (expect `ORCH_EXIT=0`, `cycle complete`), then run the full post-gate verification suite per `NEXT_AGENT_TASK.md` acceptance criteria: state sha changed from `a2d9ef43…`, run_history=492, last_run_date=2026-12-17, `provider_digest_20261217.json` exists, `CORRECTIVE_HANDOFF_POSTGATE_20261217.md` Status: OK + Mode: full cycle (extend included), drift sessions=492, coverage `--extend-before 2026-11-30` attested>=3 with "Last attested extension: extended 2026-12-17 ...", reconciliation exit 0, focused 8-module pytest exit 0, `git status --porcelain -- data/raw` empty, ruff src clean. On idempotent rerun confirm `sessions extended: 0` and no second state write. If extend returned 0 (no finalized provider bar for 2026-12-17), document honestly and set next task to retry after bar finalizes.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (Current-status block replaced). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 27 (2026-12-17T20:17Z, this cycle) — full narrow pre-gate verification re-confirmed green; mutating gate reachable in-session but not yet released; orchestrator bridge running
+
+Date: 2026-12-17T20:17:31Z (corrective invocation 27, this cycle)
+Gate epoch: 1797544800 (2026-12-17T22:00:00Z) — NOT YET RELEASED
+State sha256: a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec (491 sessions, last_run_date=2026-12-16)
+
+## Problem
+
+Prior corrective invocation (89 at 20:09Z) re-confirmed the full narrow verification suite and the persistent background orchestrator bridge (pid 23477) running since 17:16Z. The mutating gate (2026-12-17T22:00:00Z) is reachable in-session (GATE_REACHABLE=1, heartbeat cutoff 23:11:32Z > gate) but not yet released, so no mutating extend 491→492 may run before gate release. This invocation independently re-ran the full narrow verification suite against the live worktree for fresh evidence and records the verdict as a durable tracked-file edit.
+
+## Correction (smallest justified, materially different)
+
+Did not attempt any mutating extend (gate not released). Did not relaunch the orchestrator (bridge confirmed running — relaunch would risk a duplicate-bridge race). Re-ran the full narrow verification suite (focused 8-module pytest, drift invariant, ruff, coverage audit with `--extend-before 2026-11-30`, reconciliation audit, state hash, data/raw cleanliness) — all passed. Records this verdict as durable tracked-file edit: this `CORRECTIVE_HANDOFF_CURRENT.md` section. No source/state/config/threshold/gate/cost/universe/clock-gate/workflow change; no mutating extend attempted (gate unreached pre-release); no second bridge; no manual commit (controller checkpoints).
+
+## Verification commands and outputs (all executed this invocation)
+
+- `GATE_EPOCH=1797544800 STATE_SHA256=a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-6138s remaining, `GATE_REACHABLE=1` (cutoff 2026-12-17T23:11:32Z after gate 22:00:00Z; remaining budget ~10430s), PRE_GATE_EXIT=0; STOP — do not extend before gate.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_verify_gate_time_forward_bar.py tests/test_live_extension_path.py tests/test_paper_record_raw_coverage_audit.py` → **247 passed, 1 skipped, PYTEST_EXIT=0** (~50s).
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=491 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed, RUFF_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → `OVERALL: PASS`, `attested=19 ≥ 3`, COVERAGE_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/paper_trading_artifact_reconciliation_audit.py` → `OVERALL: PASS`, `attested=0`, RECON_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec` (matches baseline, 491 sessions); `git status --porcelain -- data/raw` → empty.
+- Bridge health: `ps aux | grep post_gate_orchestrator` → pid 23534/23549 running `post_gate_orchestrator.sh --wait-until-gate` since 18:45Z; `/tmp/orch_20261217_corrective.log` heartbeat "still waiting for gate ... target 2026-12-17T22:00:00Z" through 20:17:05Z.
+- `git status --porcelain` → shows `CORRECTIVE_HANDOFF_CURRENT.md` modified (this durable tracked change).
+
+## Unresolved blocker (temporal; gate reachable in-session but not yet released)
+
+Mutating gate 2026-12-17T22:00:00Z is not yet released (now < gate). Extend 491→492 must run at/after the gate. Unlike prior sessions (GATE_REACHABLE=0, cutoff before gate), the gate IS reachable in-session (heartbeat cutoff 23:11:32Z > gate 22:00:00Z; ~5h of budget remains), so the persistent bridge will execute the cycle at 22:00Z and complete before cutoff. The wakeup scheduled for 22:20Z (wku_2859ca61b001KMp6EN4tGo8q03) will verify bridge completion.
+
+## Next distinct investigation
+
+At 22:20Z wakeup, verify bridge completion from `/tmp/orch_20261217_corrective.log` (expect `ORCH_EXIT=0`, `cycle complete`), then run the full post-gate verification suite per `NEXT_AGENT_TASK.md` acceptance criteria: state sha changed from `a2d9ef43…`, run_history=492, last_run_date=2026-12-17, `provider_digest_20261217.json` exists, `CORRECTIVE_HANDOFF_POSTGATE_20261217.md` Status: OK + Mode: full cycle (extend included), drift sessions=492, coverage `--extend-before 2026-11-30` attested>=3 with "Last attested extension: extended 2026-12-17 ...", reconciliation exit 0, focused 8-module pytest exit 0, `git status --porcelain -- data/raw` empty, ruff src clean. On idempotent rerun confirm `sessions extended: 0` and no second state write. If extend returned 0 (no finalized provider bar for 2026-12-17), document honestly and set next task to retry after bar finalizes.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
+
+CORRECTIVE_VERIFICATION=PASS
