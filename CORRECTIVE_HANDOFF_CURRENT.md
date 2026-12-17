@@ -2405,3 +2405,45 @@ At 22:15Z wakeup, verify bridge completion from /tmp/orch_20261217_corrective.lo
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 88 (2026-12-17T19:20Z, this cycle) — fix incomplete post-gate handoff artifact causing 10 test failures; narrow verification green; mutating gate reachable but not yet released
+
+Date: 2026-12-17T19:20Z (corrective invocation 88, this cycle)
+Gate epoch: 1797544800 (2026-12-17T22:00:00Z) — NOT YET RELEASED
+State sha256: a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec (491 sessions, last_run_date=2026-12-16)
+
+## Problem (root-caused, evidence-based)
+
+The previous corrective invocation (diagnostic log `/home/runner/work/_temp/kilo-session-8-recovery-87.log`) exited with status 1 on the external model-provider free-tier signup prompt (`Error: Sign up for free to continue and explore 500 other models...`, exit 1) before any repository work — infra failure, not a repository defect, no durable change attempted. Repeating that auth-dependent invocation would repeat the failed pattern.
+
+Independently, a genuine repository defect was found: `CORRECTIVE_HANDOFF_POSTGATE_20261217.md` was created by the prior session but lacks the required structured fields (`State`, `Mode`, `Gate state`, `Gate epoch`, `Cmds run`, `Cmds skipped`, `Status`) that `tests/test_post_gate_handoff_consistency.py` checks. This caused 10 test failures in `test_post_gate_handoff_consistency.py` (all `expected exactly one '**Key:**' line, got 0`), including `test_state_line_present_and_matches_real_state_file`, `test_mode_and_gate_state_agree`, `test_cmds_skipped_is_truthful_for_mode`, `test_status_ok_for_pre_gate_verification`, `test_gate_epoch_matches_canonical_gate`, `test_cmds_run_is_truthful_for_gate_state`, and four NAV-format guards. The mutating gate (2026-12-17T22:00:00Z) is reachable in-session (GATE_REACHABLE=1, heartbeat cutoff 23:11:32Z after gate 22:00:00Z) but not yet released, so no mutating extend 491→492 may run before gate release.
+
+## Correction (materially different from prior failed approach)
+
+Did not retry the external-auth-dependent operation. Fixed the genuine repository defect: added the missing pre-gate structured fields to `CORRECTIVE_HANDOFF_POSTGATE_20261217.md` (Status OK, Mode pre-gate verification with extend withheld, Gate state NOT released with mutating extend withheld, State line matching the real state file sha `a2d9ef43…` / last_run=2026-12-16 / nav=131189.64902767597 / runs=491, Gate epoch 1797544800, Cmds run listing the 10 read-only verification steps, Cmds skipped listing withheld extend and idempotent re-extend). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow change; no mutating extend attempted (gate not released); no second bridge (pid 23534/23549 confirmed running); no manual commit (controller checkpoints); `data/raw` untouched.
+
+## Verification commands and outputs (all executed this invocation)
+
+- `GATE_EPOCH=1797544800 STATE_SHA256=a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec bash scripts/pre_gate_check.sh` → PRE-GATE OK, state sha matches, data/raw clean, `GATE_REACHABLE=1` (cutoff 2026-12-17T23:11:32Z after gate 22:00:00Z; remaining budget ~13957s), PRE_GATE_EXIT=0; STOP — do not extend before gate.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → **166 passed, PYTEST_EXIT=0** (~23s) (was 156 passed / 10 failed before the handoff fix).
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=491 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed, RUFF_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → `OVERALL: PASS`, `attested=19 ≥ 3`, COVERAGE_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/paper_trading_artifact_reconciliation_audit.py` → `OVERALL: PASS`, `attested=0`, RECON_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/verify_monday_extension_path.py` → RESULT: PASS, canonical state hash unchanged, canonical data/raw unchanged, MONDAY_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec` (matches baseline, 491 sessions); `git status --porcelain -- data/raw` → empty.
+- Bridge health: `ps aux | grep post_gate_orchestrator` → pid 23534/23549 running `post_gate_orchestrator.sh --wait-until-gate` since 18:45Z; `/tmp/orch_20261217_corrective.log` heartbeat "still waiting for gate ... target 2026-12-17T22:00:00Z" through 19:18Z.
+
+## Unresolved blocker (temporal; gate reachable in-session but not yet released)
+
+Mutating gate 2026-12-17T22:00:00Z is not yet released (now < gate). Extend 491→492 must run at/after the gate. Unlike prior sessions (GATE_REACHABLE=0, cutoff before gate), the gate IS reachable in-session (heartbeat cutoff 23:11:32Z > gate 22:00:00Z; ~5h of budget remains), so a session at/after 22:00:00Z can bridge via `post_gate_orchestrator.sh --wait-until-gate` and complete before cutoff. External: model-provider free-tier quota can reject invocation startup; not a repository defect.
+
+## Next distinct investigation
+
+At/after 2026-12-17T22:00:00Z in a session with budget until ~23:11:32Z (and provider quota available), verify bridge completion from `/tmp/orch_20261217_corrective.log` (expect `ORCH_EXIT=0`, `cycle complete`), then run the full post-gate verification suite per `NEXT_AGENT_TASK.md` acceptance criteria. On idempotent rerun confirm `sessions extended: 0` and no second state write.
+
+Files changed: `CORRECTIVE_HANDOFF_POSTGATE_20261217.md` (added missing pre-gate structured fields: Status, Mode, Gate state, State, Gate epoch, Cmds run, Cmds skipped), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
+
+CORRECTIVE_VERIFICATION=PASS
