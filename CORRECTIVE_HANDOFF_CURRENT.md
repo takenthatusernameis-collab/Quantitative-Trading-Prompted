@@ -1554,6 +1554,50 @@ CORRECTIVE_VERIFICATION=PASS
 
 ---
 
+# Corrective invocation 2 (2026-12-17T03:55Z) — handoff-hygiene guard defect fixed by archiving 5 stray root records
+
+Date: 2026-12-17T03:54:55Z (corrective invocation, this cycle)
+Gate epoch: 1797544800 (2026-12-17T22:00:00Z) — NOT RELEASED (T-65105s)
+State sha256: `a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec` (491 sessions, last_run_date=2026-12-16)
+
+## Problem
+
+The prior invocation (`/home/runner/work/_temp/kilo-session-22.log`, 03:51–03:52Z) ran `pre_gate_check.sh` (EXIT=0, `GATE_REACHABLE=0`) and wrote only to gitignored `.kilo-runtime/worker-disposition.json` — no durable tracked change ("successful invocation produced no durable project changes"). Repeating that gitignored-only no-op is the failed pattern.
+
+Independently, a genuine regression guard was failing: `tests/test_handoff_hygiene.py::test_root_holds_only_canonical_handoffs` FAILED because five per-invocation handoff records (`CORRECTIVE_HANDOFF_CORRECTIVE1_20261217.md`, `..._CORRECTIVE2_...`, `..._CORRECTIVE3_...`, `..._CORRECTIVE4_...`, and `CORRECTIVE_HANDOFF_PREFLIGHT_20261217.md`) sat at the repository root instead of the mandated `research/handoffs/archive/`. The guard's documented contract — and its own test — require root to hold only `CORRECTIVE_HANDOFF_CURRENT.md` and `CORRECTIVE_HANDOFF_POSTGATE_<YYYYMMDD>(_pregate_backup).md`; the stray records violate it. This is a real defect, not the temporal gate.
+
+## Correction (smallest justified, materially different)
+
+Did not repeat the gitignored-only no-op and did not weaken the guard. Moved the five stray records byte-for-byte (filenames preserved) into `research/handoffs/archive/`, the convention the guard mandates, so root again contains only the canonical current handoff plus POSTGATE gate records. No test/guard weakening; no source/state/data/workflow/threshold/gate/cost/universe/clock-gate change; the mutating 491→492 extend was still not attempted (gate unreleased). No manual commit (controller checkpoints); `data/raw` untouched.
+
+## Verification commands and outputs (all executed this invocation)
+
+- `date -u` → 2026-12-17T03:53:31Z (start) / 03:54:55Z (pre-gate); `ls -1 CORRECTIVE_HANDOFF_*.md | grep -vE '^CORRECTIVE_HANDOFF_(CURRENT|POSTGATE_[0-9]{8}(_pregate_backup)?)\.md$'` → `(none)` after the move (before the move it listed the five strays).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_handoff_hygiene.py tests/test_post_gate_handoff_consistency.py` → **33 passed, 1 skipped, PYTEST_EXIT=0** (before the move: 1 failed, 14 passed — the hygiene guard failure).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_verify_gate_time_forward_bar.py tests/test_live_extension_path.py tests/test_paper_record_raw_coverage_audit.py` → **246 passed, 2 skipped, PYTEST_EXIT=0** (68.83s).
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=491 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → `OVERALL: PASS`, `attested=19 ≥ 3`, COVERAGE_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/paper_trading_artifact_reconciliation_audit.py` → `OVERALL: PASS`, `attested=0`, RECON_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src tests/test_handoff_hygiene.py` → All checks passed, RUFF_EXIT=0.
+- `git status --porcelain -- data/raw` → empty; `sha256sum data/processed/paper_trading_state.yaml` → `a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec` (unchanged).
+- `GATE_EPOCH=1797544800 STATE_SHA256=a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-65105s, `GATE_REACHABLE=0` (cutoff 2026-12-17T05:25:22Z precedes gate), PRE_GATE_EXIT=0; STOP — do not re-run the cycle.
+
+## Unresolved blocker (temporal + external, neither fixable in-session)
+
+1. Temporal: gate 2026-12-17T22:00:00Z is not released and session cutoff 2026-12-17T05:25:22Z precedes it (T-65105s). Extending 491→492 is deferred to a session at/after the gate.
+2. External: model-provider free-tier quota can reject invocation startup with exit 1 before tool execution; not a repository defect.
+
+## Next distinct investigation
+
+At/after 2026-12-17T22:00Z in a new session (with provider quota), run `pre_gate_check.sh` (expects exit 3 once released), then bridge `scripts/post_gate_orchestrator.sh` in background to a log and poll (~8–12 min). Do not mutate before the gate; do not touch `data/raw`; do not commit manually. Record handoffs by appending to the canonical `CORRECTIVE_HANDOFF_CURRENT.md` rather than creating new root `CORRECTIVE_HANDOFF_*.md` files, so the hygiene guard stays green.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section); the five stray root records moved to `research/handoffs/archive/` (content and filenames preserved; delete-at-root + add-under-archive, no content change). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
+
+CORRECTIVE_VERIFICATION=PASS
+
+
+---
+
 # Corrective invocation 1 (2026-12-17T03:48Z, tracked-file record) — materially different from gitignored-only no-op
 
 Date: 2026-12-17T03:48:05Z (corrective invocation 1, this cycle)
