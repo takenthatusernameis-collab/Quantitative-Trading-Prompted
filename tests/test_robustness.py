@@ -6,10 +6,17 @@ no data/raw, no backtest execution.
 
 from __future__ import annotations
 
+import sys
+import types
+
 import pandas as pd
 import pytest
 
-from src.evaluation.robustness import build_heatmap, summarize_plateau
+from src.evaluation.robustness import (
+    build_heatmap,
+    format_heatmap_markdown,
+    summarize_plateau,
+)
 
 
 def _sensitivity_df(values: dict[tuple[int, int, float], float]) -> pd.DataFrame:
@@ -114,3 +121,136 @@ def test_build_heatmap_respects_value_column():
     heatmaps = build_heatmap(df, value_col="val")
     assert heatmaps[0.5].loc[252, 21] == pytest.approx(1.0)
     assert heatmaps[1.0].loc[252, 21] == pytest.approx(2.0)
+
+
+class _FakeTabulate:
+    def __init__(self) -> None:
+        self.calls: list[tuple[pd.DataFrame, dict]] = []
+
+    def __call__(self, frame: pd.DataFrame, **kwargs) -> str:
+        self.calls.append((frame.copy(), kwargs))
+        return "TABBED"
+
+
+def _install_fake_tabulate(monkeypatch, fake: _FakeTabulate) -> None:
+    module = types.ModuleType("tabulate")
+    module.tabulate = fake
+    monkeypatch.setitem(sys.modules, "tabulate", module)
+
+
+def _single_cell_heatmap(value: float) -> pd.DataFrame:
+    return pd.DataFrame(
+        [[value]],
+        index=pd.Index([252], name="lookback"),
+        columns=pd.Index([21], name="skip"),
+    )
+
+
+def test_format_heatmap_markdown_tabulate_branch(monkeypatch):
+    fake = _FakeTabulate()
+    _install_fake_tabulate(monkeypatch, fake)
+    heatmaps = {
+        0.5: pd.DataFrame(
+            [[0.123456, 0.654321], [0.987654, 0.111111]],
+            index=pd.Index([252, 200], name="lookback"),
+            columns=pd.Index([10, 21], name="skip"),
+        )
+    }
+    out = format_heatmap_markdown(heatmaps, "Test Sharpe")
+    assert "### Top Fraction = 50% (Test Sharpe)" in out
+    assert "TABBED" in out
+    assert len(fake.calls) == 1
+    frame, kwargs = fake.calls[0]
+    assert kwargs == {"headers": "keys", "tablefmt": "github"}
+    assert frame.values.tolist() == [[0.123, 0.654], [0.988, 0.111]]
+
+
+def test_format_heatmap_markdown_fallback_without_tabulate(monkeypatch):
+    monkeypatch.setitem(sys.modules, "tabulate", None)
+    captured: dict[str, object] = {}
+
+    def fake_to_markdown(self, **kwargs):
+        captured["frame"] = self
+        captured["kwargs"] = kwargs
+        return "MARKDOWN"
+
+    monkeypatch.setattr(pd.DataFrame, "to_markdown", fake_to_markdown)
+    out = format_heatmap_markdown({1.0: _single_cell_heatmap(0.5)}, "Sharpe")
+    assert "### Top Fraction = 100% (Sharpe)" in out
+    assert "MARKDOWN" in out
+    assert list(captured) == ["frame", "kwargs"]
+    assert captured["frame"].values.tolist() == [[0.5]]  # type: ignore[union-attr]
+
+
+def test_format_heatmap_markdown_empty_heatmaps_returns_empty_string():
+    assert format_heatmap_markdown({}, "Sharpe") == ""
+
+
+def test_format_heatmap_markdown_multiple_fractions_in_order(monkeypatch):
+    fake = _FakeTabulate()
+    _install_fake_tabulate(monkeypatch, fake)
+    heatmaps = {
+        1.0: _single_cell_heatmap(0.1),
+        0.5: _single_cell_heatmap(0.2),
+    }
+    out = format_heatmap_markdown(heatmaps, "Sharpe")
+    assert len(fake.calls) == 2
+    assert out.index("100%") < out.index("50%")
+
+
+def test_format_heatmap_markdown_value_label_passthrough(monkeypatch):
+    fake = _FakeTabulate()
+    _install_fake_tabulate(monkeypatch, fake)
+    out = format_heatmap_markdown(
+        {0.5: _single_cell_heatmap(0.1)},
+        "Test-Period Sharpe (ann.)",
+    )
+    assert "(Test-Period Sharpe (ann.))" in out
+
+
+def test_format_heatmap_markdown_tabulate_present_skips_to_markdown(monkeypatch):
+    fake = _FakeTabulate()
+    _install_fake_tabulate(monkeypatch, fake)
+
+    def boom(self, **kwargs):
+        raise AssertionError("to_markdown must not be called when tabulate is available")
+
+    monkeypatch.setattr(pd.DataFrame, "to_markdown", boom)
+    out = format_heatmap_markdown({0.5: _single_cell_heatmap(0.1)}, "Sharpe")
+    assert out == "### Top Fraction = 50% (Sharpe)\n\nTABBED\n"
+
+
+def test_build_heatmap_empty_returns_empty_dict():
+    assert build_heatmap(_sensitivity_df({})) == {}
+
+
+def test_build_heatmap_duplicate_rows_keep_first():
+    df = pd.DataFrame(
+        {"test_sharpe": [0.10, 0.99]},
+        index=pd.MultiIndex.from_tuples(
+            [(252, 21, 0.5), (252, 21, 0.5)],
+            names=["lookback", "skip", "top_fraction"],
+        ),
+    )
+    heatmaps = build_heatmap(df)
+    assert heatmaps[0.5].loc[252, 21] == pytest.approx(0.10)
+
+
+def test_build_heatmap_single_top_fraction_shape():
+    df = _sensitivity_df(
+        {
+            (200, 10, 0.5): 0.10,
+            (200, 21, 0.5): 0.20,
+            (252, 10, 0.5): 0.30,
+            (252, 21, 0.5): 0.40,
+        }
+    )
+    heatmaps = build_heatmap(df)
+    assert list(heatmaps) == [0.5]
+    assert heatmaps[0.5].shape == (2, 2)
+
+
+def test_build_heatmap_missing_value_column_raises_keyerror():
+    df = _sensitivity_df({(252, 21, 0.5): 0.5})
+    with pytest.raises(KeyError):
+        build_heatmap(df, value_col="missing")
