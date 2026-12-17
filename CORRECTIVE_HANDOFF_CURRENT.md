@@ -2256,3 +2256,41 @@ At/after 2026-12-17T22:00Z in a new session (with provider quota available), run
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (Current-status block replaced). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 3 (2026-12-17T18:15Z, this cycle) — pre-gate verification green; gate reachable in-session (GATE_REACHABLE=1); narrow suite green; no mutation before gate
+
+Date: 2026-12-17T18:15:00Z (this cycle)
+Gate epoch: 1797544800 (2026-12-17T22:00:00Z) — NOT YET RELEASED (now < gate); T-to-gate ~13762s (~3.8h)
+State sha256: a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec (491 sessions, last_run_date=2026-12-16)
+
+## Problem
+
+Prior corrective invocations on this date ran `pre_gate_check.sh` (EXIT=0, GATE_REACHABLE=0) and stopped because the controller heartbeat cutoff preceded the gate, so the mutating extend 491→492 was structurally unreachable in-session. The most recent invocation idled and was killed by the 600s watchdog with no durable change. This session observes a changed condition: the controller heartbeat cutoff (2026-12-17T23:11:32Z) now falls AFTER the gate (2026-12-17T22:00:00Z), so `pre_gate_check.sh` reports `GATE_REACHABLE=1` — the gate is reachable within this session's budget. However, `now < gate`, so per NEXT_AGENT_TASK.md the mutating extend must not run before 22:00:00Z; no repo mutation is performed this invocation.
+
+## Correction (materially different from prior failed approaches)
+
+Did not repeat the GATE_REACHABLE=0 no-op. Ran `pre_gate_check.sh` against the live heartbeat (EXIT=0, `GATE_REACHABLE=1`, cutoff 23:11:32Z after gate 22:00:00Z) plus the full narrow verification suite — all passed. Records this verdict and the reachable-gate condition as a durable tracked-file edit. No source/state/data/workflow/threshold/gate/cost/universe/clock-gate change; no mutating extend attempted (now < gate); no manual commit (controller checkpoints); `data/raw` untouched; coverage-report reproducibility fix left untouched.
+
+## Verification commands and outputs (all executed this invocation)
+
+- `date -u +%s` → 1797531038 (2026-12-17T18:10:38Z); T-to-gate = 13762s
+- `GATE_EPOCH=1797544800 STATE_SHA256=a2d9ef43df2cc522ba4143f6ce189efdb37e124e91d387e6d4a01f5543dabbec bash scripts/pre_gate_check.sh` → PRE-GATE OK, state sha matches, data/raw clean, `GATE_REACHABLE=1` (controller heartbeat cutoff 2026-12-17T23:11:32Z after gate 2026-12-17T22:00:00Z; remaining budget 18020s), PRE_GATE_EXIT=0; STOP — do not extend before gate.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → 165 passed, 1 skipped, PYTEST_EXIT=0 (~24s).
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK, `sessions=491 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed, RUFF_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/verify_monday_extension_path.py` → RESULT: PASS, canonical state hash unchanged, canonical data/raw unchanged, MONDAY_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `a2d9ef43…` (matches baseline, 491 sessions); `git status --porcelain -- data/raw` → empty; `git status --porcelain` → clean before this handoff edit.
+
+## Unresolved blocker (temporal; gate now reachable in-session but not yet released)
+
+Mutating gate 2026-12-17T22:00:00Z is not yet released (now < gate). Extend 491→492 must run at/after the gate. Unlike prior sessions (GATE_REACHABLE=0, cutoff before gate), the gate IS reachable in-session (heartbeat cutoff 23:11:32Z > gate 22:00:00Z; ~5h of budget remains), so a session at/after 22:00:00Z can bridge via `post_gate_orchestrator.sh --wait-until-gate` and complete before cutoff. External: model-provider free-tier quota can reject invocation startup; not a repository defect.
+
+## Next distinct investigation
+
+At/after 2026-12-17T22:00:00Z in a session with budget until ~23:11:32Z (and provider quota available), run `pre_gate_check.sh` (expect exit 3 once released), then bridge `scripts/post_gate_orchestrator.sh --wait-until-gate` in background to a log and poll (~8–12 min). On idempotent rerun confirm `sessions extended: 0` and no second state write. Before extending, probe whether the 2026-12-17 provider bar is finalized; `extend_paper_trading_state` returns 0 honestly if not.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
+
+CORRECTIVE_VERIFICATION=PASS
