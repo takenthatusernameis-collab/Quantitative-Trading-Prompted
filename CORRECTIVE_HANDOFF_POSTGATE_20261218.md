@@ -1,9 +1,9 @@
 # Post-Gate Handoff — cycle for gate 2026-12-18T22:00:00Z (orchestrator scripts/post_gate_orchestrator.sh)
 
-- **Generated:** 2026-12-18T07:34:11Z UTC
+- **Generated:** 2026-12-18T08:15:20Z UTC
 - **Status:** OK — all verification steps passed
 - **Mode:** pre-gate verification (extend withheld — gate not released)
-- **Gate state:** NOT released — pre-gate verification run only (T-52080s remaining; mutating extend withheld)
+- **Gate state:** NOT released — pre-gate verification run only (T-49610s remaining; mutating extend withheld)
 - **State:** 41610594a2c1875007cbd43a5517e41a4dd2280aec6640806baae1829a03368f last_run=2026-12-17 nav=131189.64902767597 runs=492
 - **Gate epoch:** 1797631200 (2026-12-18T22:00:00Z)
 - **Orchestrator:** scripts/post_gate_orchestrator.sh (idempotent, restart-safe)
