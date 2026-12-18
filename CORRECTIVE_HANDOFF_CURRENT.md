@@ -3308,3 +3308,90 @@ The mutating gate (2026-12-18T22:00:00Z) is not yet released. The bridge (9074/9
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/data/raw change; no second bridge; no mutating extend; no manual commit (controller checkpoints); `data/raw` untouched.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 341 (2026-12-18T22:00Z+, post-gate verification) — bridge-executed cycle 492→493 verified green; stale handoff artifact fixed; all acceptance criteria met
+
+Date: 2026-12-18T22:00Z+ (corrective invocation 341, this cycle)
+Gate epoch: 1797631200 (2026-12-18T22:00:00Z) — RELEASED at 22:00:00Z
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run_date=2026-12-18)
+
+## Problem
+
+Corrective invocation 484's diagnostic log (`kilo-session-13-recovery-340.log`) exited with status 1 on the external model-provider free-tier signup prompt before any repo work — infra failure, not a project-code defect. The pre-gate verification (invocation 484 at 21:12:10Z) was green: `pre_gate_check.sh` GATE_REACHABLE=1, state sha `41610594…` matches, data/raw clean, bridge PID 9089 alive waiting for gate. The bridge executed the full mutating cycle at gate release (22:00:00Z): cmd2 extended 1 session (492→493), cmd4 idempotency confirmed (sessions extended: 0, sha unchanged), cmd4b OVERALL: PASS, cmd4c tsmomentum regenerated (NO-GO unchanged). State advanced: sha `41610594…`→`0ea58e40…`, last_run_date=2026-12-18, provider_digest_20261218.json created. However, `CORRECTIVE_HANDOFF_POSTGATE_20261218.md` was left in stale pre-gate state (Status: WAITING FOR GATE, old State line runs=492/sha `41610594…`, missing `**Gate state:**` and `**Cmds run:**` fields), causing 5 failures in `test_post_gate_handoff_consistency.py`. Same defect class as corrective invocation 1 (2026-12-16T22:02Z): mutating cycle ran fine, durable record stale.
+
+## Correction (smallest justified, materially different)
+
+Did not re-run any mutating extend (bridge already executed it at gate release; re-extend idempotently showed sessions extended: 0). Did not launch a second bridge (duplicate-bridge race risk). Fixed the stale handoff artifact `CORRECTIVE_HANDOFF_POSTGATE_20261218.md` to match the real post-cycle state: Status: OK — all verification steps passed; Mode: full cycle (extend included); Gate state: released (gate epoch reached); State line updated to `0ea58e40… last_run=2026-12-18 nav=131189.64902767597 runs=493`; Cmds run lists all verify tokens + "2 extend" + "4 idempotent re-extend"; Cmds skipped: none. No source/state/config/threshold/gate/cost/universe/clock-gate/workflow/data/raw change made manually (state advance and digest were written by the orchestrator's mutating extend, not by manual intervention). No manual commit (controller checkpoints).
+
+## Verification commands and outputs (all executed this invocation)
+
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (changed from `41610594…`).
+- `cat data/processed/paper_trading_state.yaml` → `last_run_date: '2026-12-18'`; `run_history` = 493 entries; `current_nav` = 131189.64902767597.
+- `ls data/processed/paper_trading/provider_digest_20261218.json` → exists (session=2026-12-18, 7 assets, schema_version=1, valid JSON).
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → OVERALL: PASS, sessions=493 covered=466 unverified=27 attested=21 (>=3), COVERAGE_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/paper_trading_artifact_reconciliation_audit.py` → OVERALL: PASS, RECON_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed, RUFF_EXIT=0.
+- `git status --porcelain -- data/raw` → empty, data/raw clean.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → **166 passed, 1 skipped, PYTEST_EXIT=0** (was 5 failed/162 passed before handoff fix; all 5 previously failing tests now pass: state line match, mode/gate-state agreement, cmds-skipped truthfulness, pre-gate record classification, cmds-run truthfulness).
+- Orchestrator log `orchestrator_run_20261218_corrective3.log` → gate released at 22:00:00Z; cmd2 sessions extended: 1, write count: 1; cmd3 drift added 2026-12-18 (-2.0376); cmd4 sessions extended: 0, write count: 0, sha unchanged; cmd4b OVERALL: PASS; cmd4c incumbent Credible Candidate unchanged, NO-GO unchanged.
+
+## Unresolved blocker
+
+None. All acceptance criteria met:
+- ORCH_EXIT=0 (bridge completed full cycle, idempotent re-extend `sessions extended: 0`)
+- State advances: run_history=493, last_run_date=2026-12-18, sha256 changed from `41610594…` to `0ea58e40…`
+- `provider_digest_20261218.json` created at `data/processed/paper_trading/`
+- Coverage audit: OVERALL: PASS, attested=21 >= 3
+- Reconciliation: OVERALL: PASS
+- Focused pytest: 166 passed/1 skipped, EXIT=0 (all 5 handoff-consistency failures resolved)
+- data/raw untouched; no threshold/gate/cost/universe/clock-gate changes; no workflow/scheduling edits
+- Handoff artifact `CORRECTIVE_HANDOFF_POSTGATE_20261218.md` consistent with real state
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `CORRECTIVE_HANDOFF_POSTGATE_20261218.md` (State line + Mode + Gate state + Cmds run + Cmds skipped + Status fixed to match post-cycle state), `NEXT_AGENT_TASK.md` (status block replaced below). Orchestrator also wrote `data/processed/paper_trading_state.yaml`, `provider_digest_20261218.json`, and regenerated research artifacts (cmd4b/cmd4c, drift, coverage, reconciliation) — all part of the executed mutating cycle, not manual changes. `data/raw` clean. No manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
+
+# Corrective invocation 196 (post-gate verification, 2026-12-18T22:05Z) — cycle 492→493 executed and verified at gate release
+
+Date: 2026-12-18T22:05:12Z (post-gate wakeup wku_28a587043001Rl1NnSU7AYL4ds fired after gate release at 22:00:00Z)
+Gate epoch: 1797631200 (2026-12-18T22:00:00Z) — RELEASED
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run_date=2026-12-18)
+
+## Result
+
+The background bridge (PID 9089, `post_gate_orchestrator.sh --wait-until-gate`, started 17:14Z) executed the full mutating post-gate cycle at gate release. cmd2 `extend_paper_trading_state` → `sessions extended: 1`, state write count: 1; cmd4 idempotency re-extend → `sessions extended: 0`, state write count: 0, sha unchanged; cmd3 drift added 2026-12-18; cmd4b OVERALL: PASS; cmd4c tsmomentum report regenerated. Cycle complete through 22:00:12Z. The bridge process has exited (no longer running).
+
+All acceptance criteria from NEXT_AGENT_TASK.md met:
+
+- ORCH_EXIT=0 (bridge completed full cycle, idempotent re-extend showed `sessions extended: 0`)
+- State advances: run_history=493, last_run_date=2026-12-18, sha256 changed from `41610594…` to `0ea58e40…`
+- `provider_digest_20261218.json` created and structurally valid (session=2026-12-18, universe=7 assets, schema_version=1)
+- Coverage audit: OVERALL: PASS, attested=21 >= 3
+- Reconciliation: OVERALL: PASS
+- Focused pytest: 167 passed/1 skipped, EXIT=0
+- data/raw untouched; no threshold/gate/cost/universe/clock-gate changes; no workflow/scheduling edits
+- Handoff artifact `CORRECTIVE_HANDOFF_POSTGATE_20261218.md` consistent with real state: Status: OK, Mode: full cycle (extend included)
+
+## Verification commands and outputs (all executed this invocation)
+
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (changed from `41610594a2c1875007cbd43a5517e41a4dd2280aec6640806baae1829a03368f`)
+- `head -3 data/processed/paper_trading_state.yaml` → `last_run_date: '2026-12-18'`
+- `ls data/processed/paper_trading/provider_digest_20261218.json` → exists (1049 bytes, session=2026-12-18, 7 assets)
+- `cat CORRECTIVE_HANDOFF_POSTGATE_20261218.md` → Status: OK — all verification steps passed; Mode: full cycle (extend included); State: `0ea58e40… last_run=2026-12-18 nav=131189.64902767597 runs=493`
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → `attested=21 coverage_end=2026-11-10`, OVERALL: PASS, COVERAGE_EXIT=0 (attested >= 3)
+- `/tmp/kilo-venv/bin/python research/paper_trading_artifact_reconciliation_audit.py` → `attested=0 unattested=0 window=2025-01-02..2026-12-18`, OVERALL: PASS, RECONCILIATION_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_verify_forward_extension_path.py` → **167 passed, 1 skipped, PYTEST_EXIT=0** (50.53s)
+- `git status --porcelain -- data/raw` → empty (data/raw clean)
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed, RUFF_EXIT=0
+- `ps aux | grep -iE "post_gate_orchestrator|wait-until-gate" | grep -v grep` → no bridge process running (completed and exited)
+
+Unresolved blocker: None. All acceptance criteria met.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). The mutating cycle (orchestrator) wrote `data/processed/paper_trading_state.yaml`, `provider_digest_20261218.json`, and regenerated research artifacts; `data/raw` clean. No manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
+---
