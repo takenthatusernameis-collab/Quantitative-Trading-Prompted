@@ -2990,3 +2990,47 @@ At/after 2026-12-18T22:00Z in a new session, run `pre_gate_check.sh` (expects ex
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 6 (2026-12-18T09:48Z, this cycle) — TEST COVERAGE FOR `full_benchmark_comparison` EXTENDED (12→20 functions); PRE-GATE VERIFICATION GREEN; MUTATING GATE UNREACHABLE IN-SESSION
+
+Date: 2026-12-18T09:48Z (corrective invocation 6, this cycle)
+Gate epoch: 1797631200 (2026-12-18T22:00:00Z) — NOT RELEASED (T-43937s ≈ 12.2h at 09:47:43Z)
+State sha256: 41610594a2c1875007cbd43a5517e41a4dd2280aec6640806baae1829a03368f (492 sessions, last_run_date=2026-12-17)
+
+## Problem / gap
+
+`tests/test_evaluation_benchmark.py` had 12 tests covering only the five helper functions (`compute_equal_weight_returns`, `compute_buy_hold_returns`, `compute_rf_returns`, `alpha_beta_regression`, `correlation_analysis`). The public orchestration function `full_benchmark_comparison` — the entry point that fetches data, builds weights, nets turnover/costs, splits train/validation/test, runs alpha/beta regressions vs SPY and 1/N at daily and monthly frequency, and assembles `bench_stats` — had zero direct coverage, so a regression in period slicing, alignment, key emission, or the `aligned_len > 10` regression gate would go unnoticed. The gate clock remained the binding constraint (controller heartbeat cutoff 2026-12-18T11:03:18Z << gate 2026-12-18T22:00:00Z), so this was the highest-value durable in-session work.
+
+## Correction (materially different from prior failed approach)
+
+Did not idle-wait for the gate (the prior recovery-307 idle pattern) and did not re-run only the pre-gate check. Extended the existing test file test-only with 8 new functions (+167 lines, additions only; `src/` untouched) using synthetic tz-aware-UTC price/weight frames and monkeypatched `fetch_close_prices`/`build_weights`/`get_cost_params`/`get_risk_free_rate` so the test is offline and deterministic. New coverage: `full_benchmark_comparison` end-to-end (full key set, config echoes, series lengths, rf constant, the four regression keys with finite beta/alpha, the 12 `bench_stats` keys, test-period `n_days`, finite strategy test Sharpe, 4×4 correlations with diagonal 1 and constant-rf NaN), short-test-window branch (`regressions == {}` while test `n_days` is 0–10), `correlation_analysis` empty-benchmarks 1×1 and constant-series NaN, `compute_equal_weight_returns` all-NaN column renormalization and empty slice, `compute_buy_hold_returns` empty window, and `compute_rf_returns` custom annual rate. Three initial assertion bugs were fixed before recording (NaN correlation diagonal for the constant rf series; `== pytest.approx` against a Series; over-strong diagonal claim) — test-only, no production behavior changed.
+
+## Verification commands and outputs (all executed this invocation)
+
+- `python3 -m pytest -q tests/test_evaluation_benchmark.py` → **20 passed in ~1.0s** (initial: 3 failed from the three assertion bugs above, all diagnosed and fixed; final green).
+- `ruff check tests/test_evaluation_benchmark.py` → All checks passed (after correcting import ordering; I001 fixed).
+- `python3 -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → **167 passed in ~22.36s, EXIT=0** (166 at 09:21Z plus the one test added by orchestrator commit 6585820).
+- `GATE_EPOCH=1797631200 STATE_SHA256=41610594a2c1875007cbd43a5517e41a4dd2280aec6640806baae1829a03368f bash scripts/pre_gate_check.sh` → PRE-GATE OK, now=1797587263 (09:47:43Z), T-43937s remaining, `GATE_REACHABLE=0` (heartbeat cutoff 2026-12-18T11:03:18Z precedes gate), PRE_GATE_EXIT=0; state sha matches; `data/raw` clean; STOP — do not re-run the cycle.
+- `research/drift_invariant_check.py` → OK ×3, `sessions=492 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `ruff check src` → All checks passed, RUFF_SRC_EXIT=0.
+- `research/verify_monday_extension_path.py` → RESULT: PASS, canonical state hash unchanged, canonical `data/raw` unchanged, MONDAY_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `41610594a2c1875007cbd43a5517e41a4dd2280aec6640806baae1829a03368f` (matches baseline); `git status --porcelain -- data/raw` → empty.
+- `git status --porcelain` → only `M tests/test_evaluation_benchmark.py`; `git diff --stat` → 1 file, 167 insertions(+), 0 deletions. No state/data/workflow/threshold/gate/cost/universe/clock-gate change; no mutating extend attempted (gate unreachable); no manual commit (controller checkpoints); `data/raw` untouched.
+
+## Failed approaches / notes
+
+None in this session. The prior idle-timeout exit-124 pattern (recovery-307) was not repeated. The orchestrator baseline gained fail-closed extend detection in commit 6585820 (09:40Z): if the extend exits 0 with "sessions extended: 0" and an unchanged state sha, the cycle is marked FAILED with a durable note rather than OK. This is consistent with the provider-bar-not-finalized case and must be honored by the next session (probe finalization; do not force).
+
+## Unresolved blocker (temporal, neither fixable in-session)
+
+Temporal: mutating gate 2026-12-18T22:00:00Z is unreachable — controller heartbeat cutoff 2026-12-18T11:03:18Z precedes it (T-43937s >> remaining budget). Extending 492→493, `provider_digest_20261218.json`, and coverage attestation n_attested>=3 must wait for a session at/after the gate. No code defect; state verified clean; full narrow verification suite passed.
+
+## Next distinct investigation
+
+At/after 2026-12-18T22:00Z in a new session: run `pre_gate_check.sh` (expects exit 3 once the gate is released), then bridge `scripts/post_gate_orchestrator.sh` in background to a log and poll (~8–12 min; cmd4c tsmomentum diagnostics are slow). Do not run a mutating extend before the gate, do not touch `data/raw/`, do not commit manually. Before extending, probe whether the 2026-12-18 provider bar is finalized; if `extend_paper_trading_state` reports 0 sessions with an unchanged sha, the new fail-closed logic will correctly mark the cycle FAILED rather than OK — do not force around it; wait for a finalized bar or report the blocker.
+
+Files changed: `tests/test_evaluation_benchmark.py` (this extension, +167/−0) and `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
+
+CORRECTIVE_VERIFICATION=PASS
