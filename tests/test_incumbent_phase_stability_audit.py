@@ -315,9 +315,9 @@ def test_resolve_published_record_multiple_matches_raises(tmp_path):
 | 2 | 2000-07-01 | 2000-12-01 | 2001-01-01 | 2001-06-01 | 1.0 | 0.5 | 0.1 | -0.05 | 100 |
 | 3 | 2001-01-01 | 2001-06-01 | 2001-07-01 | 2001-12-01 | 1.0 | 0.5 | 0.1 | -0.05 | 100 |
 
-| Threshold | Value |
-|---|---|
-| Walk-Forward Mean OOS Sharpe | 0.9 |
+| Gate | Threshold | Observed | Status |
+|---|---|---|---|
+| Walk-Forward Mean OOS Sharpe >= 0.9 | 0.90 | 0.9473 | PASS |
 """
     (records / "rec1.md").write_text(minimal)
     (records / "rec2.md").write_text(minimal)
@@ -342,9 +342,9 @@ def test_resolve_published_record_single_match_returns_path_and_parsed(tmp_path)
 | 2 | 2000-07-01 | 2000-12-01 | 2001-01-01 | 2001-06-01 | 1.0 | 0.5 | 0.1 | -0.05 | 100 |
 | 3 | 2001-01-01 | 2001-06-01 | 2001-07-01 | 2001-12-01 | 1.0 | 0.5 | 0.1 | -0.05 | 100 |
 
-| Threshold | Value |
-|---|---|
-| Walk-Forward Mean OOS Sharpe | 0.9 |
+| Gate | Threshold | Observed | Status |
+|---|---|---|---|
+| Walk-Forward Mean OOS Sharpe >= 0.9 | 0.90 | 0.9473 | PASS |
 """
     (records / "rec.md").write_text(minimal)
     path, parsed = resolve_published_record(records)

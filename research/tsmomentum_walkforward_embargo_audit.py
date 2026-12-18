@@ -139,13 +139,23 @@ def sha256_file(path: Path) -> str:
 
 
 def fingerprint(root: Path) -> dict[str, str]:
-    """SHA-256 of every file under *root* (used for the read-only guarantee)."""
+    """SHA-256 of every file under *root* (used for the read-only guarantee).
+
+    Keys are paths relative to REPO_ROOT when *root* lives inside the repository,
+    so the read-only guarantee is stable across repo subtrees. For a root outside
+    the repository (e.g. a pytest tmp_path), keys fall back to paths relative to
+    *root* so the helper remains usable on arbitrary directories.
+    """
     if not root.exists():
         return {}
     out: dict[str, str] = {}
     for path in sorted(root.rglob("*")):
         if path.is_file():
-            out[str(path.relative_to(REPO_ROOT))] = sha256_file(path)
+            try:
+                key = str(path.relative_to(REPO_ROOT))
+            except ValueError:
+                key = str(path.relative_to(root))
+            out[key] = sha256_file(path)
     return out
 
 
