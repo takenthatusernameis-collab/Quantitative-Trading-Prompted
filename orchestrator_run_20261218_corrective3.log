@@ -339,3 +339,44 @@ report: /home/runner/work/Quantitative-Trading-Prompted/Quantitative-Trading-Pro
 incumbent: Credible Candidate (unchanged); promotion decision NO-GO (unchanged)
 report: /home/runner/work/Quantitative-Trading-Prompted/Quantitative-Trading-Prompted/research/reports/tsmomentum_same_session_vol_correction_001.md
 [2026-12-18T22:04:16Z] STEP FAILED (rc=1): cmd4c tsmomentum_same_session_vol_correction
+decision: published NO-GO, corrected NO-GO
+report: /home/runner/work/Quantitative-Trading-Prompted/Quantitative-Trading-Prompted/research/reports/tsmomentum_vol_estimate_consolidation_001.md
+[2026-12-18T22:08:36Z] STEP FAILED (rc=1): cmd4c tsmomentum report regen
+[2026-12-18T22:08:36Z] cmd5: 6-module pytest
+........................................................................ [ 41%]
+........................................................................ [ 83%]
+.............................                                            [100%]
+173 passed in 86.58s (0:01:26)
+[2026-12-18T22:10:03Z] cmd6: git status
+ M orchestrator_run_20261218_corrective3.log
+ M research/reports/tsmomentum_vol_estimate_consolidation_001.md
+[2026-12-18T22:10:03Z] cmd7a: data_cost_inventory_001
+experiment: /home/runner/work/Quantitative-Trading-Prompted/Quantitative-Trading-Prompted/research/experiments/data_cost_inventory_001.md
+inventory: 35 raw files, 180279 rows, 0 missing prices, 0 duplicate timestamps
+cost model: commission 1.0 bps, slippage 2.0 bps, round trip 3.0 bps, risk-free 0.0200
+crypto manifest: 8/8 digests match
+shortlist: 1. TSMOM incumbent 31/35; 2. Long-only cross-sectional momentum, broad 18-ETF universe 26/35; 3. Sector rotation 25/35; 4. Calendar / rebalancing effects 25/35; 5. TSMOM parameter variants 25/35; 6. Macro regime overlay extension 22/35; 7. Crypto perpetual funding-rate carry 22/35; 8. Commodity/rate futures basis and roll yield 21/35; 9. Volatility risk premium 18/35; 10. Intraday session / time-of-day effects 17/35
+[2026-12-18T22:10:08Z] cmd7b: data_cost_inventory_002
+MEMBERSHIP|complete_folds|41|mean_sharpe|0.787522
+MEMBERSHIP|complete_without_artefact|41|mean_sharpe|0.787522
+NOTE|no fold is dropped: the lowest-Sharpe fold is a genuine observation, not a numerical artefact; complete_without_artefact == complete
+DECISION|NO-GO|incumbent tsmomentum_spytrend_001 unchanged
+OVERALL: PASS
+[2026-12-18T22:10:18Z] cmd7c: inventory pytest
+...........................................                              [100%]
+43 passed in 88.59s (0:01:28)
+[2026-12-18T22:11:47Z] cmd8: ruff
+All checks passed!
+[2026-12-18T22:11:47Z] cmd8b: drift_invariant_check
+OK   high turnover implies regime transition
+OK   stored flags reproduce from state
+OK   recorded exposure matches artifact
+SUMMARY sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5
+[2026-12-18T22:11:47Z] cmd8c: paper_record_raw_coverage_audit
+SUMMARY sessions=493 covered=466 unverified=27 attested=21 coverage_end=2026-11-10 stored_sharpe=-2.03761686069908 covered_sharpe=-1.4394168982987599
+OVERALL: PASS
+[2026-12-18T22:11:48Z] cmd8d: paper_trading_artifact_reconciliation_audit
+SUMMARY sessions=493 attested=0 unattested=0 window=2025-01-02..2026-12-18
+OVERALL: PASS
+[2026-12-18T22:11:52Z] writing durable handoff: CORRECTIVE_HANDOFF_POSTGATE_20261218.md
+[2026-12-18T22:11:52Z] cycle complete WITH FAILURES; see handoff CORRECTIVE_HANDOFF_POSTGATE_20261218.md
