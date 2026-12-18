@@ -3194,3 +3194,44 @@ At/after 2026-12-18T22:00Z in a new session: (1) optional pre-flight `pytest -q 
 Files changed: `tests/test_verify_forward_extension_path.py` (new regression test), `NEXT_AGENT_TASK.md` (Current-status block + Next task updated), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no mutating extend attempted (gate unreachable); no manual commit (controller checkpoints); `data/raw` untouched.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 167 (2026-12-18T14:17Z, this cycle) — zero-coverage module test extension for collect_binance_crypto_funding; mutating gate unreachable in-session
+
+Date: 2026-12-18T14:17:08Z (corrective invocation 167, this cycle)
+Gate epoch: 1797631200 (2026-12-18T22:00:00Z) — NOT RELEASED (T-27915s ≈ 7.75h; controller cutoff 2026-12-18T16:58:40Z precedes gate)
+State sha256: 41610594a2c1875007cbd43a5517e41a4dd2280aec6640806baae1829a03368f (492 sessions, last_run_date=2026-12-17)
+
+## Problem
+
+Prior corrective invocations (209, 210, session-12-recovery-166 log) ran pre-gate verification and added regression coverage for `verify_forward_extension_path`, but `research/collect_binance_crypto_funding.py` remained a zero-coverage module (no test imports in `tests/`). Repeating pre-gate-only no-ops is the failed pattern. The mutating gate (2026-12-18T22:00:00Z) is unreachable in-session (controller cutoff 2026-12-18T16:58:40Z precedes it), so no mutating extend 492→493 is possible. No repo change can resolve the temporal blocker.
+
+## Correction (materially different from prior verification-only approaches)
+
+Added first regression coverage for `research/collect_binance_crypto_funding.py` pure functions — confirmed zero test consumers via coverage sweep. New file `tests/test_collect_binance_crypto_funding.py` (24 tests, synthetic data only; no state read, no writes, no `data/raw`, no network; no source change required — pure functions already importable). Tests: `_epoch_ms` unit conversions (ms/µs/s/empty); `parse_funding_csv`/`parse_klines_csv` schema/roundtrip/missing-columns/header-row; `_month_keys` window filtering; `validate_funding`/`validate_klines` coverage/gaps/intervals/non-positive; `_daily_close` last-per-day/dedupe; `build_carry_path` construction/funding-summed-per-day; `carry_path_stats` annualization/per-year/empty; constants `FUNDING_INTERVAL_HOURS`/`GAP_TOLERANCE_SECONDS`.
+
+## Verification commands and outputs (all executed this invocation)
+
+- `date -u +%s` → 1797603280 (2026-12-18T14:14:40Z); T-to-gate = 1797631200 - 1797603280 = 27915s (~7.75h).
+- `GATE_EPOCH=1797631200 STATE_SHA256=41610594a2c1875007cbd43a5517e41a4dd2280aec6640806baae1829a03368f bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-27915s remaining, `GATE_REACHABLE=0` (controller heartbeat cutoff 2026-12-18T16:58:40Z precedes gate 2026-12-18T22:00:00Z; remaining budget 9835s), PRE_GATE_EXIT=0; state sha matches; `data/raw` clean; STOP — do not re-run the cycle.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_collect_binance_crypto_funding.py` → **24 passed, EXIT=0** (~0.5s).
+- `/tmp/kilo-venv/bin/ruff check tests/test_collect_binance_crypto_funding.py src scripts` → All checks passed, RUFF_EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → **166 passed, 1 skipped, PYTEST_EXIT=0** (~29.1s).
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=492 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed, RUFF_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `41610594a2c1875007cbd43a5517e41a4dd2280aec6640806baae1829a03368f` (matches baseline); `git status --porcelain -- data/raw` → empty.
+- `git status --porcelain` → shows `tests/test_collect_binance_crypto_funding.py` (new), `CORRECTIVE_HANDOFF_CURRENT.md` modified (this section), `NEXT_AGENT_TASK.md` modified (status block replaced) — durable tracked/untracked changes.
+
+## Unresolved blocker (temporal + external, neither fixable in-session)
+
+1. Temporal: mutating gate 2026-12-18T22:00:00Z is unreachable — controller cutoff 2026-12-18T16:58:40Z precedes it (T-27915s >> remaining budget 9835s). Extending 492→493, `provider_digest_20261218.json`, and coverage audit n_attested>=3 must wait for a session at/after the gate.
+2. External: model-provider free-tier quota can reject invocation startup with exit 1 before tool execution; independent of repo state; needs provider quota/credit reset. Not a repository defect; no code change can resolve it.
+
+## Next distinct investigation
+
+At/after 2026-12-18T22:00Z in a new session (with provider quota available), run `pre_gate_check.sh` (expect exit 3 once the gate is released), then bridge `scripts/post_gate_orchestrator.sh` in background to a log and poll (~8–12 min; cmd4c tsmomentum diagnostics are slow). Do not run a mutating extend before the gate, do not touch `data/raw/`, do not commit manually. Before extending, probe whether the 2026-12-18 provider bar is finalized; `extend_paper_trading_state` returns 0 honestly if not. If the provider is still quota-limited at the gate, the next action is provider quota restoration, not repo work.
+
+Files changed: `tests/test_collect_binance_crypto_funding.py` (new, 24 tests), `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (Current-status block replaced). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
+
+CORRECTIVE_VERIFICATION=PASS
