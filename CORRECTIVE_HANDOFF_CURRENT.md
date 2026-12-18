@@ -3072,3 +3072,48 @@ At/after 2026-12-18T22:00Z in a new session: run `pre_gate_check.sh` (expects ex
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 8 (2026-12-18T11:13Z, this cycle) — STATE-DERIVED FORWARD REHEARSAL FOR 2026-12-18 ADDED; CANONICAL STATE UNCHANGED AT 492/2026-12-17; SUPERVISOR REVIEW-0004 FALSE MUTATION PREMISE CORRECTED
+
+Date: 2026-12-18T11:13Z (corrective invocation 8, this cycle)
+Gate epoch: 1797631200 (2026-12-18T22:00:00Z) — NOT RELEASED (T-38808s ≈ 10.8h at 11:13:12Z; controller cutoff 2026-12-18T16:58:40Z)
+State sha256: 41610594a2c1875007cbd43a5517e41a4dd2280aec6640806baae1829a03368f (492 sessions, last_run_date=2026-12-17)
+
+## Problem / gap
+
+Invocations 5–7 verified the pre-gate state and the historical 2026-11-10 extension replay, but neither rehearsal exercised the actual gate-time target. `research/verify_monday_extension_path.py` and `research/verify_live_extension_path.py` both derive their target from the max date of the committed raw cache (2026-11-10), not from the paper-trading state's `last_run_date` (2026-12-17). Because the extend path never writes `data/raw`, the cache is stale by ~5 weeks; the rehearsals replay a historical session and leave the 2026-12-17 → 2026-12-18 forward path untested end-to-end.
+
+## Correction (materially different from prior failed approach)
+
+Added `research/verify_forward_extension_path.py`, a sandbox-only rehearsal that (a) derives the target from the canonical state (`next_trading_session(2026-12-17) = 2026-12-18`), (b) copies `data/raw` to a TemporaryDirectory and appends a synthetic +0.1% forward bar for 2026-12-18 to each of the seven universe symbols, (c) runs the real `extend_paper_trading_state.run_extension` with a pinned clock at 2026-12-18T22:30Z against a throwaway copy of the canonical state, and (d) asserts one session extended, one state write, a new 2026-12-18 row whose NAV equals prior NAV × (1 + daily_return), a provider digest with seven symbols and 8505 slice rows, and unchanged canonical state/`data/raw` hashes. It does not mutate the canonical state or `data/raw`; no `--force`, no real-time mutate, no orchestrator bypass. Also recreated `/tmp/kilo-venv` (it was absent) so the pinned tools can run.
+
+## Supervisor review-0004 correction
+
+Supervisor review-0004 inferred that the rehearsal performed a canonical 492→493 extension and asked whether to retain or reset it. That inference is false. The rehearsal writes only inside `tempfile.TemporaryDirectory(prefix="forward-ext-")`; the canonical state hash is `41610594…`, `last_run_date=2026-12-17`, `run_history=492`, `data/processed/paper_trading/provider_digest_20261218.json` does not exist, `git status --porcelain -- data/raw` is empty, and `drift_invariant_check.py` reports sessions=492. There is no canonical extension to retain or reset; the next post-gate action remains the orchestrator full cycle at/after 2026-12-18T22:00:00Z. Disposition recorded as `rejected_with_reason` in `.kilo-runtime/worker-disposition.json` with this evidence.
+
+## Verification commands and outputs (all executed this invocation)
+
+- `date -u` → 2026-12-18T11:13:12Z; `GATE_EPOCH=1797631200 STATE_SHA256=41610594a2c1875007cbd43a5517e41a4dd2280aec6640806baae1829a03368f bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-38808s, GATE_REACHABLE=0 (controller cutoff 2026-12-18T16:58:40Z), PRE_GATE_EXIT=0; state sha matches; `data/raw` clean.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py` → **173 passed, EXIT=0** (~86.3s).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → **167 passed, EXIT=0** (~27.7s).
+- Handoff hygiene: `tests/test_handoff_hygiene.py` failed pre-existing on a stray tracked root file `CORRECTIVE_HANDOFF_PREGATE_20261218.md` that did not match the allowed `CORRECTIVE_HANDOFF_POSTGATE_<YYYYMMDD>.md` pattern. Moved it to `research/handoffs/archive/CORRECTIVE_HANDOFF_PREGATE_20261218.md` (tracked rename, content preserved). Re-ran the 5-module suite plus hygiene/consistency → **182 passed, EXIT=0** (~27.4s).
+- `/tmp/kilo-venv/bin/python research/verify_forward_extension_path.py` → RESULT: PASS. target 2026-12-18; sessions_extended 1; state_writes 1; nav_before 131189.64902767597 → nav_after 131258.71101476403; new row daily_return 0.0005264286290871763, n_positions 4, turnover 3.326948079851455e-05; digest session 2026-12-18, 7 symbols, slice_rows 8505; canonical state hash and `data/raw` hashes unchanged. FORWARD_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check research/verify_forward_extension_path.py` → All checks passed, RUFF_EXIT=0; `py_compile` OK.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=492 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/verify_monday_extension_path.py` → PASS (historical replay target 2026-11-10; does not cover 2026-12-18 — motivates the new script).
+- `/tmp/kilo-venv/bin/python research/verify_live_extension_path.py` → PASS (historical replay target 2026-11-10 with real network; same coverage gap).
+- `sha256sum data/processed/paper_trading_state.yaml` → `41610594a2c1875007cbd43a5517e41a4dd2280aec6640806baae1829a03368f`; yaml last_run 2026-12-17 / runs 492; `git status --porcelain` → only `?? research/verify_forward_extension_path.py`; `git status --porcelain -- data/raw` → empty; no canonical provider digest.
+
+## Unresolved blocker (temporal, neither fixable in-session)
+
+Temporal: the mutating gate 2026-12-18T22:00:00Z is ~10.8h away and the controller cutoff is 2026-12-18T16:58:40Z, so the real post-gate cycle cannot run in this session. The canonical state remains 492/2026-12-17 by design; the 2026-12-18 extension is rehearsed only in a sandbox with a synthetic forward bar. The real provider bar for 2026-12-18 is not finalized before the 21:00Z ET close, and the orchestrator fails closed (0 appends → FAILED) if it is not.
+
+## Next distinct investigation
+
+At/after 2026-12-18T22:00Z in a new session: (1) optionally run `research/verify_forward_extension_path.py` as a final sandbox pre-flight (safe, no canonical writes); (2) run `pre_gate_check.sh` (expect exit 3 once released); (3) bridge `scripts/post_gate_orchestrator.sh` in background to a log and poll (~8–12 min; cmd4c slow) WITHOUT `--read-only`/`--force`; (4) probe whether the 2026-12-18 provider bar is finalized — if the extend reports 0 sessions with an unchanged sha, the fail-closed logic must mark the cycle FAILED, not OK; do not force. If the real run is unavailable, hand off with the exact blocker.
+
+Files changed: added `research/verify_forward_extension_path.py` (untracked; controller should commit or next session should); moved stray `CORRECTIVE_HANDOFF_PREGATE_20261218.md` to `research/handoffs/archive/` (tracked rename, satisfies handoff hygiene); `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched; canonical state remains 492/2026-12-17.
+
+CORRECTIVE_VERIFICATION=PASS
