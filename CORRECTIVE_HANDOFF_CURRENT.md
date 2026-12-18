@@ -3156,3 +3156,41 @@ At/after 2026-12-18T22:00Z in a new session (with provider quota available), run
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (Current-status block replaced). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 210 (2026-12-18T12:30Z, this cycle) — DURABLE PRE-FLIGHT REGRESSION COVERAGE FOR THE FORWARD EXTEND REHEARSAL ADDED; MUTATING GATE UNREACHABLE IN-SESSION
+
+Date: 2026-12-18T12:30:00Z (corrective invocation 210, this cycle)
+Gate epoch: 1797631200 (2026-12-18T22:00:00Z) — NOT RELEASED (T-34200s ≈ 9.5h at 12:30Z; controller cutoff 2026-12-18T16:58:40Z)
+State sha256: 41610594a2c1875007cbd43a5517e41a4dd2280aec6640806baae1829a03368f (492 sessions, last_run_date=2026-12-17)
+
+## Problem / gap
+
+Invocations 8–209 added `research/verify_forward_extension_path.py` (state-derived forward rehearsal for 2026-12-17 → 2026-12-18) but no pytest test covered it, so the exact mechanism the post-gate cycle exercises was not regression-protected in the suite. Prior sessions were also largely verification-only no-ops while the gate remained unreachable. The highest-value durable in-session work was therefore to lock the forward path with a test that runs offline, derives its target from the canonical state (not the stale 2026-11-10 raw cache), and proves canonical state/`data/raw` are untouched.
+
+## Correction (materially different from the prior verification-only pattern)
+
+Added `tests/test_verify_forward_extension_path.py` (new, ~110 lines). It runs the rehearsal as a subprocess with `sys.executable`, asserts `RESULT: PASS`, the state-derived target (`next_trading_session(last_run_date)` → 2026-12-18), `sessions_extended: 1`, `state_writes: 1`, the canonical-hash-unchanged lines, and re-hashes the canonical state and `data/raw` before/after. It is offline (the rehearsal's fetch uses the scratch parquet cache, so no network) and self-adapts if the state advances. No production source, state, config, threshold, gate, cost, universe, or `data/raw` change.
+
+## Verification commands and outputs (all executed this invocation)
+
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_verify_forward_extension_path.py` → **1 passed (~8.7s)**, EXIT=0. `/tmp/kilo-venv/bin/ruff check tests/test_verify_forward_extension_path.py` → All checks passed (after removing an unused `pytest` import).
+- Gate suite (`test_post_gate_orchestrator test_pre_gate_check test_post_gate_handoff_consistency test_drift_persistence test_drift_invariant_check test_handoff_hygiene test_verify_forward_extension_path`) → **183 passed, EXIT=0** (~41s).
+- 6-module `PYTEST6` → **173 passed, EXIT=0** (~84s). `PYTEST7` inventory → **43 passed, EXIT=0** (~91s).
+- `research/verify_forward_extension_path.py` → RESULT: PASS (target 2026-12-18; sessions_extended 1; state_writes 1; nav 131189.64902767597 → 131258.71101476403; digest 7 symbols/8505 slice rows; canonical state/`data/raw` hashes unchanged).
+- `GATE_EPOCH=1797631200 STATE_SHA256=41610594… bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-34326s, `GATE_REACHABLE=0` (cutoff 2026-12-18T16:58:40Z precedes gate 2026-12-18T22:00:00Z), PRE_GATE_EXIT=0; state sha matches; `git status --porcelain -- data/raw` empty.
+- `research/drift_invariant_check.py` → sessions=492 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, EXIT=0. `ruff check src` → All checks passed, EXIT=0.
+- `git status --porcelain` → shows the new untracked `tests/test_verify_forward_extension_path.py`, modified `NEXT_AGENT_TASK.md` and `CORRECTIVE_HANDOFF_CURRENT.md`; `data/raw` clean. No manual commit (controller checkpoints).
+
+## Unresolved blocker (temporal, neither fixable in-session)
+
+Temporal: the mutating gate 2026-12-18T22:00:00Z is unreachable — controller cutoff 2026-12-18T16:58:40Z precedes it (T-34200s >> remaining budget ~16246s). Extending 492→493, writing `provider_digest_20261218.json`, and the coverage attestation must wait for a session at/after the gate. No code defect; canonical state verified clean; full narrow suite green. The supervisor recommendation's actionable step (full orchestrator at/after the gate) remains blocked; its durable pre-flight prerequisite is now added and verified.
+
+## Next distinct investigation
+
+At/after 2026-12-18T22:00Z in a new session: (1) optional pre-flight `pytest -q tests/test_verify_forward_extension_path.py` (~9s, offline); (2) run `pre_gate_check.sh` (expect exit 3 once released); (3) bridge `scripts/post_gate_orchestrator.sh` in background to a log and poll (~8–12 min; cmd4c slow) WITHOUT `--read-only`/`--force`; (4) if the extend reports 0 sessions with an unchanged sha, the fail-closed logic must mark FAILED — do not force; wait for a finalized provider bar or report the blocker. If the controller checkpoint has not committed the new test, preserve/commit it before relying on it.
+
+Files changed: `tests/test_verify_forward_extension_path.py` (new regression test), `NEXT_AGENT_TASK.md` (Current-status block + Next task updated), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no mutating extend attempted (gate unreachable); no manual commit (controller checkpoints); `data/raw` untouched.
+
+CORRECTIVE_VERIFICATION=PASS
