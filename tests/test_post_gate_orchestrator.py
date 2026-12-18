@@ -259,13 +259,34 @@ def _stub_python(tmp_path: Path) -> tuple[Path, Path]:
     The real ``/tmp/kilo-venv/bin/python`` is absent in a fresh runner, and a
     ``true`` stub makes every step an indistinguishable no-op -- so the existing
     tests could only assert the handoff's *text*, never which steps actually ran
-    or in what order. This stub logs ``$*`` so the mutating extend (cmd2) and the
-    idempotency re-run (cmd4) can be proven to execute, exactly once each, in the
-    right position -- without touching live state.
+    or in what order. This stub logs ``$*`` so the mutating extend (cmd2) and
+    the idempotency re-run (cmd4) can be proven to execute, exactly once each, in
+    the right position -- without touching live state. For the extend it emits
+    the real tool's success contract (``sessions extended: 1``); a test that
+    needs the opposite (no finalized bar) overwrites
+    ``tmp_path/extend_stdout.txt`` before invoking the orchestrator.
     """
     log = tmp_path / "python_calls.log"
     stub = tmp_path / "fake_python.sh"
-    stub.write_text(f'#!/usr/bin/env bash\nprintf \'%s\\n\' "$*" >> "{log}"\nexit 0\n')
+    extend_stdout = tmp_path / "extend_stdout.txt"
+    extend_stdout.write_text(
+        "target session: 2026-11-12\n"
+        "sessions extended: 1\n"
+        "NAV before: 131189.64902767597\n"
+        "NAV after: 131200.00000000001\n"
+        "state write count: 1\n"
+        "raw cache: scratch (canonical data/raw untouched)\n"
+    )
+    stub.write_text(
+        "#!/usr/bin/env bash\n"
+        f'printf \'%s\\n\' "$*" >> "{log}"\n'
+        'case "$*" in\n'
+        "  *extend_paper_trading_state.py*)\n"
+        f'    cat "{extend_stdout}"\n'
+        "    ;;\n"
+        "esac\n"
+        "exit 0\n"
+    )
     stub.chmod(0o755)
     return stub, log
 
@@ -305,6 +326,37 @@ def test_full_cycle_runs_extend_in_order_and_reports_full_mode(tmp_path: Path) -
     assert "2 extend" in run_line, text
     assert "4 idempotent re-extend" in run_line, text
     assert "- **Cmds skipped:** none" in text, text
+
+
+def test_noop_extend_marks_cycle_failed_and_honest_handoff(tmp_path: Path) -> None:
+    # Regression guard: extend returns 0 both when it appends a session and when
+    # it has no finalized provider bar ("no new completed session",
+    # "sessions extended: 0", zero writes). A cycle that trusted rc alone would
+    # write "OK" while run_history stayed on the prior session, violating the
+    # acceptance criteria. The orchestrator must treat the no-op as incomplete,
+    # mark the handoff FAILED, and record the reason durably.
+    handoff = tmp_path / "handoff.md"
+    py, log = _stub_python(tmp_path)
+    (tmp_path / "extend_stdout.txt").write_text(
+        "no new completed session\n"
+        "sessions extended: 0\n"
+        "NAV before: 131189.64902767597\n"
+        "NAV after: 131189.64902767597\n"
+        "state write count: 0\n"
+        "raw cache: scratch (canonical data/raw untouched)\n"
+    )
+    proc = _run([], PAST_GATE, handoff, env_extra={"PYTHON": str(py), "RUFF": str(py)})
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    text = handoff.read_text()
+    assert "**Status:** FAILED" in text, text
+    assert "did not append a session" in text, text
+    assert "provider bar likely not finalized" in text, text
+    assert "2 extend" in text.split("- **Cmds run:**")[1].split("\n")[0], text
+    # The no-op extend must still have been attempted twice (cmd2 + cmd4), not
+    # silently skipped: the failure is about the outcome, not about skipping.
+    calls = _calls(log)
+    extend_calls = [c for c in calls if c.startswith("research/extend_paper_trading_state.py")]
+    assert len(extend_calls) == 2, calls
 
 
 def test_read_only_cycle_never_invokes_the_extend(tmp_path: Path) -> None:
@@ -1295,10 +1347,12 @@ def test_idempotent_reextend_that_rewrites_state_fails_the_cycle(tmp_path: Path)
 
 
 def test_idempotent_reextend_with_unchanged_state_is_verified(tmp_path: Path) -> None:
-    # Positive complement: when the re-run leaves the state byte-identical the
-    # cycle must record that evidence and stay "Status: OK" (so the new guard
-    # cannot only reject).
-    stub = _extend_call_counting_stub(tmp_path, rewrite_on_call=0)
+    # Positive complement: cmd2 simulates the append (it rewrites the state once),
+    # and the cmd4 re-run leaves it byte-identical, so the cycle must record the
+    # idempotency evidence and stay "Status: OK" (so the new cmd2 no-op guard
+    # cannot only reject). rewrite_on_call=0 (never rewrite) is now the
+    # "cmd2 did not append" failure path covered separately above.
+    stub = _extend_call_counting_stub(tmp_path, rewrite_on_call=1)
     _init_git(tmp_path)
     _write_state(tmp_path, "2026-11-19")
     handoff = tmp_path / "handoff.md"

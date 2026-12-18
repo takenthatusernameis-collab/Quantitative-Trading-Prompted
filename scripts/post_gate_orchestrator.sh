@@ -119,6 +119,19 @@ record_rc() {
   fi
 }
 
+# A step failure that is not a nonzero exit code (e.g. the extend exited 0 but
+# did not append a session) must still mark the cycle failed and leave a durable
+# reason in the handoff. Without this, rc=0 + "sessions extended: 0" would read
+# as a successful cycle while run_history stayed on the prior session.
+CYCLE_NOTES=""
+record_failure() {
+  local label="$1" reason="$2"
+  log "STEP FAILED (rc=1): $label — $reason"
+  FAILED=1
+  CYCLE_NOTES="${CYCLE_NOTES}- ${label}: ${reason}
+"
+}
+
 # --- 0. Clock gate -----------------------------------------------------------
 READ_ONLY=0
 FORCE=0
@@ -294,8 +307,33 @@ if (( EXTEND_DISABLED )); then
 else
   log "cmd2: extend_paper_trading_state"
   mark_run "2 extend"
-  "$PY" research/extend_paper_trading_state.py 2>&1 | tail -25
-  record_rc $? "cmd2 extend"
+  # The extend exits 0 both when it appends a session and when it has no
+  # finalized provider bar ("no new completed session", "sessions extended: 0",
+  # zero writes). Trusting rc alone would write an OK handoff with the state
+  # still on the prior session, violating the cycle's run_history/date
+  # acceptance criteria. Detect the no-op explicitly and fail closed.
+  state_pre_cmd2="$(sha256sum "$STATE_FILE_PATH" 2>/dev/null | awk '{print $1}')"
+  "$PY" research/extend_paper_trading_state.py > /tmp/cmd2.out 2>&1
+  cmd2_rc=$?
+  tail -25 /tmp/cmd2.out
+  record_rc "$cmd2_rc" "cmd2 extend"
+  if (( cmd2_rc == 0 )); then
+    state_post_cmd2="$(sha256sum "$STATE_FILE_PATH" 2>/dev/null | awk '{print $1}')"
+    if grep -qx 'sessions extended: 0' /tmp/cmd2.out; then
+      cmd2_appended=0
+    elif grep -qx 'sessions extended: 1' /tmp/cmd2.out; then
+      cmd2_appended=1
+    elif [[ -n "$state_pre_cmd2" && "$state_pre_cmd2" != "$state_post_cmd2" ]]; then
+      # Ambiguous output (format drift): a state write is positive evidence of
+      # an append; an unchanged sha is not.
+      cmd2_appended=1
+    else
+      cmd2_appended=0
+    fi
+    if (( cmd2_appended == 0 )); then
+      record_failure "cmd2 extend did not append a session" "extend returned 0 but reported 0 sessions appended and the state sha was unchanged (${state_pre_cmd2:-absent}); provider bar likely not finalized or no completed session exists. Treating the cycle as incomplete, not OK."
+    fi
+  fi
 fi
 
 # --- 3. Drift report ---------------------------------------------------------
@@ -547,6 +585,10 @@ fi
 # of this script is to leave durable evidence in the repo (not /tmp, which is lost
 # on runner teardown). Silently exiting 0 after a failed write would let a
 # teardown kill erase the only record of the gate check.
+NOTES_BLOCK=""
+if [[ -n "$CYCLE_NOTES" ]]; then
+  NOTES_BLOCK="- **Notes:**"$'\n'"$CYCLE_NOTES"
+fi
 if ! cat > "$HANDOFF" <<EOF
 # Post-Gate Handoff — cycle for gate $GATE_HUMAN (orchestrator scripts/post_gate_orchestrator.sh)
 
@@ -559,7 +601,7 @@ if ! cat > "$HANDOFF" <<EOF
 - **Orchestrator:** scripts/post_gate_orchestrator.sh (idempotent, restart-safe)
 - **Cmds run:** ${CMDS_RUN:-none}
 - **Cmds skipped:** ${CMDS_SKIPPED:-none}
-- **Waiter gap closed:** cmd7 now runs inside the cycle and the handoff is written into the repository (not /tmp).
+$NOTES_BLOCK- **Waiter gap closed:** cmd7 now runs inside the cycle and the handoff is written into the repository (not /tmp).
 EOF
 then
   log "FATAL: could not write durable handoff to '$HANDOFF' (path unwritable?); refusing to report success"
