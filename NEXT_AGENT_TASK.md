@@ -1,7 +1,15 @@
 # Next Agent Task: 2026-12-18 mutating post-gate cycle (extend 492 → 493)
-## Current status — 2026-12-18T04:44Z (pre-gate state re-confirmed) — PRE-GATE: VERIFIED; GATE 2026-12-18T22:00:00Z UNREACHABLE IN-SESSION; NO MUTATING EXTEND; POST-GATE CYCLE BLOCKED BY GATE CLOCK
+## Current status — 2026-12-18T04:46Z (pre-gate fully verified this session) — PRE-GATE: VERIFIED; GATE 2026-12-18T22:00:00Z UNREACHABLE IN-SESSION; NO MUTATING EXTEND; POST-GATE CYCLE BLOCKED BY GATE CLOCK
 
-- **UTC 2026-12-18T04:43Z.** Re-confirmed pre-gate baseline intact: state sha256 `41610594a2c1875007cbd43a5517e41a4dd2280aec6640806baae1829a03368f` unchanged; `last_run_date=2026-12-17`; `run_history=492`; `git status --porcelain` clean; `git status --porcelain -- data/raw` empty. This session completed full pre-gate verification: `pre_gate_check.sh` GATE_REACHABLE=0 (T-62194s), drift sessions=492/transitions=9/high_turnover=9/threshold=0.5 EXIT=0, coverage OVERALL: PASS (attested=20), reconciliation OVERALL: PASS (attested=0), focused 5-module pytest 178 passed EXIT=0, ruff `All checks passed`, `verify_monday_extension_path.py` RESULT: PASS. No mutating extend 492→493 attempted before the gate (scope boundary).
+- **UTC 2026-12-18T04:46Z.** Pre-gate baseline intact: state sha256 `41610594a2c1875007cbd43a5517e41a4dd2280aec6640806baae1829a03368f` unchanged; `last_run_date=2026-12-17`; `run_history=492`; `git status --porcelain` clean; `git status --porcelain -- data/raw` empty. Full pre-gate verification completed this session:
+  - `pre_gate_check.sh` GATE_REACHABLE=0 (T-62022s to gate)
+  - `drift_invariant_check.py` sessions=492/transitions=9/high_turnover=9/threshold=0.5 EXIT=0
+  - `paper_record_raw_coverage_audit.py --extend-before 2026-11-30` OVERALL: PASS (sessions=492 covered=466 attested=20)
+  - `paper_trading_artifact_reconciliation_audit.py` OVERALL: PASS (attested=0)
+  - Focused 5-module pytest (eval_cryptofunding, rolling_63d_gate_refresh, sharpe_convention_audit, futures_roll_visibility, gate_false_negative_rate): 168 passed EXIT=0
+  - `ruff check src`: All checks passed
+  - `verify_monday_extension_path.py` RESULT: PASS
+  No mutating extend 492→493 attempted before the gate (scope boundary).
 - **Handoff:** `NEXT_AGENT_TASK.md` status block replaced; pre-gate record archived to `research/handoffs/archive/CORRECTIVE_HANDOFF_PREGATE_20261218.md` (not root), so the root hygiene guard still holds. Task unchanged — next bounded task is the 2026-12-18T22:00:00Z post-gate cycle (extend 492 → 493, epoch 1797631200) run WITHOUT `--read-only`/`--force` so the mutating extend executes; at/after the gate only. No bridge/provider-digest/post-gate handoff exists yet.
 
 ## Next task (bounded): execute and verify 2026-12-18 mutating post-gate cycle (extend 492 → 493)
