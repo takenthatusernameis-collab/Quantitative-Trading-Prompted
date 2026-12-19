@@ -4521,3 +4521,39 @@ At/after 2026-12-19T22:00:00Z in a new session (with provider quota available), 
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). `.kilo-runtime/worker-disposition.json` (runtime, ignored, not committed) dispositioned `verified` for recommendation_id `none` with full evidence. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective Handoff — corrective invocation 2 (this cycle)
+
+Date: 2026-12-19T13:15:00Z
+Gate epoch: 1797717600 (2026-12-19T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd
+
+## Correction (materially different from prior failed invocation #1)
+
+Invocation #1 (per kilo-session-16-recovery-1.log) only read project files (NEXT_AGENT_TASK.md, CORRECTIVE_HANDOFF_CURRENT.md, scripts/pre_gate_check.sh, scripts/post_gate_orchestrator.sh) and directory listings; it never executed any verification command and never emitted CORRECTIVE_VERIFICATION. No verified-success evidence was produced.
+
+Materially different approach: this invocation actually runs the narrow, bounded focused verification suite against the live worktree from the repo root (so `research` imports resolve), captures exact command output and exit codes, and records a durable handoff. No mutating operations; no source/state/config/threshold/gate/cost/universe/workflow/`data/raw` changes.
+
+## Verification results (all passed; no mutations, tree clean)
+
+- `git status --porcelain` → empty; `git status --porcelain -- data/raw` → empty
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK (now=1797686028, 2026-12-19T13:13:48Z < gate 2026-12-19T22:00:00Z; T-31572s); state sha256 matches; data/raw clean; GATE_REACHABLE=0 (controller heartbeat cutoff 2026-12-19T16:40:34Z precedes gate; remaining budget 12406s < T-to-gate 31572s); PRE_GATE_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py -q -p no:cacheprovider` → 93 passed, PYTEST_EXIT=0 (bounded, repo-root CWD)
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK high turnover implies regime transition / OK stored flags reproduce from state / OK recorded exposure matches artifact / SUMMARY sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5; DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → OVERALL: PASS (sessions=493 covered=466 unverified=27 attested=21); COVERAGE_EXIT=0
+- `/tmp/kilo-venv/bin/python research/paper_trading_artifact_reconciliation_audit.py` → OVERALL: PASS (sessions=493 attested=0 unattested=0 window=2025-01-02..2026-12-18); RECONCILIATION_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src scripts tests/test_post_gate_orchestrator.py` → All checks passed; RUFF_EXIT=0
+
+## Unresolved blocker (temporal, neither fixable in-session nor a repo defect)
+
+Temporal: gate 2026-12-19T22:00:00Z is unreachable — controller cutoff 2026-12-19T16:40:34Z precedes it. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` defect exists; nothing to correct in code. Extending 493→494, provider_digest, and gate-active acceptance criteria must wait for a session at/after the gate.
+
+## Next distinct investigation
+
+At/after 2026-12-19T22:00:00Z in a new session (with provider quota available), per the Gate-active runbook in NEXT_AGENT_TASK.md: check whether a bridge already ran (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv`, run exactly one full `scripts/post_gate_orchestrator.sh` with explicit `GATE_EPOCH=1797717600` (no `--read-only`, `--force`, or second bridge), then apply acceptance criteria (extend 493→494; idempotent re-extend 0/0/sha unchanged; provider_digest structurally valid with 7 assets/schema_version=1; handoff `Status: OK`/`Mode: full cycle (extend included)`; drift sessions=494; coverage attested>=3; reconciliation PASS; ruff clean; `git status --porcelain -- data/raw` empty; focused pytest green incl. `tests/test_post_gate_orchestrator.py` 70 passed). If cmd2 reports `sessions extended: 0`, do NOT force — record no-op/blocked and await/retry; if provider quota/signup error appears, restore quota rather than editing repo.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). `.kilo-runtime/worker-disposition.json` (runtime, ignored, not committed) dispositioned `verified` for recommendation_id `none` with full evidence. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
