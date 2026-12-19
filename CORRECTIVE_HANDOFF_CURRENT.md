@@ -3678,3 +3678,35 @@ Mutating gate 2026-12-19T22:00:00Z is unreachable — session cutoff ~04:49:38Z 
 At/after 2026-12-19T22:00:00Z in a new session: check for an existing bridge/OK handoff (state sha, `provider_digest_20261219.json`, `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv` exists and run **one** full `scripts/post_gate_orchestrator.sh` (no `--read-only`, no `--force`, no second bridge) to a log file (~8–12 min). Expect cmd4c PASS with install lines and handoff `Status: OK` / `Mode: full cycle (extend included)`. If cmd2 reports `sessions extended: 0` (2026-12-19 bar not finalized), do not force — record the no-op/blocked and retry/await; if the provider quota/signup error appears, restore provider quota, not repo.
 
 CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded (126 pytest passed, ruff clean, drift OK, state sha matches, pre_gate_check EXIT=0, GATE_REACHABLE=0 temporal only). The only blocker is the temporally unreachable mutating gate, not a verification failure.
+
+---
+
+# Corrective invocation 295 (2026-12-19T03:25Z, this session) — handoff-hygiene guard repaired; gate still unreachable
+
+## Problem
+
+`tests/test_handoff_hygiene.py::test_root_holds_only_canonical_handoffs` was RED. `CORRECTIVE_HANDOFF_INVOCATION_289.md` sat at the repository root, violating the convention that the test's own docstring establishes: the root may hold only the canonical current handoff (`CORRECTIVE_HANDOFF_CURRENT.md`) and dated POSTGATE records; per-invocation handoffs belong in `research/handoffs/archive/`. Session 289's durable handoff was the root file and was not folded into `CORRECTIVE_HANDOFF_CURRENT.md`, so it was relocated (never deleted) to preserve the record.
+
+## Fix (smallest, reversible)
+
+`git mv CORRECTIVE_HANDOFF_INVOCATION_289.md research/handoffs/archive/CORRECTIVE_HANDOFF_INVOCATION_289.md`
+
+No code/test/state/data/raw/config/threshold/gate/cost/universe change. Only the relocation plus two stale root-path references in `NEXT_AGENT_TASK.md` (lines 7, 16) updated to the archive path. The archive target did not exist (no collision); no code read the root filename; content preserved byte-for-byte (6537 bytes).
+
+## Verification results (live tree)
+
+- `pytest tests/test_handoff_hygiene.py` → **15 passed** (incl. `test_root_holds_only_canonical_handoffs`), EXIT=0.
+- Broader handoff suite (`tests/test_post_gate_handoff_consistency.py` + `tests/test_handoff_hygiene.py` + `tests/test_post_gate_orchestrator.py`) → **103 passed, 1 skipped**, EXIT=0.
+- Root now holds only `CORRECTIVE_HANDOFF_CURRENT.md` + `CORRECTIVE_HANDOFF_POSTGATE_*.md` (all matching the hygiene allowlist).
+- State sha `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` unchanged (493 sessions, last_run 2026-12-18); `git status --porcelain -- data/raw` empty.
+- No Python source/test modified, so no new lint surface; the hygiene test itself passes.
+
+## Assigned gated cycle — NOT run (temporal)
+
+Gate 2026-12-19T22:00:00Z remains unreachable in-session (controller cutoff ~04:49:38Z precedes it). Mutating extend 493→494, `provider_digest_20261219.json`, and the post-gate handoff await a gate-active session. No bridge launched; no mutating extend; no `--force`; no manual commit (controller checkpoints).
+
+## Next distinct step
+
+At/after 2026-12-19T22:00:00Z: check for an existing bridge/OK handoff; if none, ensure `/tmp/kilo-venv`, run one full `scripts/post_gate_orchestrator.sh` (no `--read-only`, no `--force`, no second bridge), and apply the acceptance criteria in `NEXT_AGENT_TASK.md`.
+
+CORRECTIVE_VERIFICATION=PASS — the one red guard (handoff hygiene) is green after the minimal relocation; no other repo defect; the only remaining blocker is the temporal gate.
