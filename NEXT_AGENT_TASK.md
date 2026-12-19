@@ -1,4 +1,4 @@
-# Next Agent Task: 2026-12-19 post-gate cycle (extend 493 → 494)
+# Next Agent Task: 2026-12-21 post-gate cycle (extend 493 → 494); 2026-12-19 Saturday no-op resolved
 
 ## Current status — 2026-12-19T22:38Z (post-gate 493→494 cycle completed — BLOCKED, bar not finalized; Saturday market closed)
 
@@ -8,7 +8,14 @@
 - No bridge/orchestrator processes running (`ps` empty). `git status --porcelain` empty; `git status --porcelain -- data/raw` empty; state/data/raw unchanged.
 - Per runbook step 6: do NOT force, do not use `--force`, do not start a second bridge, do not re-run the mutating extend. Record no-op/blocked; retry at the next gate cycle once a trading-day bar is available (next trading day Monday 2026-12-21; next gate 2026-12-20T22:00:00Z = GATE_EPOCH 1797804000 is Sunday, likely still no bar).
 - Supervisor recommendation `50502875956-attempt-1-review-0006-25b8ab58ea97` (review-0006, STATUS CONTINUE) disposition: `blocked` in `.kilo-runtime/worker-disposition.json`.
-- Next distinct step: at/after the next gate cycle, check whether a bridge already ran (state sha / `provider_digest_202612*.json` / `CORRECTIVE_HANDOFF_POSTGATE_*.md` `Status: OK`); if none, ensure `/tmp/kilo-venv`, run one full `scripts/post_gate_orchestrator.sh` with the correct `GATE_EPOCH` (no `--read-only`, no `--force`, no second bridge), and apply the acceptance criteria in the gate-active runbook below.
+- Next distinct step: the next mutating opportunity is the Monday 2026-12-21T22:00:00Z gate (GATE_EPOCH 1797890400), the first trading day after the 2026-12-19 Saturday no-op; the Sunday 2026-12-20T22:00:00Z gate (1797804000) should also be expected to yield 0. Do NOT re-run the 2026-12-19 cycle (saturated, correctly FAILED).
+
+## Fresh confirmation — 2026-12-19T22:52Z (this invocation; supersedes the 22:38Z block)
+
+- **Stale `data/raw` hypothesis REFUTED.** The live Yahoo feed is current: a scratch download through 2026-12-19 returns SPY/QQQ/GLD/TLT/^VIX all with `last=2026-12-18` (34–35 observations from 2026-11-01). The committed `data/raw/*.parquet` is a frozen snapshot, not a live feed: SPY/QQQ/GLD/TLT/^VIX end 2026-11-10, commodity/equity-index futures end 2026-10-08/10-15/10-21, EEM/EFA end 2026-11-10. `research/extend_paper_trading_state.py` downloads into a `tempfile.TemporaryDirectory` scratch and never writes `data/raw` (its docstring states this explicitly), so the stale snapshot cannot block extension. BZ-F/GC-F return "possibly delisted" on direct yfinance (front-month roll symbols), but the core universe used by the extension resolves fine.
+- **2026-12-19 no-op is correct, not a defect.** `research/extend_paper_trading_state.py --dry-run` (fresh clock, scratch download) → clock gate released, `next expected session: 2026-12-21 (Monday)`, `candidate available: no` (Saturday), `sessions extended: 0`, `state write count: 0`, NAV unchanged `131189.64902767597`. This matches the 22:07Z orchestrator FAILED handoff exactly.
+- **Fresh full verification (2026-12-19T22:52Z, HEAD e54c2d4, worktree clean):** gate-critical pytest (10 files incl. `test_post_gate_orchestrator.py` 70 and `test_candidate_shortlist_934.py` 23) → **309 passed in 198.40s EXIT=0**; `drift_invariant_check.py` → `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5` EXIT=0; coverage `--extend-before 2026-11-30` → `OVERALL: PASS (493/466/27, attested=21)`; reconciliation → `OVERALL: PASS (attested=0, window 2025-01-02..2026-12-18)`; `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` unchanged (493, last_run 2026-12-18); `git status --porcelain` empty; no `provider_digest_20261219.json`; no bridge/orchestrator processes.
+- **Supervisor rec 0006 disposition:** `accepted` in `.kilo-runtime/worker-disposition.json` (id `50545169943-attempt-1-review-0006-e7fd250574c2`), with the stale-data sub-hypothesis recorded as tested-and-refuted and the Monday gate as the next actionable target.
 
 ## Current status — 2026-12-19T18:45Z (bridge pre-positioning; supersedes the 16:06Z header above)
 
@@ -401,4 +408,44 @@ Research/backtesting only. No live trading, no secrets, no new dependencies/serv
   - Bridge health: `ps` pid 4296/4297 running; `/tmp/orch_20261219.log` last line `still waiting for gate … target 2026-12-19T22:00:00Z`; `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` unchanged; `git status --porcelain -- data/raw` empty; `git diff --stat` limited to `tests/test_run_cycle6.py` (+72).
 - **Unresolved blocker (temporal):** gate 2026-12-19T22:00:00Z unreachable in-session; the mutating extend 493→494 and gate-active acceptance criteria await a session at/after the gate. Not a repo defect; focused verification succeeded.
 - **Next distinct investigation:** at/after 2026-12-19T22:00:00Z, per the Gate-active runbook: check whether a bridge already ran (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv` (recreate with the documented preflight recipe if ephemeral), run `tests/test_post_gate_orchestrator.py` once (70 passed) plus `tests/test_candidate_shortlist_934.py` (23 passed), then run exactly one full `scripts/post_gate_orchestrator.sh` with explicit `GATE_EPOCH=1797717600` and `STATE_SHA256=0ea58e40…` (no `--read-only`/`--force`/second bridge), then apply acceptance criteria (extend 493→494; idempotent re-extend 0/0/sha unchanged; provider_digest 7 assets/schema_version=1; handoff `Status: OK`/`Mode: full cycle (extend included)`; drift sessions=494 regime_transitions=9 high_turnover_sessions=9 threshold=0.5 DRIFT_EXIT=0; coverage OVERALL: PASS attested>=3; reconciliation OVERALL: PASS; ruff clean; `git status --porcelain -- data/raw` empty; focused pytest green). If cmd2 reports `sessions extended: 0`, do NOT force — record no-op/blocked and await/retry; if a provider quota/signup error appears, restore quota rather than editing repo.
+
+---
+
+## Prepared task for next agent (gate-active 2026-12-21, first trading day after the 2026-12-19 Saturday no-op)
+
+### Context
+- Current committed HEAD `e54c2d4` (controller doc checkpoints may be on top; verify `git log --oneline -1` and `git status --porcelain` first). Worktree clean; `data/raw` clean; state sha `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (493 sessions, last_run 2026-12-18, NAV 131189.64902767597).
+- 2026-12-19 (Saturday) gate `1797717600` correctly produced no extension (orchestrator FAILED handoff at 22:07Z — do NOT re-run it). 2026-12-20 (Sunday) gate `1797804000` should also be expected to yield 0. **Next mutating gate: Monday 2026-12-21T22:00:00Z (GATE_EPOCH 1797890400)**, the first trading day.
+- Stale `data/raw` is NOT a blocker: the live Yahoo feed is current through 2026-12-18 (verified this session) and the extension downloads into a scratch temp dir. If the Monday extension unexpectedly returns 0 with a finalized bar, investigate the scratch download / provider quota first — not `data/raw`.
+- `/tmp/kilo-venv` present with 89 packages (imports OK: pandas 3.1.2, numpy 2.5.5) but ephemeral — recreate if the container is fresh with: `python3 -m venv /tmp/kilo-venv && /tmp/kilo-venv/bin/python -m pip install --no-cache-dir numpy pandas scipy statsmodels arch yfinance pyarrow pyyaml pytest ruff`.
+
+### Objective
+At/after 2026-12-21T22:00:00Z, in a NEW session, execute exactly one gate-active cycle to extend the paper-trading state 493→494 and produce the 2026-12-21 provider digest plus post-gate handoff, then apply the acceptance criteria below. Do not mutate before the gate; do not launch a second bridge; do not use `--read-only`/`--force`.
+
+### Acceptance criteria
+1. `extend_paper_trading_state`: sessions extended: 1, state write count: 1, NAV unchanged, last_run_date='2026-12-21', run_history=494; idempotent re-extend → sessions extended: 0, write count: 0, sha unchanged.
+2. `provider_digest_20261221.json` present and structurally valid (session=2026-12-21, 7 assets, schema_version=1).
+3. `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` → Status: OK, Mode: full cycle (extend included).
+4. `drift_invariant_check.py` → sessions=494, regime_transitions=9, high_turnover_sessions=9, threshold=0.5, DRIFT_EXIT=0.
+5. Coverage `--extend-before 2026-11-30` → OVERALL: PASS, attested >= 3.
+6. Reconciliation → OVERALL: PASS.
+7. `ruff check src` clean; `git status --porcelain -- data/raw` empty.
+8. Focused pytest green; `tests/test_post_gate_orchestrator.py` 70 passed (run explicitly; not in the gate PYTEST6 list) and `tests/test_candidate_shortlist_934.py` 23 passed.
+9. No threshold/gate/cost/universe/clock-gate change; no second bridge; no mutating extend re-attempted; no `--force`; no manual commit (controller checkpoints).
+
+### Validation commands
+1. Preflight: check for an existing OK handoff/bridge (state sha / `provider_digest_20261221.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` `Status: OK`). If an OK handoff exists, stop — no second bridge. If only a no-bar/FAILED record exists, confirm state sha still `0ea58e40…` and no `20261221` artifacts.
+2. Ensure `/tmp/kilo-venv` (recreate with the recipe above if absent).
+3. Run `pytest tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` (expect 93 passed).
+4. `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/post_gate_orchestrator.sh` in background to a log (~8–12 min). No `--read-only`, no `--force`, no second bridge. Do not re-run cmd4c in place; the fixed scratch-install design regenerates and installs only after all three tools pass.
+5. Apply the acceptance criteria. If cmd2 reports `sessions extended: 0` (2026-12-21 bar not finalized), do NOT force — record no-op/blocked and await/retry; if a provider quota/signup error appears, restore provider quota rather than editing repo.
+
+### Scope boundaries
+Research/backtesting only. No live trading, no secrets, no new dependencies/services/infrastructure. Smallest sufficient change; preserve backward compatibility. Do not re-open supervisor-reviewed test files unless a real gap is shown. No manual commit (controller checkpoints). The orchestrator's default `GATE_EPOCH` is the 2026-11-12 gate (1794520800); the 2026-12-21 run MUST pass `GATE_EPOCH=1797890400` explicitly.
+
+### Known failure modes
+- cmd2 `sessions extended: 0` is a legitimate no-op if the 2026-12-21 bar is not finalized at the gate — do not force.
+- If the Sunday 2026-12-20 gate (1797804000) is reached first, expect 0; do not mutate, wait for Monday.
+- The 20261218 handoff remains historically FAILED; do not rewrite it.
+- Stale `data/raw` is NOT a cause of extension failure (verified this session); do not "fix" the committed cache.
 
