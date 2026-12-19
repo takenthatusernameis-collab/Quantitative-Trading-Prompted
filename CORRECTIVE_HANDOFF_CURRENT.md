@@ -3493,7 +3493,40 @@ At/after 2026-12-19T22:00:00Z in a new session (with provider quota available), 
 
 ## Files changed
 
-`CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit (controller checkpoints).
+`CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/data/workflow/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
 ---
+
+# Corrective invocation 290 (2026-12-19T02:06Z) — full read-only orchestrator integration PASS pre-gate; gate unreachable; durable tracked-file record
+
+## Problem
+
+The assigned task (NEXT_AGENT_TASK.md) is pre-gate verification only: the mutating gate 2026-12-19T22:00:00Z (epoch 1797717600) is unreachable in-session (cutoff ~04:49:38Z precedes it; T-71952s vs. ~11619s heartbeat budget), so no mutating extend 493→494 is possible. The prior invocation had corrected the recurring cmd4c self-flag false failure (scratch regeneration + install after all three tools pass) and verified the individual scripts, but had not run the complete orchestrator end-to-end pre-gate. Repeating the same narrow checks unchanged would add no new evidence, so this invocation ran the actual gate orchestration in its pre-gate configuration and confirmed the remaining read-only plumbing.
+
+## Correction (smallest justified, materially different)
+
+No code or state change was needed or made. Ran the real orchestration path with `--force --read-only` and `HANDOFF=/tmp/pre_gate_orchestrator_20261219.md` (the /tmp target avoids writing a second gate handoff into the repo; `--force` only overrides the exit-3 pre-gate refusal — the extend remains disabled by the PRE_GATE clock gate, so this is side-effect free w.r.t. state/data/research). Re-derived all acceptance evidence from the live repo rather than trusting prior claims.
+
+## Verification results (exact commands and outputs, this invocation, all executed)
+
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd HANDOFF=/tmp/pre_gate_orchestrator_20261219.md bash scripts/post_gate_orchestrator.sh --force --read-only` → **ORCH_EXIT=0, `cycle complete`**. Handoff: `Status: OK — all verification steps passed`, `Mode: pre-gate verification (extend withheld — gate not released)`, `Gate state: NOT released — ... T-71952s remaining`, `Cmds run: 1 date, 3 drift, 5 6-module pytest, 6 git status, 7 data-cost inventory + tests, 8 ruff, 8b drift invariant, 8c coverage audit, 8d artifact reconciliation, 9 state fingerprint`; `Cmds skipped: 2 extend, 4 idempotent re-extend, 4b record-status regen, 4c tsmomentum report regen`.
+- cmd5 6-module pytest → `173 passed in 107.39s`; cmd7c inventory pytest → `43 passed in 111.89s`; cmd8 ruff → `All checks passed!`; cmd8b drift → `OK` ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`; cmd8c coverage → `OVERALL: PASS` (`sessions=493 covered=466 unverified=27 attested=21`); cmd8d reconciliation → `OVERALL: PASS` (`attested=0 unattested=0 window=2025-01-02..2026-12-18`); cmd7b inventory → `DECISION|NO-GO|incumbent tsmomentum_spytrend_001 unchanged`, `OVERALL: PASS`.
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40... bash scripts/pre_gate_check.sh` → PRE-GATE OK, EXIT=0, `GATE_REACHABLE=0` (T-71952s > heartbeat budget; cutoff 2026-12-19T04:49:38Z precedes gate 22:00:00Z); state sha matches; `data/raw` clean.
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed, EXIT=0; `bash -n` both gate scripts OK.
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (493 sessions, last_run=2026-12-18, nav=131189.64902767597); `git status --porcelain` empty at the end (the /tmp handoff is outside the repo; no repo artifacts modified).
+- Supervisor protocol: read `.kilo-runtime/current-supervisor-recommendation.json` (still review 0050, mtime 00:58Z; no newer advice), wrote `.kilo-runtime/worker-disposition.json` with disposition `verified` and the full evidence above.
+
+## Files changed
+
+`NEXT_AGENT_TASK.md` (status block updated to 2026-12-19T02:06Z, full read-only orchestrator integration bullet, updated handoff/next-step, and an "Invoking session 290 result" section) and `CORRECTIVE_HANDOFF_CURRENT.md` (this section). `.kilo-runtime/worker-disposition.json` (runtime, ignored, not committed). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+## Unresolved blocker (temporal; not fixable in-session)
+
+1. Temporal: mutating gate 2026-12-19T22:00:00Z is unreachable — session cutoff ~04:49:38Z precedes it (T-71952s >> remaining budget). Mutating extend 493→494, `provider_digest_20261219.json`, and coverage audit n_attested>=3 must wait for a session at/after 2026-12-19T22:00:00Z, subject to the provider having finalized the 2026-12-19 bar.
+2. External (unchanged): model-provider free-tier quota can reject invocation startup with exit 1 before tool execution; independent of repo state; needs provider quota/credit reset. Not a repository defect.
+3. The 20261218 handoff remains historically `Status: FAILED` (cmd4c failed before the fix existed in that cycle); this invocation does not rewrite history.
+
+## Next distinct investigation
+
+At/after 2026-12-19T22:00:00Z in a new session: check for an existing bridge/OK handoff (state sha, `provider_digest_20261219.json`, `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv` exists and run **one** full `scripts/post_gate_orchestrator.sh` (no `--read-only`, no `--force`, no second bridge) to a log file (~8–12 min). Expect cmd4c PASS with the three install lines and handoff `Status: OK` / `Mode: full cycle (extend included)`. If cmd2 reports `sessions extended: 0` (2026-12-19 bar not finalized), do not force — record the no-op/blocked and retry/await; if the provider quota/signup error appears, restore provider quota, not repo. Do not re-run cmd4c in place; the fixed cmd4c regenerates to scratch and installs only after all three tools pass.
