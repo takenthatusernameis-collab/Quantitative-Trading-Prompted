@@ -1,14 +1,14 @@
 # Next Agent Task: 2026-12-19 post-gate cycle (extend 493 → 494)
 
-## Current status — 2026-12-19T22:16Z (post-gate 493→494 cycle completed — BLOCKED, bar not finalized)
+## Current status — 2026-12-19T22:38Z (post-gate 493→494 cycle completed — BLOCKED, bar not finalized; Saturday market closed)
 
 - The armed bridge executed `scripts/post_gate_orchestrator.sh` at the 2026-12-19T22:00:00Z gate (GATE_EPOCH=1797717600) and completed ~22:07Z. `/tmp/orch_20261219.log` tail ends at 21:51:31Z "still waiting for gate" (cycle-step lines not captured after that point — discrepancy noted), but the post-gate handoff and ground truth agree: **no session was extended**.
-- `CORRECTIVE_HANDOFF_POSTGATE_20261219.md`: Generated 2026-12-19T22:07:07Z, **Status: FAILED**, Mode: full cycle (extend included). cmd2 extend reported `sessions extended: 0` — 2026-12-19 provider bar not yet finalized / no completed session. State sha unchanged `0ea58e40…`, last_run=2026-12-18, runs=493.
-- `provider_digest_20261219.json` absent from `data/processed/paper_trading/`.
+- `CORRECTIVE_HANDOFF_POSTGATE_20261219.md`: Generated 2026-12-19T22:07:07Z, **Status: FAILED**, Mode: full cycle (extend included). cmd2 extend reported `sessions extended: 0` — 2026-12-19 provider bar not finalized / no completed session. **2026-12-19 is Saturday (market closed), so this bar will never finalize.** State sha unchanged `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd`, last_run=2026-12-18, runs=493 (SHA re-verified at 22:38Z).
+- `provider_digest_20261219.json` absent from `data/processed/paper_trading/`; no `20261219` artifacts present.
 - No bridge/orchestrator processes running (`ps` empty). `git status --porcelain` empty; `git status --porcelain -- data/raw` empty; state/data/raw unchanged.
-- Per runbook step 6: do NOT force, do not use `--force`, do not start a second bridge, do not re-run the mutating extend. Record no-op/blocked; retry when the 2026-12-19 bar finalizes (next gate cycle).
+- Per runbook step 6: do NOT force, do not use `--force`, do not start a second bridge, do not re-run the mutating extend. Record no-op/blocked; retry at the next gate cycle once a trading-day bar is available (next trading day Monday 2026-12-21; next gate 2026-12-20T22:00:00Z = GATE_EPOCH 1797804000 is Sunday, likely still no bar).
 - Supervisor recommendation `50502875956-attempt-1-review-0006-25b8ab58ea97` (review-0006, STATUS CONTINUE) disposition: `blocked` in `.kilo-runtime/worker-disposition.json`.
-- Next distinct step: at/after the next gate (when the 2026-12-19 bar finalizes or at the 2026-12-20T22:00:00Z gate), check whether a bridge already ran (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_*.md` `Status: OK`); if none, ensure `/tmp/kilo-venv`, run one full `scripts/post_gate_orchestrator.sh` (no `--read-only`, no `--force`, no second bridge), and apply the acceptance criteria in the gate-active runbook below.
+- Next distinct step: at/after the next gate cycle, check whether a bridge already ran (state sha / `provider_digest_202612*.json` / `CORRECTIVE_HANDOFF_POSTGATE_*.md` `Status: OK`); if none, ensure `/tmp/kilo-venv`, run one full `scripts/post_gate_orchestrator.sh` with the correct `GATE_EPOCH` (no `--read-only`, no `--force`, no second bridge), and apply the acceptance criteria in the gate-active runbook below.
 
 ## Current status — 2026-12-19T18:45Z (bridge pre-positioning; supersedes the 16:06Z header above)
 
