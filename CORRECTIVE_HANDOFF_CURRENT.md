@@ -4298,3 +4298,53 @@ Focused read-only verification succeeded against the live worktree (pre_gate OK 
 ## Next distinct investigation
 
 At/after 2026-12-19T22:00:00Z in a new session (with provider quota available): follow the "Gate-active runbook" in `NEXT_AGENT_TASK.md`. Run `pre_gate_check.sh` with explicit `GATE_EPOCH=1797717600` (expect `PRE-GATE OK`; `GATE_REACHABLE=1` only after the gate); first check for an existing bridge/OK handoff (state sha `0ea58e40…`, `provider_digest_20261219.json`, `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv` (recreate with the documented preflight recipe if ephemeral), run `tests/test_post_gate_orchestrator.py` once (70 passed; not in gate PYTEST6) plus `tests/test_candidate_shortlist_934.py` (23 passed), then run **one** full `scripts/post_gate_orchestrator.sh` with explicit `GATE_EPOCH=1797717600` in the background (~8–12 min; no `--read-only`, no `--force`, no second bridge), and apply the acceptance criteria. If cmd2 reports `sessions extended: 0` (2026-12-19 bar not finalized), do not force — record the no-op/blocked and retry/await; if the provider quota/signup error appears, restore provider quota, not repo. Do not re-run cmd4c in place. Write `CORRECTIVE_VERIFICATION=PASS` only if the focused verification succeeded; bridge emission to `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` only after the gate-active cycle completes.
+
+---
+
+## Corrective invocation 271 (this session, 2026-12-19T11:21Z) — stale common-inception report counts fixed (2043→2048); gate still temporally unreachable
+
+Date: 2026-12-19T11:21Z (corrective invocation 271, this session)
+Gate epoch: 1797717600 (2026-12-19T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run_date=2026-12-18) — unchanged
+
+## Problem
+
+No repository defect blocks the gate itself — the blocker remains purely temporal (controller cutoff 2026-12-19T16:40:34Z precedes the 22:00:00Z gate). A materially different check this session was a broad full-suite exploration (2745 tests collected) on a scratch copy, which surfaced a real, causally-linked stale artifact unrelated to the gate: `research/reports/common_inception_sample_audit_001.md` recorded `data_files: 2043`, but the tree has 2048 (session 272's durable regeneration 89680f3, 2043→2048). The tool's own `committed_report_file_counts_match_committed_tree` check therefore failed and `tests/test_common_inception_sample_audit.py` errored. (The first full-suite attempt in a /tmp copy without `.git` produced environmental `git ls-files` errors; with `.git` the reproducible failure was exactly this counts staleness.) This is a real red a broad run would surface; it is not a gate blocker and not caused by this session.
+
+## Correction (smallest sufficient, reversible)
+
+Regenerated the report with the tool's default output, twice (the first pass rewrites the counts to 2048 but still flags the stale self-check against the previously committed 2043; the second pass compares 2048 to 2048 and passes). The diff against the pre-session committed report is exactly counts-only: `data_files` 2043→2048 in `data_and_config_unchanged.observed` and in `committed_report_file_counts_match_committed_tree` expected/observed, with that check now `pass: true`. No source/test/state/config/threshold/gate/cost/universe/clock-gate change; `data/raw` untouched; state sha unchanged. The change is left UNSTAGED for the controller checkpoint (repo convention); if the controller does not commit it, the next agent should commit this one-file regeneration or the tree will show this intentional `M`.
+
+## Verification (all executed this invocation)
+
+- `research/common_inception_sample_audit.py` (default output, two passes) → EXIT=0, `OVERALL: PASS`, `check [committed_report_file_counts_match_committed_tree]: PASS`; diff vs backup is 3 insertions/3 deletions, counts-only.
+- `pytest tests/test_common_inception_sample_audit.py` → 14 passed, EXIT=0.
+- `pytest tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → 93 passed, EXIT=0.
+- Full gate pytest set (PYTEST6 + PYTEST7) → 216 passed in 169.12s, EXIT=0.
+- Broader handoff suite (`test_post_gate_handoff_consistency` + `test_handoff_hygiene` + `test_post_gate_orchestrator`) → 103 passed, 1 skipped, EXIT=0.
+- `research/drift_invariant_check.py` → OK (sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5), EXIT=0.
+- `research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → OVERALL: PASS (493/466/27/21, attested=21), EXIT=0.
+- `research/paper_trading_artifact_reconciliation_audit.py` → OVERALL: PASS (attested=0, window 2025-01-02..2026-12-18), EXIT=0.
+- `ruff check src scripts tests/test_post_gate_orchestrator.py` → All checks passed, EXIT=0. (`ruff check research/common_inception_sample_audit.py` shows 28 pre-existing style findings in that tool; the tool is unmodified, not in the gate RUFF4 list, and was not reformatted — not a regression, out of scope.)
+- `sha256sum data/processed/paper_trading_state.yaml` → 0ea58e40… unchanged; `git status --porcelain -- data/raw` empty; worktree has only the intentional report `M`.
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40… bash scripts/pre_gate_check.sh` → EXIT=0 PRE-GATE OK now=1797679058 (11:17:38Z) T-38542s, `GATE_REACHABLE=0` (cutoff 16:40:34Z precedes gate; remaining budget ~19376s < T-to-gate).
+- `/tmp/kilo-venv/bin/python` present. No `provider_digest_20261219.json` or `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` (no bridge ran). Full-suite exploration was partial (killed at ~15% to avoid an unbounded run; the one reproducible real failure was fixed and its test file passes); the gate suite and the affected audit test file are green.
+
+## Files changed
+
+`research/reports/common_inception_sample_audit_001.md` (counts-only 2043→2048, unstaged for controller checkpoint); `NEXT_AGENT_TASK.md` (status block + this section); `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit.
+
+## CORRECTIVE_VERIFICATION=PASS
+
+The discovered stale-artifact defect is fixed and verified (audit exit 0/PASS, its 14-test file green, gate suites 216+93+103 green, state/data/raw unchanged, pre-gate OK temporal-only). The gate itself remains temporally unreachable.
+
+## Unresolved blockers / limits
+
+1. Temporal: mutating gate 2026-12-19T22:00:00Z is unreachable — controller cutoff 2026-12-19T16:40:34Z precedes it. Mutating extend 493→494, `provider_digest_20261219.json`, and the gate-active acceptance criteria await a session at/after the gate, subject to the provider finalizing the 2026-12-19 bar.
+2. The common-inception report fix is unstaged; it must be committed by the controller checkpoint or by the next agent, otherwise the tree carries an intentional `M` and the fix is not in a commit.
+3. External: model-provider free-tier quota/auth may reject invocation startup with exit 1 before tool execution (historical). Not a repo defect; needs provider quota/credit reset.
+4. The 20261218 handoff remains historically FAILED (cmd4c 2026-12-18; root cause corrected, not rewritten).
+
+## Next distinct investigation
+
+At/after 2026-12-19T22:00:00Z in a new session (provider quota available): first check for an existing bridge/OK handoff (state sha `0ea58e40…`, `provider_digest_20261219.json`, `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv` (recreate if ephemeral), commit or preserve the unstaged common-inception report fix plus any controller-pending changes, run `tests/test_post_gate_orchestrator.py` (70 passed) plus `tests/test_candidate_shortlist_934.py` (23 passed), then run **one** full `scripts/post_gate_orchestrator.sh` with explicit `GATE_EPOCH=1797717600` (no `--read-only`, no `--force`, no second bridge) and apply the acceptance criteria. If cmd2 reports `sessions extended: 0`, do not force — record no-op/blocked and retry/await; if the provider quota/signup error appears, restore provider quota rather than editing repo. Do not re-run cmd4c in place.
