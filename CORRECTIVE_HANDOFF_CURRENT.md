@@ -3530,3 +3530,40 @@ No code or state change was needed or made. Ran the real orchestration path with
 ## Next distinct investigation
 
 At/after 2026-12-19T22:00:00Z in a new session: check for an existing bridge/OK handoff (state sha, `provider_digest_20261219.json`, `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv` exists and run **one** full `scripts/post_gate_orchestrator.sh` (no `--read-only`, no `--force`, no second bridge) to a log file (~8–12 min). Expect cmd4c PASS with the three install lines and handoff `Status: OK` / `Mode: full cycle (extend included)`. If cmd2 reports `sessions extended: 0` (2026-12-19 bar not finalized), do not force — record the no-op/blocked and retry/await; if the provider quota/signup error appears, restore provider quota, not repo. Do not re-run cmd4c in place; the fixed cmd4c regenerates to scratch and installs only after all three tools pass.
+
+---
+
+# Corrective invocation 292 (2026-12-19T02:55Z) — focused verification PASS pre-gate; gate unreachable; no repo defect
+
+## Problem
+
+The latest diagnostic record (`/home/runner/work/_temp/kilo-session-9-recovery-268.log`) shows a model-provider auth/signup error ("Sign up for free to continue and explore 500 other models") causing the previous invocation to exit with status 1. This is external to the repository — not a code defect, not state drift, and not a test failure. The worktree was clean at HEAD `7a6dc30c` before this invocation. Independently, the mutating gate 2026-12-19T22:00:00Z (epoch 1797717600) is unreachable in-session (session cutoff ~04:49:38Z precedes the gate), so no mutating extend 493→494 is possible before gate release.
+
+## Correction (smallest justified, materially different)
+
+No code or state change was needed or made — there is no repository defect to correct. Re-ran the narrow focused verification suite against the LIVE worktree state to obtain fresh evidence that the tree is clean and correct, correcting the prior invocation's failure to complete verification (which was blocked by the external model-provider auth error before tool execution). No mutating extend, no bridge, no `--force`, no `data/raw`, state, threshold/gate/cost/universe/clock-gate change; no manual commit (controller checkpoints).
+
+## Verification results (exact commands and outputs, this invocation, all executed)
+
+- `date -u +%s` → `1797648929` (2026-12-19T02:55:29Z); T-to-gate = 1797717600 - 1797648929 = 68670s (~19.1h)
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, EXIT=0, `GATE_REACHABLE=0` (T-68670s > controller heartbeat remaining 6848s; cutoff 2026-12-19T04:49:38Z precedes gate 22:00:00Z); state sha matches `0ea58e40…`; `data/raw` clean.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → `168 passed, 1 skipped in 28.38s`, PYTEST_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src` → `All checks passed!`, RUFF_EXIT=0
+- `bash -n scripts/post_gate_orchestrator.sh && bash -n scripts/pre_gate_check.sh` → BASH_SYNTAX_OK, EXIT=0
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → `SUMMARY sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/python research/verify_monday_extension_path.py` → `RESULT: PASS`, canonical state hash unchanged, canonical data/raw unchanged, MONDAY_EXIT=0
+- `git status --porcelain -- data/raw` → empty (DATA_RAW_EXIT=0); `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (matches expected baseline); untracked `tests/test_drift_persistence_report.py` only.
+
+## Files changed
+
+None (no source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change). No mutating extend; no bridge; no manual commit.
+
+## Unresolved blocker (temporal; not fixable in-session)
+
+1. Temporal: mutating gate 2026-12-19T22:00:00Z is unreachable — session cutoff ~04:49:38Z precedes it (T-68670s >> remaining budget). Mutating extend 493→494, `provider_digest_20261219.json`, and coverage audit n_attested>=3 must wait for a session at/after 2026-12-19T22:00:00Z, subject to the provider having finalized the 2026-12-19 bar.
+2. External: model-provider free-tier quota can reject invocation startup with exit 1 before tool execution; independent of repo state; needs provider quota/credit reset. Not a repository defect.
+3. The 20261218 handoff remains historically `Status: FAILED` (cmd4c failed before the fix existed in that cycle); this invocation does not rewrite history.
+
+## Corrective verification
+
+CORRECTIVE_VERIFICATION=PASS — focused verification suite succeeded (pytest 168 passed/1 skipped EXIT=0; ruff clean; drift OK sessions=493/9/9/0.5; monday path PASS; bash syntax OK; state sha matches; data/raw clean). Blockers are temporal (gate unreachable) and external (model provider quota), not verification failures.
