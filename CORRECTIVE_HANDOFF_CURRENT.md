@@ -3839,3 +3839,32 @@ At/after 2026-12-19T22:00:00Z in a new session (with provider quota available): 
 Files changed: `tests/test_post_gate_orchestrator.py` (+20/−1, unstaged for the controller checkpoint), `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (current-status block refreshed and this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit.
 
 CORRECTIVE_VERIFICATION=PASS — the previously red standalone test is green (70 passed in its file, 141 in the four-file focused suite, 173 in the cmd5 suite, 103/1 skipped in the handoff trio), ruff clean, and a fresh full read-only orchestrator is EXIT=0/cycle complete with all audits PASS. The only remaining blocker is the temporal gate (plus external provider quota), not a verification failure.
+
+---
+
+# Corrective invocation 299 (2026-12-19T05:12Z, this cycle) — fresh full pre-gate verification on the committed tree; gate still unreachable
+
+## Problem
+
+No repo defect. Entry worktree clean at HEAD `dd19b10` (controller checkpoint of session 298: `tests/test_post_gate_orchestrator.py` +20/−1 test fixture fix plus handoff docs are committed). Gate 2026-12-19T22:00:00Z is temporally unreachable in-session (controller cutoff 2026-12-19T10:44:59Z precedes it); no bridge, `provider_digest_20261219.json`, or `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` existed. Re-derived pre-gate evidence from the live committed tree rather than trusting prior claims.
+
+## Actions
+
+- Confirmed `dd19b10` contains the session-298 test fix (+20/−1) and the handoff documentation; `git status --porcelain` empty before and after verification.
+- Full read-only orchestrator: `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40… HANDOFF=/tmp/pre_gate_orchestrator_20261219_s299.md bash scripts/post_gate_orchestrator.sh --force --read-only` → EXIT=0/`cycle complete`. cmd5 173 passed; cmd7a/b data-cost inventory PASS (35 raw files, 180279 rows, 0 missing prices, crypto 8/8 digests); cmd7c 43 passed; cmd8 ruff clean; cmd8b drift OK (493/9/9/0.5); cmd8c coverage OVERALL PASS (attested=21); cmd8d reconciliation OVERALL PASS (attested=0); /tmp handoff `Status: OK` / `Mode: pre-gate verification (extend withheld — gate not released)`. Mutating steps 2/4/4b/4c skipped by design.
+- Dedicated regression file `tests/test_post_gate_orchestrator.py` → 70 passed in 22.02s, EXIT=0 (includes the session-298 cmd4c fixture fix; it is not in the orchestrator cmd5 PYTEST6 list).
+- `pre_gate_check.sh` with the committed epoch/sha → EXIT=0 `PRE-GATE OK` T-60725s, `GATE_REACHABLE=0` (controller cutoff 2026-12-19T10:44:59Z precedes gate 22:00:00Z; remaining budget 20224s < T-to-gate). State sha `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` unchanged (493 sessions, last_run=2026-12-18, nav=131189.64902767597).
+- `/tmp/kilo-venv/bin/ruff check src scripts tests/test_post_gate_orchestrator.py` → All checks passed!, EXIT=0; `bash -n` both gate scripts OK; `git status --porcelain -- data/raw` empty.
+
+## Files changed
+
+`NEXT_AGENT_TASK.md` (current-status header refreshed to 05:12Z and this section) and `CORRECTIVE_HANDOFF_CURRENT.md` (this section). `.kilo-runtime/worker-disposition.json` (runtime, ignored, not committed) updated to `verified` for supervisor review 0007 with the fresh evidence above. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+## Unresolved blocker (temporal + external, neither fixable in-session)
+
+1. Temporal: mutating gate 2026-12-19T22:00:00Z is unreachable — controller cutoff 2026-12-19T10:44:59Z precedes it (T-60725s >> remaining budget 20224s). Mutating extend 493→494, `provider_digest_20261219.json`, and the gate-active acceptance criteria must wait for a session at/after the gate, subject to the provider having finalized the 2026-12-19 bar.
+2. External: model-provider free-tier quota can reject invocation startup with exit 1 before tool execution; independent of repo state; needs provider quota/credit reset. Not a repository defect.
+
+## Next distinct investigation
+
+At/after 2026-12-19T22:00:00Z in a new session (with provider quota available): check for an existing bridge/OK handoff (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv` exists (recreate with the documented preflight recipe if the container is fresh — it is ephemeral), run **one** full `scripts/post_gate_orchestrator.sh` (no `--read-only`, no `--force`, no second bridge) to a log file (~8–12 min). Expect cmd4c PASS with install lines and handoff `Status: OK` / `Mode: full cycle (extend included)`. If cmd2 reports `sessions extended: 0` (2026-12-19 bar not finalized), do not force — record the no-op/blocked and retry/await; if the provider quota/signup error appears, restore provider quota, not repo. Do not re-run cmd4c in place.
