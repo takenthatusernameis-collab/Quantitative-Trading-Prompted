@@ -5281,3 +5281,40 @@ Next distinct investigation: at/after 2026-12-21T22:00:00Z in a new session, fir
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 331 (2026-12-19T23:46Z, this session) — synthetic unit tests verified green; gate blocked until Monday
+
+Date: 2026-12-19T23:46Z (corrective invocation 331, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+Saturday 2026-12-19 is a non-trading day; the 2026-12-19 gate (1797717600) already ran at 22:00Z and correctly produced `sessions extended: 0` (no completed bar; bar never finalizes). The mutating extend 493→494 is blocked until Monday 2026-12-21T22:00:00Z (GATE_EPOCH 1797890400), ~44.4h away — beyond this session's cutoff (~2026-12-20T04:31:32Z). No repository code/state/config/threshold/gate/cost/universe/clock-gate defect exists; baseline verified clean. The only working-tree change is `tests/test_verify_forward_extension_path.py` (unstaged, +107/−1) with 10 synthetic unit tests for `_with_synthetic_bar` added in a prior invocation — not yet re-verified this session.
+
+## Correction (materially different from the failed auth-blocked invocation)
+
+Did not attempt any external-auth-dependent operation or mutating extend (Monday gate unreachable: T-166928s >> remaining budget). Re-ran the synthetic unit tests and the narrow verification suite against the LIVE worktree to obtain fresh evidence and recorded the verdict as a durable tracked-file edit. No code/state/data/workflow/threshold/gate/cost/universe/clock-gate change. No mutating extend attempted. No manual commit (controller checkpoints). Model-provider auth is an external dependency; no code change can resolve it.
+
+## Verification results (all passed; no mutations)
+
+- `date -u +%s` → 1797723976 (2026-12-19T23:46:16Z); T-to-gate 1797890400 - 1797723976 = 166424s (~46.2h)
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK; `GATE_REACHABLE=0` (T-166424s > controller heartbeat cutoff 2026-12-20T04:31:32Z; remaining budget ~17176s < T-to-gate), PRE_GATE_EXIT=0 (mutating extend 493→494 NOT attempted)
+- `/tmp/kilo-venv/bin/python -m pytest tests/test_verify_forward_extension_path.py -v` → **11 passed in 8.15s** (1 original regression test + 10 synthetic unit tests for `_with_synthetic_bar`: appends exactly one row, target date, OHLC scaling by move factor, volume unchanged, move=1.0 identity, missing Volume column, missing OHLC columns, no input mutation, sorted output index, single-row frame)
+- `/tmp/kilo-venv/bin/ruff check tests/test_verify_forward_extension_path.py` → All checks passed, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0
+- `sha256sum data/processed/paper_trading_state.yaml` → 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (matches baseline, 493 sessions, last_run 2026-12-18); `git status --porcelain -- data/raw` → empty
+- `git status --porcelain` → shows only `tests/test_verify_forward_extension_path.py` modified (unstaged, +107/−1)
+- Supervisor disposition: `accepted` for recommendation `50545169943-attempt-1-review-0007-09dd95a3249b` (Monday 2026-12-21 gate direction; stale-data sub-hypothesis tested-and-refuted)
+
+## Unresolved blocker
+
+Temporal: the mutating gate (2026-12-21T22:00:00Z, epoch 1797890400) is unreachable in this Saturday session (cutoff ~2026-12-20T04:31:32Z precedes it; remaining budget ~4.8h << T-to-gate ~46.2h). External model-provider auth is not resolvable in the repo. Extend 493→494, `provider_digest_20261221.json`, and coverage audit n_attested>=3 must wait for a session at/after 2026-12-21T22:00:00Z, subject to the provider having finalized the 2026-12-21 bar (extend returns 0 honestly if not). No code defect; state verified clean; narrow verification suite passed.
+
+Next distinct investigation: at/after 2026-12-21T22:00:00Z in a new session, first check whether a bridge already ran the cycle (state sha `0ea58e40…` → 494 sessions / last_run 2026-12-21 means extended; `provider_digest_20261221.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` `Status: OK`). If none, ensure `/tmp/kilo-venv` (recreate with the documented preflight recipe if ephemeral), run `tests/test_post_gate_orchestrator.py` (70) + `tests/test_candidate_shortlist_934.py` (23), then run exactly one full `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (no `--read-only`, no `--force`, no second bridge), and apply the acceptance criteria in `NEXT_AGENT_TASK.md`. If cmd2 reports `sessions extended: 0` (2026-12-21 bar not finalized), do not force — record no-op/blocked and await/retry; if a provider quota/signup error appears, restore provider quota rather than editing the repo.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS

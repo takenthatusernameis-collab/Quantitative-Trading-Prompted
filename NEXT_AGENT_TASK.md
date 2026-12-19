@@ -17,6 +17,14 @@
 - **Fresh full verification (2026-12-19T22:52Z, HEAD e54c2d4, worktree clean):** gate-critical pytest (10 files incl. `test_post_gate_orchestrator.py` 70 and `test_candidate_shortlist_934.py` 23) → **309 passed in 198.40s EXIT=0**; `drift_invariant_check.py` → `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5` EXIT=0; coverage `--extend-before 2026-11-30` → `OVERALL: PASS (493/466/27, attested=21)`; reconciliation → `OVERALL: PASS (attested=0, window 2025-01-02..2026-12-18)`; `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` unchanged (493, last_run 2026-12-18); `git status --porcelain` empty; no `provider_digest_20261219.json`; no bridge/orchestrator processes.
 - **Supervisor rec 0006 disposition:** `accepted` in `.kilo-runtime/worker-disposition.json` (id `50545169943-attempt-1-review-0006-e7fd250574c2`), with the stale-data sub-hypothesis recorded as tested-and-refuted and the Monday gate as the next actionable target.
 
+## Fresh confirmation — 2026-12-19T23:46Z (this invocation; supersedes the 22:52Z block)
+
+- Verified `tests/test_verify_forward_extension_path.py`: 11 passed in 8.15s (original regression test + 10 synthetic unit tests for `_with_synthetic_bar`: appends exactly one row, target date, OHLC scaling by move factor, volume unchanged, move=1.0 identity, missing Volume column, missing OHLC columns, no input mutation, sorted output index, single-row frame); `ruff check` clean.
+- State sha unchanged: `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (493 sessions, last_run 2026-12-18); NAV unchanged `131189.64902767597`.
+- Unstaged working-tree change: `tests/test_verify_forward_extension_path.py` (+107/−1) only — synthetic unit tests added in prior invocation; verified green this session.
+- Supervisor disposition: `accepted` for recommendation `50545169943-attempt-1-review-0007-09dd95a3249b` (Monday 2026-12-21 gate direction; stale-data sub-hypothesis tested-and-refuted).
+- Mutating extend 493→494 remains blocked: Saturday market closed, no bar finalizes until Monday 2026-12-21T22:00:00Z (GATE_EPOCH 1797890400), ~44.4h away — beyond session cutoff.
+
 ## Current status — 2026-12-19T18:45Z (bridge pre-positioning; supersedes the 16:06Z header above)
 
 - Invocation 522 exited 1 with an external model-provider auth/signup prompt before tool execution (`kilo-session-3-recovery-522.log`, 293 bytes) — not a repository defect.

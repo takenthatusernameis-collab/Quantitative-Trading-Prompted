@@ -24,10 +24,13 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pandas as pd
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+import research.verify_forward_extension_path as mod
 
 SCRIPT = ROOT / "research" / "verify_forward_extension_path.py"
 STATE_PATH = ROOT / "data" / "processed" / "paper_trading_state.yaml"
@@ -79,3 +82,106 @@ def test_verify_forward_extension_path_passes_and_is_side_effect_free() -> None:
     state_after, raw_after = _hashes()
     assert state_after == state_before, "canonical paper_trading_state.yaml changed"
     assert raw_after == raw_before, "canonical data/raw cache changed"
+
+
+# --- Synthetic unit tests for _with_synthetic_bar (no canonical cache/state read or write) ---
+
+
+def _synthetic_frame() -> pd.DataFrame:
+    idx = pd.DatetimeIndex(
+        ["2026-12-08 00:00:00+00:00", "2026-12-09 00:00:00+00:00"]
+    )
+    return pd.DataFrame(
+        {
+            "Open": [100.0, 101.0],
+            "High": [102.0, 103.0],
+            "Low": [99.0, 100.0],
+            "Close": [100.5, 101.5],
+            "Volume": [1000.0, 2000.0],
+        },
+        index=idx,
+    )
+
+
+def test_with_synthetic_bar_appends_exactly_one_row():
+    frame = _synthetic_frame()
+    out = mod._with_synthetic_bar(frame, "2026-12-10", 1.005)
+    assert len(out) == len(frame) + 1
+
+
+def test_with_synthetic_bar_appended_row_has_target_date():
+    frame = _synthetic_frame()
+    out = mod._with_synthetic_bar(frame, "2026-12-10", 1.005)
+    assert out.index[-1] == pd.Timestamp("2026-12-10 00:00:00+00:00")
+
+
+def test_with_synthetic_bar_scales_ohlc_by_move():
+    frame = _synthetic_frame()
+    out = mod._with_synthetic_bar(frame, "2026-12-10", 1.005)
+    last = frame.iloc[-1]
+    fwd = out.iloc[-1]
+    assert fwd["Open"] == pytest.approx(last["Open"] * 1.005)
+    assert fwd["High"] == pytest.approx(last["High"] * 1.005)
+    assert fwd["Low"] == pytest.approx(last["Low"] * 1.005)
+    assert fwd["Close"] == pytest.approx(last["Close"] * 1.005)
+
+
+def test_with_synthetic_bar_leaves_volume_unchanged():
+    frame = _synthetic_frame()
+    out = mod._with_synthetic_bar(frame, "2026-12-10", 1.005)
+    last = frame.iloc[-1]
+    fwd = out.iloc[-1]
+    assert fwd["Volume"] == last["Volume"]
+
+
+def test_with_synthetic_bar_move_one_leaves_values_unchanged():
+    frame = _synthetic_frame()
+    out = mod._with_synthetic_bar(frame, "2026-12-10", 1.0)
+    last = frame.iloc[-1]
+    fwd = out.iloc[-1]
+    assert fwd["Open"] == last["Open"]
+    assert fwd["High"] == last["High"]
+    assert fwd["Low"] == last["Low"]
+    assert fwd["Close"] == last["Close"]
+    assert fwd["Volume"] == last["Volume"]
+
+
+def test_with_synthetic_bar_missing_volume_does_not_raise():
+    frame = _synthetic_frame().drop(columns=["Volume"])
+    out = mod._with_synthetic_bar(frame, "2026-12-10", 1.005)
+    assert len(out) == len(frame) + 1
+    assert "Volume" not in out.columns
+
+
+def test_with_synthetic_bar_missing_ohlc_columns_scales_present_only():
+    frame = pd.DataFrame(
+        {"Open": [100.0, 101.0], "Close": [100.5, 101.5]},
+        index=pd.DatetimeIndex(
+            ["2026-12-08 00:00:00+00:00", "2026-12-09 00:00:00+00:00"]
+        ),
+    )
+    out = mod._with_synthetic_bar(frame, "2026-12-10", 2.0)
+    last = frame.iloc[-1]
+    fwd = out.iloc[-1]
+    assert fwd["Open"] == pytest.approx(last["Open"] * 2.0)
+    assert fwd["Close"] == pytest.approx(last["Close"] * 2.0)
+
+
+def test_with_synthetic_bar_does_not_mutate_input():
+    frame = _synthetic_frame()
+    before = frame.copy()
+    mod._with_synthetic_bar(frame, "2026-12-10", 1.005)
+    pd.testing.assert_frame_equal(frame, before)
+
+
+def test_with_synthetic_bar_output_index_is_sorted():
+    frame = _synthetic_frame()
+    out = mod._with_synthetic_bar(frame, "2026-12-10", 1.005)
+    assert out.index.is_monotonic_increasing
+
+
+def test_with_synthetic_bar_single_row_frame():
+    frame = _synthetic_frame().iloc[[-1]]
+    out = mod._with_synthetic_bar(frame, "2026-12-10", 1.005)
+    assert len(out) == 2
+    assert out.index[-1] == pd.Timestamp("2026-12-10 00:00:00+00:00")
