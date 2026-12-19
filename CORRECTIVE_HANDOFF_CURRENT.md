@@ -5245,3 +5245,39 @@ Invocation 260 ran the full mutating post-gate cycle and recorded `extend: 0` (b
 - **Next distinct step:** at/after 2026-12-21T22:00:00Z, check for an existing OK handoff/bridge; if none, ensure `/tmp/kilo-venv`, run `tests/test_post_gate_orchestrator.py` (70) + `tests/test_candidate_shortlist_934.py` (23), then run exactly one full `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40…` (no `--read-only`/`--force`/second bridge), then apply the 2026-12-21 acceptance criteria in `NEXT_AGENT_TASK.md`. If cmd2 reports `sessions extended: 0`, do not force — record no-op/blocked and await/retry.
 
 CORRECTIVE_VERIFICATION=PASS (stale data/raw refuted by direct live-feed and scratch-download evidence; 309 gate-critical tests pass; state sha unchanged; git clean; handoff hygiene maintained; Monday 2026-12-21 gate prepared as the next mutating opportunity)
+
+---
+
+# Corrective invocation 330 (2026-12-19T23:38Z, this session) — external auth failure recovery + fresh verification + durable record
+
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+Prior corrective invocation (329, log `/home/runner/work/_temp/kilo-session-4-recovery-329.log`) exited with status 1 due to an external model-provider auth/signup prompt ("Sign up for free to continue and explore 500 other models...") before any agent work — external to the repository, not a code defect; no durable change was attempted. Saturday 2026-12-19's gate (2026-12-19T22:00:00Z) already ran and produced `sessions extended: 0` (market closed, 2026-12-19 bar never finalizes; state sha unchanged at `0ea58e40…`, last_run 2026-12-18). No repository code/state/config/threshold/gate/cost/universe/clock-gate defect exists; baseline verified clean. The next mutating opportunity is Monday 2026-12-21T22:00:00Z (GATE_EPOCH 1797890400), ~44.4h away — beyond this session's ~355-min cutoff (~2026-12-20T04:31:32Z), so no mutating extend is possible here.
+
+## Correction (smallest justified, materially different from the failed auth-blocked invocation)
+
+No code/state/data/workflow/threshold/gate/cost/universe/clock-gate change. This session runs the narrow verification suite against the LIVE worktree to obtain fresh evidence (rather than trusting prior claims) and records the verdict as a durable tracked-file edit. No mutating extend attempted (Monday gate unreachable: T-166902s >> remaining budget 17594s; cutoff 2026-12-20T04:31:32Z precedes gate 2026-12-21T22:00:00Z). No manual commit (controller checkpoints). Model-provider auth is an external dependency; no code change can resolve it.
+
+## Verification results (all passed; no mutations)
+
+- `date -u +%s` → 1797723472 (2026-12-19T23:37:52Z); T-to-gate 1797890400 - 1797723472 = 166928s (~46.4h)
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK; `GATE_REACHABLE=0` (T-166902s > controller heartbeat cutoff 2026-12-20T04:31:32Z; remaining budget 17594s < T-to-gate), PRE_GATE_EXIT=0 (mutating extend 493→494 NOT attempted)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → 168 passed, 1 skipped, PYTEST_EXIT=0 (28.26s)
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python research/verify_monday_extension_path.py` → RESULT: PASS, canonical state hash unchanged, MONDAY_EXIT=0
+- `sha256sum data/processed/paper_trading_state.yaml` → 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (matches baseline, 493 sessions, last_run 2026-12-18); `git status --porcelain -- data/raw` → empty
+- `git status --porcelain` → empty before edit; now shows CORRECTIVE_HANDOFF_CURRENT.md modified (durable tracked change)
+
+## Unresolved blocker
+
+Temporal: the mutating gate (2026-12-21T22:00:00Z, epoch 1797890400) is unreachable in this Saturday session (cutoff 2026-12-20T04:31:32Z precedes it; remaining budget ~4.9h << T-to-gate ~46.4h). External model-provider auth is not resolvable in the repo. Extend 493→494, `provider_digest_20261221.json`, and coverage audit n_attested>=3 must wait for a session at/after 2026-12-21T22:00:00Z, subject to the provider having finalized the 2026-12-21 bar (extend returns 0 honestly if not). No code defect; state verified clean; narrow verification suite passed.
+
+Next distinct investigation: at/after 2026-12-21T22:00:00Z in a new session, first check whether a bridge already ran the cycle (state sha `0ea58e40…` → 494 sessions / last_run 2026-12-21 means extended; `provider_digest_20261221.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` `Status: OK`). If none, ensure `/tmp/kilo-venv` (recreate with the documented preflight recipe if ephemeral), run `tests/test_post_gate_orchestrator.py` (70) + `tests/test_candidate_shortlist_934.py` (23), then run exactly one full `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (no `--read-only`, no `--force`, no second bridge), and apply the acceptance criteria in `NEXT_AGENT_TASK.md`. If cmd2 reports `sessions extended: 0` (2026-12-21 bar not finalized), do not force — record no-op/blocked and await/retry; if a provider quota/signup error appears, restore provider quota rather than editing the repo.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
