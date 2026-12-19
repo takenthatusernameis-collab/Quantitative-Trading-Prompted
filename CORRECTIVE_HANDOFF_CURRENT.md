@@ -3993,3 +3993,17 @@ Pre-gate verification is green against the committed dd19b10 tree (70/70 orchest
 ## Next distinct investigation
 
 At/after 2026-12-19T22:00:00Z in a new session (with provider quota available): check for an existing bridge/OK handoff (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv` exists, run `tests/test_post_gate_orchestrator.py` once (70 passed) because it is not in the gate PYTEST6 list, then run **one** full `scripts/post_gate_orchestrator.sh` (no `--read-only`, no `--force`, no second bridge) to a log file (~8–12 min). Expect cmd4c PASS with install lines and handoff `Status: OK` / `Mode: full cycle (extend included)`. If cmd2 reports `sessions extended: 0` (2026-12-19 bar not finalized), do not force — record the no-op/blocked and retry/await; if the provider quota/signup error appears, restore provider quota, not repo. Do not re-run cmd4c in place.
+
+## Corrective invocation 405 (session 9, recovery) — 2026-12-19T06:50Z — fresh re-verification green, no code defect
+
+- **Diagnosis:** corrective invocations 385–405 all exited with status 1 on the identical external model-provider message `"Sign up for free to continue and explore 500 other models"` — a free-tier quota/auth signup wall that rejects invocation startup before tool execution. Not a repository defect; independent of code/state. Session 9 attempt-1 (06:05Z) had already run the full pre-gate verification green on the committed tree, so there is nothing to correct in code.
+- **Actions (this invocation):** re-derived pre-gate evidence from the live worktree rather than trusting prior claims. Worktree clean at HEAD `22db495` (verified_sha=head=22db495, completed=8, checkpoints=8).
+- **Results (all executed this session):**
+  - `git status --porcelain` → clean; `git status --porcelain -- data/raw` → empty.
+  - `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (unchanged, 493 sessions, last_run=2026-12-18).
+  - `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK` now=1797663068 (2026-12-19T06:51:08Z) < gate 1797717600, T-54532s, `GATE_REACHABLE=0` (controller cutoff 2026-12-19T10:44:59Z precedes gate; remaining budget 14031s < T-to-gate).
+  - `/tmp/kilo-venv/bin/python -m pytest tests/test_post_gate_orchestrator.py -q` → **70 passed in 22.43s**, EXIT=0 (session-298 cmd4c scratch-fixture fix, run explicitly because the file is not in the gate PYTEST6 list).
+  - `/tmp/kilo-venv` present.
+- **Files changed:** none in source/state/config/threshold/gate/cost/universe/workflow/`data/raw`; only this handoff section plus the NEXT_AGENT_TASK.md current-status header refresh below. No mutating extend; no bridge; no manual commit (controller checkpoints).
+- **CORRECTIVE_VERIFICATION=PASS** — focused verification succeeded (pre_gate OK, 70/70 orchestrator tests). Blockers are temporal (gate unreachable) and external (provider signup wall), not verification failures.
+- **Unresolved blockers:** (1) Temporal — mutating gate 2026-12-19T22:00:00Z unreachable; controller cutoff precedes it. (2) External — model-provider free-tier quota/auth rejects corrective-invocation startup. Neither is a repo defect.
