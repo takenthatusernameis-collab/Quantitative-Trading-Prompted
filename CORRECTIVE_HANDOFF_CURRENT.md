@@ -4385,3 +4385,25 @@ Focused verification succeeded (pre-gate OK temporal-only, ruff clean, drift OK,
 1. External: model-provider free-tier quota/auth rejects invocation startup with exit 1 before tool execution. Independent of repo state; needs provider quota/credit reset. Not a repository defect.
 2. Temporal: mutating gate 2026-12-19T22:00:00Z is unreachable — controller cutoff 16:40:34Z precedes it. Mutating extend 493→494, `provider_digest_20261219.json`, and gate-active acceptance criteria await a session at/after the gate.
 3. The 20261218 handoff remains historically FAILED (cmd4c 2026-12-18; root cause corrected, not rewritten).
+
+## Invoking session (2026-12-19T11:56Z, corrective invocation 167) — full committed-tree verification green; gate temporally unreachable; no new defect
+
+Entry: worktree clean at HEAD `67097c7` (controller checkpoint; 95181e7/8eafa6d doc-only; 7dc1d37 contains the durable common-inception 2043→2048 report regeneration; 89680f3 contains candidate_shortlist 2043→2048). `/tmp/kilo-venv/bin/python` present. `.kilo-runtime/` holds only `worker-disposition.json` (no current-supervisor-recommendation.json for run 50471186652).
+
+Problem: no gate-blocking defect found. Re-derived from the live committed tree: both prior stale-count artifacts (candidate_shortlist 2043→2048 in 89680f3; common_inception 2043→2048 in 7dc1d37) are durable and reproducible. The mutating gate 2026-12-19T22:00:00Z is temporally unreachable (controller cutoff 2026-12-19T16:40:34Z precedes it). Deliberately did NOT re-run the partial full-suite exploration (session 26 found no further stale counts) and did NOT mutate pre-gate.
+
+Verified (all executed this invocation, all EXIT=0):
+- Full gate PYTEST6+PYTEST7 plus focused suites in one run: **309 passed in 193.35s** (PYTEST6 173 + PYTEST7 43 + orchestrator 70 + candidate_shortlist 23).
+- `ruff check src scripts tests/test_post_gate_orchestrator.py` → All checks passed.
+- `research/drift_invariant_check.py` → sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0.
+- `research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → OVERALL: PASS (493/466/27, attested=21), COV_EXIT=0.
+- `research/paper_trading_artifact_reconciliation_audit.py` → OVERALL: PASS (attested=0, window 2025-01-02..2026-12-18), REC_EXIT=0.
+- `pre_gate_check.sh` (GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40…) → EXIT=0 PRE-GATE OK now=1797681310 (11:55:10Z) T-36290s, GATE_REACHABLE=0 (cutoff 16:40:34Z precedes gate; budget 17124s < T-to-gate), STOP.
+- State sha 0ea58e40… unchanged (493 sessions, last_run=2026-12-18, nav=131189.64902767597); `git status --porcelain` empty; `-- data/raw` empty; no provider_digest_20261219.json / CORRECTIVE_HANDOFF_POSTGATE_20261219.md (no bridge ran); /tmp/kilo-venv/bin/python present.
+- Common-inception committed report re-read: data_files 2048 / config_files 19, count check pass:true, all structural checks pass:true (fix durable in 7dc1d37).
+
+Durability: this verification section and this handoff. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints). The two stale-count fixes (89680f3, 7dc1d37) are committed and green.
+
+Unresolved/limits: gate 2026-12-19T22:00:00Z remains temporally unreachable (cutoff 16:40:34Z precedes it); mutating steps 2/4/4b/4c not runtime-exercised pre-gate by design (covered by the 309-green suite including the cmd4c fixture fix); the 20261218 handoff remains historically FAILED. The gate-active mutating cycle was NOT run and is not claimed verified.
+
+Next distinct step: at/after 2026-12-19T22:00:00Z, per the Gate-active runbook in NEXT_AGENT_TASK.md — check for an existing OK handoff/bridge; if none, ensure /tmp/kilo-venv, run exactly one full `scripts/post_gate_orchestrator.sh` with explicit GATE_EPOCH=1797717600 (no --read-only/--force/second bridge), then apply acceptance criteria (extend 493→494, idempotent re-extend 0/0/sha unchanged, provider_digest valid, handoff Status: OK, drift 494/9/9/0.5, coverage attested>=3, reconciliation PASS, ruff clean, git data/raw clean, focused pytest green). If cmd2 reports `sessions extended: 0`, do NOT force — record no-op/blocked and await/retry; if provider quota/signup error, restore quota rather than editing repo.
