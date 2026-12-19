@@ -3393,5 +3393,37 @@ Unresolved blocker: None. All acceptance criteria met.
 
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). The mutating cycle (orchestrator) wrote `data/processed/paper_trading_state.yaml`, `provider_digest_20261218.json`, and regenerated research artifacts; `data/raw` clean. No manual commit (controller checkpoints).
 
+---
+
+# Corrective invocation 240 (2026-12-19T01:18Z, session 5 recovery) — fresh independent verification; gate unreachable in-session; no code defect; durable tracked-file record
+
+## Problem
+
+Prior corrective invocation (239, log `/home/runner/work/_temp/kilo-session-5-recovery-239.log`) ran `pre_gate_check.sh` and concluded `GATE_REACHABLE=0` but wrote its handoff only to `/tmp/CORRECTIVE_HANDOFF_INVOCATION_239.md` — a non-tracked file outside the repository — producing no durable project change. Repeating that `/tmp`-only approach unchanged would repeat the failed pattern. The gate (2026-12-19T22:00:00Z, epoch 1797717600) is unreachable in-session (T-74468s ≈ 20.7h > heartbeat budget 12789s, cutoff 2026-12-19T04:49:38Z), so no mutating extend 493→494 is possible. There is no code defect: the working tree is clean, `ruff check src` passes, `bash -n` both gate scripts pass, and the state sha matches the committed baseline.
+
+## Correction (smallest justified, materially different)
+
+Did not attempt any mutating extend or gate-dependent operation (structurally unreachable before gate release). Instead, ran independent fresh verification against the live worktree (not trusting prior claims) and recorded this verdict as a durable tracked-file edit: this `CORRECTIVE_HANDOFF_CURRENT.md` section. No source/state/data/workflow/threshold/gate/cost/universe/clock-gate change; no mutating extend attempted (gate unreachable); no manual commit (controller checkpoints).
+
+## Verification results (exact commands and outputs, this invocation, all executed)
+
+- `date -u +%s` → 1797643132 (2026-12-19T01:18:52Z); T-to-gate = 74468s (~20.7h)
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, EXIT=0, `GATE_REACHABLE=0` (T-74468s > heartbeat budget 12789s; cutoff 2026-12-19T04:49:38Z precedes gate 22:00:00Z); state sha matches; `data/raw` clean.
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed, RUFF_EXIT=0
+- `bash -n scripts/post_gate_orchestrator.sh` → POST_GATE_BASH_OK; `bash -n scripts/pre_gate_check.sh` → PRE_GATE_BASH_OK
+- `git status --porcelain` → GIT_CLEAN=1 (no uncommitted changes)
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (matches baseline)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → 168 passed, 1 skipped, PYTEST_EXIT=0 (29.64s)
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/python research/verify_monday_extension_path.py` → RESULT: PASS, canonical state hash unchanged, MONDAY_EXIT=0
+
+## Unresolved blocker (temporal, unchanged)
+
+The mutating gate (2026-12-19T22:00:00Z, epoch 1797717600) is unreachable in this session (session cutoff 2026-12-19T04:49:38Z precedes it; T-74468s > heartbeat budget 12789s). Mutating extend 493→494, `provider_digest_20261219.json`, and coverage audit n_attested>=3 must wait for a session at/after 2026-12-19T22:00:00Z, subject to the provider having finalized the 2026-12-19 bar. No code defect; state verified clean; focused verification passed. Next distinct investigation: at/after the gate in a new session, re-run `scripts/pre_gate_check.sh` to confirm `GATE_REACHABLE=1`; first check whether a bridge already ran the cycle (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if not, run `scripts/post_gate_orchestrator.sh` in the background to a log file (~8–12 min; idempotent rerun if cmd4c FAILs only on the extend cycle).
+
+## Files changed
+
+`CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit (controller checkpoints).
+
 CORRECTIVE_VERIFICATION=PASS
 ---
