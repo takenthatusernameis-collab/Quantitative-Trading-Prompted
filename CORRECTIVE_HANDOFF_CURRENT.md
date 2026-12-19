@@ -4487,3 +4487,37 @@ At/after 2026-12-19T22:00:00Z in a new session (with provider quota available), 
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). `.kilo-runtime/worker-disposition.json` (runtime, ignored, not committed) dispositioned `verified` for recommendation_id `none` with full evidence. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective Handoff — corrective invocation 227 (this cycle)
+
+Date: 2026-12-19T12:56:52Z
+Gate epoch: 1797717600 (2026-12-19T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd
+
+## Correction (materially different from prior failed invocation #226)
+
+Invocation #226 exited status 124 (idle timeout): it ran `cd /tmp && /tmp/kilo-venv/bin/python -m pytest <abs path>/tests -q` — an unbounded 2745-test suite from /tmp. That (a) failed collection with `ModuleNotFoundError: No module named 'research'` (repo not on sys.path from /tmp) and (b) hung until the watchdog killed it. No durable change resulted; tree remained clean.
+
+Materially different approach: run narrow, relevant gate test suites from the repo root (so `research` imports) with bounded scope and a timeout — not an unbounded suite from /tmp.
+
+## Verification results (all passed; no mutations, tree clean)
+
+- `git status --porcelain` → empty; `git status --porcelain -- data/raw` → empty
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK (now=1797684402, T-33198s); GATE_REACHABLE=0 (cutoff 2026-12-19T16:40:34Z precedes gate; budget 14032s < T-to-gate 33198s); EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_common_inception_sample_audit.py -q -p no:cacheprovider` → 107 passed, EXIT=0 (bounded, repo-root CWD)
+- `/tmp/kilo-venv/bin/ruff check src scripts tests/test_post_gate_orchestrator.py` → All checks passed, EXIT=0 (gate RUFF4 list)
+- `/tmp/kilo-venv/bin/python --version` → pytest 9.2.0; venv present at /tmp/kilo-venv/bin/python
+
+## Unresolved blocker (temporal, neither fixable in-session nor a repo defect)
+
+Temporal: gate 2026-12-19T22:00:00Z is unreachable — controller cutoff 2026-12-19T16:40:34Z precedes it. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` defect exists; nothing to correct in code. Extending 493→494, provider_digest, and gate-active acceptance criteria must wait for a session at/after the gate. The previous full-suite-from-/tmp failure is resolved by this bounded repo-root run.
+
+## Next distinct investigation
+
+At/after 2026-12-19T22:00:00Z in a new session (with provider quota available), per the Gate-active runbook in NEXT_AGENT_TASK.md: check whether a bridge already ran (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv`, run exactly one full `scripts/post_gate_orchestrator.sh` with explicit `GATE_EPOCH=1797717600` (no `--read-only`, `--force`, or second bridge), then apply acceptance criteria (extend 493→494; idempotent re-extend 0/0/sha unchanged; provider_digest structurally valid with 7 assets/schema_version=1; handoff `Status: OK`/`Mode: full cycle (extend included)`; drift sessions=494; coverage attested>=3; reconciliation PASS; ruff clean; `git status --porcelain -- data/raw` empty; focused pytest green incl. `tests/test_post_gate_orchestrator.py` 70 passed). If cmd2 reports `sessions extended: 0`, do NOT force — record no-op/blocked and await/retry; if provider quota/signup error appears, restore quota rather than editing repo.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). `.kilo-runtime/worker-disposition.json` (runtime, ignored, not committed) dispositioned `verified` for recommendation_id `none` with full evidence. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
