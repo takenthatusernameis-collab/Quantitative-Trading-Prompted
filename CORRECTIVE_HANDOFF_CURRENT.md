@@ -4407,3 +4407,41 @@ Durability: this verification section and this handoff. No source/state/config/t
 Unresolved/limits: gate 2026-12-19T22:00:00Z remains temporally unreachable (cutoff 16:40:34Z precedes it); mutating steps 2/4/4b/4c not runtime-exercised pre-gate by design (covered by the 309-green suite including the cmd4c fixture fix); the 20261218 handoff remains historically FAILED. The gate-active mutating cycle was NOT run and is not claimed verified.
 
 Next distinct step: at/after 2026-12-19T22:00:00Z, per the Gate-active runbook in NEXT_AGENT_TASK.md — check for an existing OK handoff/bridge; if none, ensure /tmp/kilo-venv, run exactly one full `scripts/post_gate_orchestrator.sh` with explicit GATE_EPOCH=1797717600 (no --read-only/--force/second bridge), then apply acceptance criteria (extend 493→494, idempotent re-extend 0/0/sha unchanged, provider_digest valid, handoff Status: OK, drift 494/9/9/0.5, coverage attested>=3, reconciliation PASS, ruff clean, git data/raw clean, focused pytest green). If cmd2 reports `sessions extended: 0`, do NOT force — record no-op/blocked and await/retry; if provider quota/signup error, restore quota rather than editing repo.
+
+---
+
+# Corrective invocation 168 (2026-12-19T12:02Z, this cycle) — pre-gate re-confirmation green; mutating gate temporally unreachable
+
+Date: 2026-12-19T12:02:15Z (corrective invocation 168, this cycle)
+Gate epoch: 1797717600 (2026-12-19T22:00:00Z) — NOT RELEASED
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run_date=2026-12-18)
+
+## Problem
+
+No repo defect to correct. Prior corrective invocation (167 at 2026-12-19T11:56Z) ran the full committed-tree verification suite (309 passed, ruff clean, drift OK, coverage/reconciliation PASS) and confirmed the mutating gate 2026-12-19T22:00:00Z is temporally unreachable (controller cutoff 2026-12-19T16:40:34Z precedes it). Repeating the full 309-test suite unchanged would repeat an already-verified result with no new evidence; the mutating extend 493→494 cannot run before gate release and no bridge is running. `.kilo-runtime/` holds only worker-disposition.json — no current-supervisor-recommendation.json exists for run 50471186652, so there is no recommendation to accept or reject.
+
+## Correction (smallest justified)
+
+Did not attempt any mutating extend, bridge, or source/state/config/threshold/gate/cost/universe/clock-gate/workflow change. Re-ran only the cheap pre_gate_check cheap path against the live worktree for fresh evidence — confirms PRE-GATE OK, state sha matches, data/raw clean, GATE_REACHABLE=0 (T-35865s > remaining budget ~16699s; cutoff precedes gate). Records this fresh temporal verdict as a durable tracked-file edit (this CORRECTIVE_HANDOFF_CURRENT.md section plus the NEXT_AGENT_TASK.md Current-status block refresh). No manual commit (controller checkpoints); `data/raw` untouched; no mutating extend; no bridge.
+
+## Verification commands and outputs (all executed this invocation)
+
+- `date -u +%s` → 1797681694 (2026-12-19T12:01:34Z); T-to-gate = 1797717600 − 1797681694 = 35906s (~9.97h)
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK: now=1797681735 (2026-12-19T12:02:15Z) < gate 1797717600 (2026-12-19T22:00:00Z); T-35865s remaining; state sha256 matches; data/raw clean; STOP — do not re-run the cycle. `GATE_REACHABLE=0`: T-35865s > controller heartbeat remaining budget 16699s, cutoff 2026-12-19T16:40:34Z precedes gate 2026-12-19T22:00:00Z. PRE_GATE_EXIT=0.
+- `git status --porcelain` → empty; `git status --porcelain -- data/raw` → empty.
+- `sha256sum data/processed/paper_trading_state.yaml` → 0ea58e40… (matches baseline, 493 sessions, last_run=2026-12-18).
+- Prior session-167 evidence still valid (tree unchanged at HEAD e0255ae): full gate PYTEST6+PYTEST7 plus focused suites 309 passed in 193.35s; ruff clean; drift sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5 DRIFT_EXIT=0; coverage OVERALL: PASS (493/466/27, attested=21); reconciliation OVERALL: PASS (attested=0); no provider_digest_20261219.json / CORRECTIVE_HANDOFF_POSTGATE_20261219.md (no bridge ran); /tmp/kilo-venv/bin/python present.
+
+## Unresolved blocker (temporal + external, neither fixable in-session)
+
+1. Temporal: mutating gate 2026-12-19T22:00:00Z is unreachable — controller cutoff 2026-12-19T16:40:34Z precedes it (T-35865s >> remaining budget ~16699s). Extending 493→494, `provider_digest_20261219.json`, and gate-active acceptance criteria must wait for a session at/after the gate.
+2. External: model-provider free-tier quota/auth can reject invocation startup with exit 1 before tool execution; independent of repo state; needs provider quota/credit reset. Not a repository defect; no code change can resolve it.
+3. The 20261218 handoff remains historically FAILED (cmd4c 2026-12-18; root cause corrected, not rewritten).
+
+## Next distinct investigation
+
+At/after 2026-12-19T22:00:00Z in a new session (with provider quota available), per the Gate-active runbook in NEXT_AGENT_TASK.md: check whether a bridge already ran (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv`, run exactly one full `scripts/post_gate_orchestrator.sh` with explicit `GATE_EPOCH=1797717600` (no `--read-only`, `--force`, or second bridge), then apply acceptance criteria (extend 493→494; idempotent re-extend 0/0/sha unchanged; provider_digest structurally valid with 7 assets/schema_version=1; handoff `Status: OK`/`Mode: full cycle (extend included)`; drift sessions=494; coverage attested>=3; reconciliation PASS; ruff clean; `git status --porcelain -- data/raw` empty; focused pytest green incl. `tests/test_post_gate_orchestrator.py` 70 passed). If cmd2 reports `sessions extended: 0`, do NOT force — record no-op/blocked and await/retry; if provider quota/signup error appears, restore quota rather than editing repo.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (Current-status block + Fresh full-tree verification block refreshed to 12:02Z / HEAD e0255ae / T-35865s). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
