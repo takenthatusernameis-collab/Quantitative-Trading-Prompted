@@ -165,6 +165,78 @@ def test_apply_overlay_returns_metrics_dict() -> None:
 
 
 # ---------------------------------------------------------------------------
+# Edge cases for _apply_overlay
+# ---------------------------------------------------------------------------
+
+
+def test_apply_overlay_single_row_does_not_crash() -> None:
+    asset_ret = _make_asset_ret(n=1, vol=0.005)
+    weights = _equal_weights(asset_ret.index)
+    combined, net_ret, metrics = cycle6._apply_overlay(asset_ret, weights)
+    assert len(combined) == 1
+    assert len(net_ret) == 1
+    assert set(metrics) >= {
+        "sharpe_ratio", "annualized_return", "annualized_volatility",
+        "max_drawdown", "trade_count", "avg_exposure",
+    }
+
+
+def test_apply_overlay_all_zero_returns_stable() -> None:
+    n = 120
+    dates = pd.date_range("2020-01-01", periods=n, freq="D")
+    asset_ret = pd.DataFrame(0.0, index=dates, columns=["A", "B", "C"])
+    weights = _equal_weights(asset_ret.index)
+    combined, net_ret, metrics = cycle6._apply_overlay(asset_ret, weights)
+    assert len(combined) == n
+    assert net_ret.notna().all()
+    assert np.isfinite(metrics["sharpe_ratio"])
+
+
+def test_apply_overlay_high_vol_target_means_no_vol_scaling() -> None:
+    asset_ret = _make_asset_ret(n=200, vol=0.005)
+    weights = _equal_weights(asset_ret.index)
+    combined, _, _ = cycle6._apply_overlay(
+        asset_ret, weights, vol_target=1.0, dd_threshold=1.0,
+    )
+    # With a huge vol target and a drawdown threshold that never fires, the
+    # combined scale is 1.0 once a vol estimate exists (lookback 63 -> first
+    # non-zero scale at session 62); sessions 0-61 are zeroed for insufficient
+    # history (NaN/insufficient returns at session 0).
+    assert (combined.iloc[:62] == 0.0).all().all()
+    assert (combined.iloc[62:] != 0.0).any().any()
+    pd.testing.assert_frame_equal(combined.iloc[62:], weights.iloc[62:])
+
+
+def test_apply_overlay_lag_regime_exposure_shifts_first_row_to_zero() -> None:
+    asset_ret = _make_asset_ret(n=200, vol=0.005)
+    weights = _equal_weights(asset_ret.index)
+    exposure = pd.Series(1.0, index=asset_ret.index)
+    combined, _, _ = cycle6._apply_overlay(
+        asset_ret, weights, exposure_factor=exposure, lag_regime_exposure=True,
+    )
+    assert (combined.iloc[0] == 0.0).all()
+    assert (combined.iloc[1:] != 0.0).any().any()
+
+
+def test_apply_overlay_zero_cost_matches_gross_return() -> None:
+    asset_ret = _make_asset_ret(n=200, vol=0.005)
+    weights = _equal_weights(asset_ret.index)
+    combined, net_free, _ = cycle6._apply_overlay(
+        asset_ret, weights, commission_bps=0.0, slippage_bps=0.0,
+    )
+    gross = (combined * asset_ret).sum(axis=1)
+    pd.testing.assert_series_equal(net_free.fillna(0.0), gross.fillna(0.0))
+
+    _, net_default, _ = cycle6._apply_overlay(asset_ret, weights)
+    weight_changes = combined.diff().abs().sum(axis=1).fillna(0.0)
+    cost_per_trade = cycle6.COMMISSION_BPS + cycle6.SLIPPAGE_BPS
+    expected = gross - weight_changes * cost_per_trade
+    pd.testing.assert_series_equal(
+        net_default.fillna(0.0), expected.fillna(0.0), rtol=1e-6, atol=1e-12
+    )
+
+
+# ---------------------------------------------------------------------------
 # _utc helper
 # ---------------------------------------------------------------------------
 
