@@ -5110,3 +5110,15 @@ At/after 2026-12-19T22:00:00Z, verify: state sha → 494 sessions / last_run_dat
 
 CORRECTIVE_VERIFICATION=PASS
 
+
+## Invoking session 5 corrective invocation 1 (2026-12-19T19:47Z)
+
+- Entry: prior session (kilo-session-5) set up bridge pid 4281/4296 running `post_gate_orchestrator.sh --wait-until-gate` GATE_EPOCH=1797717600 and scheduled its own wakeup; made no mutating changes (gate not yet released). This corrective invocation inspects that state and takes ownership of post-gate verification.
+- Current time: 19:47:15Z; gate 22:00:00Z not yet released (T-~8565s ~2h23m remaining). Bridge log `/tmp/orch_20261219.log` active through 19:47:29Z (60s poll healthy). `/tmp/kilo-venv/bin/python` present (imports OK).
+- State sha `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (493 sessions, last_run 2026-12-18) unchanged; `git status --porcelain` empty; `git status --porcelain -- data/raw` empty.
+- No gate artifacts (`provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` absent) — bridge has not run.
+- Action taken: scheduled own wakeup wku_28fd9f2060016d7qb9sbS6vf8q due 2026-12-19T22:19:14Z (after bridge ~22:12Z, before 22:36:06Z cutoff) to verify all post-gate acceptance criteria and record results.
+- No source/state/config/threshold/gate/cost/universe/clock-gate/workflow/data/raw change; no mutating extend; no second bridge; no manual commit.
+- Unresolved blocker: temporal (gate not yet released). Post-gate acceptance criteria (extend 493→494, provider digest, handoff OK, drift 494/9/9/0.5, coverage PASS attested>=3, reconciliation PASS, ruff clean, data/raw empty, pytest 70+23) cannot be verified until the bridge runs the cycle at 22:00Z. Wakeup at 22:19:14Z will perform this verification.
+
+CORRECTIVE_VERIFICATION=BLOCKED (temporal gate unreleased; bridge armed, wakeup scheduled for post-gate verification)
