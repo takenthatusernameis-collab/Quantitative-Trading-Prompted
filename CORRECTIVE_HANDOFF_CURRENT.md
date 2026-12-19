@@ -3748,3 +3748,51 @@ Did not attempt any mutating extend or gate-dependent operation (structurally un
 At/after 2026-12-19T22:00:00Z in a new session (with provider quota available): check for an existing bridge/OK handoff (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv` exists and run **one** full `scripts/post_gate_orchestrator.sh` (no `--read-only`, no `--force`, no second bridge) to a log file (~8–12 min). Expect cmd4c PASS with install lines and handoff `Status: OK` / `Mode: full cycle (extend included)`. If cmd2 reports `sessions extended: 0` (2026-12-19 bar not finalized), do not force — record the no-op/blocked and retry/await; if the provider quota/signup error appears, restore provider quota, not repo.
 
 CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded (pre_gate_check EXIT=0/GATE_REACHABLE=0 temporal only, 168 pytest passed/1 skipped EXIT=0, ruff clean, drift OK sessions=493/9/9/0.5, monday path PASS, state sha matches, data/raw clean, working tree clean). Blockers are temporal (gate unreachable) and external (model provider quota), not verification failures.
+
+---
+
+# Corrective invocation 297 (2026-12-19T04:15Z, this cycle) — regression test coverage added for research/run_cycle6.py _apply_overlay; gate temporally unreachable
+
+## Problem
+
+The prior corrective invocation (296 at 04:00Z) completed the durable handoff record (CORRECTIVE_VERIFICATION=PASS) but left `research/run_cycle6.py`'s `_apply_overlay` — the incumbent Cycle-6 walk-forward overlay combining vol-targeting, drawdown control, and cost math — with zero test coverage. A regression in vol targeting, drawdown halving, or cost reduction could silently change the published SPY trend-filter candidate path. The mutating gate (2026-12-19T22:00:00Z, epoch 1797717600) is unreachable in-session (session cutoff ~04:49:38Z precedes it; T-64682s >> remaining budget 2959s), so no mutating extend 493→494 is possible. There is no code defect: working tree clean, ruff clean, state sha matches baseline, data/raw clean.
+
+## Correction (smallest justified, materially different)
+
+Added first regression coverage for `research/run_cycle6.py` `_apply_overlay` on synthetic series only — never reads canonical state, never writes, never touches `data/raw`, never touches network. New file `tests/test_run_cycle6.py` (9 tests):
+
+- `_apply_overlay` produces long-only weights (no negative weights)
+- after the 63-session lookback warm-up, combined weights sum to 1.0 when realised vol is below target (scale clipped at 1.0)
+- during warm-up (insufficient lookback history) exposure is zero
+- `lag_vol_estimate=True` produces a lagged exposure path vs default same-session estimate
+- drawdown control halves exposure once in drawdown
+- costs reduce net returns relative to gross returns
+- metrics dict keys pinned (sharpe_ratio, annualized_return, annualized_volatility, max_drawdown, trade_count, avg_exposure)
+- pinned constants pinned (SPY_SMA_WINDOW=200, LOOKBACK=226, SKIP=21, TOP_FRACTION=0.5, VOL_TARGET=0.10, DD_THRESHOLD=0.15, VOL_TARGET_LOOKBACK=63)
+- `_utc` returns a tz-aware UTC `pd.Timestamp`
+
+No source change required — pure functions already importable. `tests/test_run_cycle6.py` is currently untracked (controller should commit or next session should); CORRECTIVE_HANDOFF_CURRENT.md and NEXT_AGENT_TASK.md updated.
+
+## Verification commands and outputs (all executed this invocation)
+
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_run_cycle6.py` → **9 passed in 0.59s, EXIT=0**.
+- `/tmp/kilo-venv/bin/ruff check tests/test_run_cycle6.py src` → **All checks passed!**, RUFF_EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_run_cycle6.py` → **177 passed, 1 skipped in 28.58s**, PYTEST_EXIT=0 (168 baseline + 9 new).
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, EXIT=0, `GATE_REACHABLE=0` (T-64682s > heartbeat remaining 2959s; cutoff 2026-12-19T04:49:38Z precedes gate 22:00:00Z); state sha matches `0ea58e40…`; `data/raw` clean; STOP — do not re-run the cycle.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/verify_monday_extension_path.py` → RESULT: PASS, canonical state hash unchanged, canonical `data/raw` unchanged, MONDAY_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` unchanged (493 sessions, last_run_date=2026-12-18).
+- `git status --porcelain` → shows `?? tests/test_run_cycle6.py` (new test file, untracked); `git status --porcelain -- data/raw` → empty.
+
+## Unresolved blocker (temporal + external, neither fixable in-session)
+
+1. Temporal: mutating gate 2026-12-19T22:00:00Z is unreachable — session cutoff ~04:49:38Z precedes it (T-64682s >> remaining budget 2959s). Mutating extend 493→494, `provider_digest_20261219.json`, and coverage audit n_attested>=3 must wait for a session at/after 2026-12-19T22:00:00Z, subject to the provider having finalized the 2026-12-19 bar.
+2. External: model-provider free-tier quota can reject invocation startup with exit 1 before tool execution; independent of repo state; needs provider quota/credit reset. Not a repository defect; no code change can resolve it.
+
+## Next distinct investigation
+
+At/after 2026-12-19T22:00:00Z in a new session (with provider quota available): check for an existing bridge/OK handoff (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv` exists and run **one** full `scripts/post_gate_orchestrator.sh` (no `--read-only`, no `--force`, no second bridge) to a log file (~8–12 min). Expect cmd4c PASS with install lines and handoff `Status: OK` / `Mode: full cycle (extend included)`. If cmd2 reports `sessions extended: 0` (2026-12-19 bar not finalized), do not force — record the no-op/blocked and retry/await; if the provider quota/signup error appears, restore provider quota, not repo.
+
+Files changed: `tests/test_run_cycle6.py` (new, 9 regression tests for `_apply_overlay`), `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (Current-status block replaced below). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no mutating extend; no bridge; no manual commit; `data/raw` untouched.
+
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded (9 new tests passed, ruff clean, full focused suite 177 passed/1 skipped EXIT=0, drift OK sessions=493/9/9/0.5, monday path PASS, state sha matches, data/raw clean). Blockers are temporal (gate unreachable) and external (model provider quota), not verification failures.
