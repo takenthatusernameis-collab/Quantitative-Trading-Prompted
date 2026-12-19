@@ -1,5 +1,15 @@
 # Next Agent Task: 2026-12-19 post-gate cycle (extend 493 → 494)
 
+## Current status — 2026-12-19T22:16Z (post-gate 493→494 cycle completed — BLOCKED, bar not finalized)
+
+- The armed bridge executed `scripts/post_gate_orchestrator.sh` at the 2026-12-19T22:00:00Z gate (GATE_EPOCH=1797717600) and completed ~22:07Z. `/tmp/orch_20261219.log` tail ends at 21:51:31Z "still waiting for gate" (cycle-step lines not captured after that point — discrepancy noted), but the post-gate handoff and ground truth agree: **no session was extended**.
+- `CORRECTIVE_HANDOFF_POSTGATE_20261219.md`: Generated 2026-12-19T22:07:07Z, **Status: FAILED**, Mode: full cycle (extend included). cmd2 extend reported `sessions extended: 0` — 2026-12-19 provider bar not yet finalized / no completed session. State sha unchanged `0ea58e40…`, last_run=2026-12-18, runs=493.
+- `provider_digest_20261219.json` absent from `data/processed/paper_trading/`.
+- No bridge/orchestrator processes running (`ps` empty). `git status --porcelain` empty; `git status --porcelain -- data/raw` empty; state/data/raw unchanged.
+- Per runbook step 6: do NOT force, do not use `--force`, do not start a second bridge, do not re-run the mutating extend. Record no-op/blocked; retry when the 2026-12-19 bar finalizes (next gate cycle).
+- Supervisor recommendation `50502875956-attempt-1-review-0006-25b8ab58ea97` (review-0006, STATUS CONTINUE) disposition: `blocked` in `.kilo-runtime/worker-disposition.json`.
+- Next distinct step: at/after the next gate (when the 2026-12-19 bar finalizes or at the 2026-12-20T22:00:00Z gate), check whether a bridge already ran (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_*.md` `Status: OK`); if none, ensure `/tmp/kilo-venv`, run one full `scripts/post_gate_orchestrator.sh` (no `--read-only`, no `--force`, no second bridge), and apply the acceptance criteria in the gate-active runbook below.
+
 ## Current status — 2026-12-19T18:45Z (bridge pre-positioning; supersedes the 16:06Z header above)
 
 - Invocation 522 exited 1 with an external model-provider auth/signup prompt before tool execution (`kilo-session-3-recovery-522.log`, 293 bytes) — not a repository defect.
