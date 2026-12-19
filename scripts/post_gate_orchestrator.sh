@@ -420,15 +420,47 @@ else
   log "cmd4c: regenerate derived tsmomentum reports"
   mark_run "4c tsmomentum report regen"
   cmd4c_rc=0
+  _tsm_installed=()
   for _tsm in tsmomentum_rolling63_weakness_diagnosis tsmomentum_same_session_vol_correction tsmomentum_vol_estimate_consolidation; do
-    "$PY" "research/${_tsm}.py" > "/tmp/cmd4c_${_tsm}.out" 2>&1
+    # Write each tool to /tmp and validate there first. Each tool's committed
+    # report/experiment is itself inside the read-only guard's hash set, so
+    # writing in place made the tool flag its own output (and the previous
+    # tool's) as a "committed artifact modified" and exit 1 -- the 2026-12-18
+    # cycle failed cmd4c this way and the controller then committed the FAIL
+    # report, making the failure recurrent. Regenerating to scratch keeps the
+    # guard meaningful (data/config and every other committed artifact must be
+    # unchanged) and installs the refreshed report only after all three pass.
+    _rep="${TSMOM_SCRATCH_DIR:-/tmp}/cmd4c_${_tsm}.md"
+    _exp="${TSMOM_SCRATCH_DIR:-/tmp}/cmd4c_${_tsm}_experiment.md"
+    "$PY" "research/${_tsm}.py" --report-out "$_rep" --experiment-out "$_exp" > "/tmp/cmd4c_${_tsm}.out" 2>&1
     _rc=$?
     tail -2 "/tmp/cmd4c_${_tsm}.out"
     if (( _rc != 0 )); then
       cmd4c_rc=$_rc
       log "STEP FAILED (rc=$_rc): cmd4c ${_tsm}"
+    else
+      _tsm_installed+=("${_tsm}|${_rep}|${_exp}")
     fi
   done
+  if (( cmd4c_rc == 0 )); then
+    for _entry in "${_tsm_installed[@]}"; do
+      _name="${_entry%%|*}"
+      _rest="${_entry#*|}"
+      _rep="${_rest%%|*}"
+      _exp="${_rest#*|}"
+      _committed_rep="${TSMOM_ROOT:-.}/research/reports/${_name}_001.md"
+      _committed_exp="${TSMOM_ROOT:-.}/research/experiments/${_name}_001.md"
+      if [[ -f "$_rep" && -f "$_exp" ]]; then
+        mkdir -p "$(dirname "$_committed_rep")" "$(dirname "$_committed_exp")"
+        cp "$_rep" "$_committed_rep"
+        cp "$_exp" "$_committed_exp"
+        log "cmd4c: installed regenerated ${_committed_rep} and ${_committed_exp}"
+      else
+        log "STEP FAILED: cmd4c ${_tsm} produced no scratch outputs despite rc=0"
+        cmd4c_rc=1
+      fi
+    done
+  fi
   record_rc $cmd4c_rc "cmd4c tsmomentum report regen"
 fi
 

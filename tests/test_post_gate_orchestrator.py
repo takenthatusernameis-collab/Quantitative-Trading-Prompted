@@ -39,6 +39,11 @@ def _run(
     )
     if env_extra:
         env.update(env_extra)
+    if env.get("PYTHON") not in (None, "true") and "TSMOM_ROOT" not in env:
+        # Isolate cmd4c's scratch/install paths so a stubbed full cycle cannot
+        # overwrite the repository's committed reports with stub content.
+        env["TSMOM_ROOT"] = str(handoff.parent)
+        env["TSMOM_SCRATCH_DIR"] = str(handoff.parent)
     return subprocess.run(
         ["bash", str(SCRIPT), *extra_args],
         cwd=REPO_ROOT,
@@ -283,6 +288,12 @@ def _stub_python(tmp_path: Path) -> tuple[Path, Path]:
         'case "$*" in\n'
         "  *extend_paper_trading_state.py*)\n"
         f'    cat "{extend_stdout}"\n'
+        "    ;;\n"
+        "  *--report-out*|*--experiment-out*)\n"
+        "    _r=$(printf '%s\\n' \"$*\" | sed -n 's/.*--report-out \\([^ ]*\\).*/\\1/p')\n"
+        "    _e=$(printf '%s\\n' \"$*\" | sed -n 's/.*--experiment-out \\([^ ]*\\).*/\\1/p')\n"
+        "    [[ -n \"$_r\" ]] && printf 'stub-report\\n' > \"$_r\"\n"
+        "    [[ -n \"$_e\" ]] && printf 'stub-experiment\\n' > \"$_e\"\n"
         "    ;;\n"
         "esac\n"
         "exit 0\n"
@@ -952,7 +963,10 @@ def test_full_cycle_regenerates_tsmomentum_reports_after_extend(tmp_path: Path) 
     # The stub log is the proof: each tool runs exactly once, after the extend.
     handoff = tmp_path / "handoff.md"
     py, log = _stub_python(tmp_path)
-    proc = _run([], PAST_GATE, handoff, env_extra={"PYTHON": str(py), "RUFF": str(py)})
+    proc = _run([], PAST_GATE, handoff, env_extra={
+        "PYTHON": str(py), "RUFF": str(py),
+        "TSMOM_ROOT": str(tmp_path), "TSMOM_SCRATCH_DIR": str(tmp_path),
+    })
     assert proc.returncode == 0, proc.stdout + proc.stderr
     calls = _calls(log)
     extend_idx = next(i for i, c in enumerate(calls) if c.startswith("research/extend_paper_trading_state.py"))
@@ -961,10 +975,64 @@ def test_full_cycle_regenerates_tsmomentum_reports_after_extend(tmp_path: Path) 
         assert len(tool_calls) == 1, (tool, calls)
         # Must run after the (first) extend so it captures the post-extend state.
         assert tool_calls[0] > extend_idx, (tool, calls)
+    for call in (c for c in calls if c.startswith("research/tsmomentum_")):
+        assert "--report-out" in call and "--experiment-out" in call, call
     text = handoff.read_text()
     run_line = text.split("- **Cmds run:**")[1].split("\n")[0]
     assert "4c tsmomentum report regen" in run_line, text
     assert "- **Cmds skipped:** none" in text, text
+
+
+def test_cmd4c_installs_regenerated_reports_after_all_tools_pass(tmp_path: Path) -> None:
+    # cmd4c must run each tool with scratch outputs and install the refreshed
+    # report/experiment only after all three pass. The stub writes sentinels to
+    # the scratch paths; the install must copy them to the committed paths.
+    handoff = tmp_path / "handoff.md"
+    py, _log = _stub_python(tmp_path)
+    proc = _run([], PAST_GATE, handoff, env_extra={
+        "PYTHON": str(py), "RUFF": str(py),
+        "TSMOM_ROOT": str(tmp_path), "TSMOM_SCRATCH_DIR": str(tmp_path),
+    })
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    text = handoff.read_text()
+    assert "4c tsmomentum report regen" in text, text
+    for name in (
+        "tsmomentum_rolling63_weakness_diagnosis",
+        "tsmomentum_same_session_vol_correction",
+        "tsmomentum_vol_estimate_consolidation",
+    ):
+        assert (tmp_path / "research/reports" / f"{name}_001.md").read_text() == "stub-report\n"
+        assert (tmp_path / "research/experiments" / f"{name}_001.md").read_text() == "stub-experiment\n"
+
+
+def test_cmd4c_does_not_install_when_a_tool_fails(tmp_path: Path) -> None:
+    # The install must be gated on ALL tools passing: a partial regeneration
+    # must never overwrite the committed reports.
+    stub = tmp_path / "fail_py.sh"
+    stub.write_text(
+        "#!/usr/bin/env bash\n"
+        f'printf \'%s\\n\' "$*" >> "{tmp_path / "calls.log"}"\n'
+        "case \"$*\" in\n"
+        "  *vol_estimate_consolidation*) exit 3 ;;\n"
+        "  *--report-out*|*--experiment-out*)\n"
+        "    _r=$(printf '%s\\n' \"$*\" | sed -n 's/.*--report-out \\([^ ]*\\).*/\\1/p')\n"
+        "    _e=$(printf '%s\\n' \"$*\" | sed -n 's/.*--experiment-out \\([^ ]*\\).*/\\1/p')\n"
+        "    [[ -n \"$_r\" ]] && printf 'partial-report\\n' > \"$_r\"\n"
+        "    [[ -n \"$_e\" ]] && printf 'partial-experiment\\n' > \"$_e\"\n"
+        "    ;;\n"
+        "esac\n"
+        "exit 0\n"
+    )
+    stub.chmod(0o755)
+    handoff = tmp_path / "handoff.md"
+    _run([], PAST_GATE, handoff, env_extra={
+        "PYTHON": str(stub), "RUFF": str(stub),
+        "TSMOM_ROOT": str(tmp_path), "TSMOM_SCRATCH_DIR": str(tmp_path),
+    })
+    text = handoff.read_text()
+    assert "**Status:** FAILED" in text, text
+    assert not (tmp_path / "research/reports/tsmomentum_same_session_vol_correction_001.md").exists()
+    assert not (tmp_path / "research/experiments/tsmomentum_same_session_vol_correction_001.md").exists()
 
 
 def test_read_only_cycle_does_not_regenerate_tsmomentum_reports(tmp_path: Path) -> None:
