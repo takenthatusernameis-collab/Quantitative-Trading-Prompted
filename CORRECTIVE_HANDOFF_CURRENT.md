@@ -5141,3 +5141,34 @@ CORRECTIVE_VERIFICATION=BLOCKED (temporal gate unreleased; bridge armed, wakeup 
 - Unresolved blocker: temporal (gate not yet released). Existing bridge will run full cycle at 22:00Z, finish ~22:12Z, before 22:36:06Z cutoff. Wakeup wku_28fd9f2060016d7qb9sbS6vf8q due 22:19:14Z will verify post-gate acceptance criteria.
 
 CORRECTIVE_VERIFICATION=PASS (focused verification succeeded; blocker is temporal gate unreleased, not a verification failure)
+
+---
+
+## Corrective invocation 408 (2026-12-19T21:07Z) — stop foreground-waiting; rely on detached bridge + wakeup
+
+- Entry blocker: corrective invocation 407 exited 124. Its log (`kilo-session-7-recovery-407.log`) shows a foreground silent `/tmp/wait_and_verify.sh` wait terminated by the idle watchdog at 21:05:47Z (`=== KILO_IDLE_DIAGNOSTICS_END ===`, "Child process group termination attempted"). Not a repo defect, state drift, or bridge fault. The same script also ran as stray background PID 347123 (started 20:55Z) from invocation 407.
+- Correction (materially different from 406/407 foreground waits): do NOT block the foreground until the gate. Instead (a) confirmed the detached bridge is the sole cycle owner — PIDs 4281/4296/4297, own session/process group SID 4223, 4h25m elapsed, log healthy through 21:05:30Z, `GATE_EPOCH=1797717600`, `STATE_SHA256=0ea58e40…`; (b) stopped the redundant stray waiter 347123 so there is exactly one post-gate verifier path; (c) re-ran the focused pre-gate verification live at 21:06:46Z; (d) scheduled a wakeup at 2026-12-19T22:13:00Z (after the bridge's expected ~22:12Z finish, before the 22:36:06Z cutoff) to verify the post-gate artifacts and, only if the bridge failed, run exactly one orchestrator.
+- No second bridge, no mutating extend, no `--force`/`--read-only`, no threshold/gate/cost/universe/clock-gate/workflow change, no data/raw change, no manual commit.
+
+### Verification commands and outputs (2026-12-19T21:06:46Z, HEAD 38bd9ff, clean tree)
+
+- `date -u` → 2026-12-19T21:06:25Z; T-to-gate = 1797717600 − now = 3215s (~53.6 min).
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (493 sessions, last_run 2026-12-18, unchanged).
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40… bash scripts/pre_gate_check.sh` → `PRE-GATE OK` (T-3194s), `GATE_REACHABLE=1` (T-3194s <= heartbeat budget 5419s, cutoff 2026-12-19T22:36:06Z), `PRE_GATE_EXIT=0`.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → **266 passed in 76.72s**, `PYTEST_EXIT=0`.
+- `/tmp/kilo-venv/bin/python -m ruff check src scripts` → `All checks passed!`, `RUFF_EXIT=0`.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, `DRIFT_EXIT=0`.
+- `research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → `OVERALL: PASS` (493/466/27, attested=21), `COVER_EXIT=0`.
+- `research/paper_trading_artifact_reconciliation_audit.py` → `OVERALL: PASS` (attested=0, window 2025-01-02..2026-12-18), `RECON_EXIT=0`.
+- `git status --porcelain -- data/raw` → empty (clean).
+- `/tmp/kilo-venv/bin/python` and `/tmp/kilo-venv/bin/ruff` present; no `provider_digest_20261219.json` or post-gate handoff yet (bridge has not run — expected pre-gate).
+
+### Post-gate acceptance (for the 22:13Z wakeup; do not force)
+
+At/after 22:00Z the bridge should write `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` (`Status: OK`, `Mode: full cycle (extend included)`) and extend state to 494 sessions / `last_run_date=2026-12-19`, plus `provider_digest_20261219.json` (7 assets, schema 1). Verify: state sha != base with 494 runs, drift 494/9/9/0.5, coverage OVERALL PASS attested>=3, reconciliation OVERALL PASS, ruff clean, data/raw clean, focused pytest green. If the bridge is not running and no OK handoff exists, run exactly one `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40… bash scripts/post_gate_orchestrator.sh` (no `--read-only`, no `--force`, no second bridge). If cmd2 reports `sessions extended: 0`, do NOT force — record no-op/blocked and await/retry. If a provider quota/signup error appears, restore provider quota rather than editing the repo.
+
+### Unresolved blocker
+
+Temporal only: the mutating gate (2026-12-19T22:00:00Z) has not released; the detached bridge will run the full cycle at release and finish ~22:12Z, before the 22:36:06Z cutoff. No code defect; focused verification green; bridge healthy and detached (own SID 4223). Post-gate results will be recorded by the 22:13Z wakeup.
+
+CORRECTIVE_VERIFICATION=PASS (focused pre-gate verification succeeded; post-gate cycle is pending the detached bridge at 22:00Z, with verification queued by the 22:13Z wakeup — temporal, not a verification failure)
