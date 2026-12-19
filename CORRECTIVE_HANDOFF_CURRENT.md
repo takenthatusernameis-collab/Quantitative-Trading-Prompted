@@ -3868,3 +3868,48 @@ No repo defect. Entry worktree clean at HEAD `dd19b10` (controller checkpoint of
 ## Next distinct investigation
 
 At/after 2026-12-19T22:00:00Z in a new session (with provider quota available): check for an existing bridge/OK handoff (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv` exists (recreate with the documented preflight recipe if the container is fresh — it is ephemeral), run **one** full `scripts/post_gate_orchestrator.sh` (no `--read-only`, no `--force`, no second bridge) to a log file (~8–12 min). Expect cmd4c PASS with install lines and handoff `Status: OK` / `Mode: full cycle (extend included)`. If cmd2 reports `sessions extended: 0` (2026-12-19 bar not finalized), do not force — record the no-op/blocked and retry/await; if the provider quota/signup error appears, restore provider quota, not repo. Do not re-run cmd4c in place.
+
+---
+
+# Corrective invocation 331 (this session) — narrow read-only verification against live worktree; gate temporally unreachable
+
+Date: 2026-12-19T05:53:34Z (corrective invocation 331, this cycle)
+Gate epoch: 1797717600 (2026-12-19T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd
+
+## Problem
+
+No repo defect — blocker is purely temporal (gate unreachable) plus external model-provider auth/quota from invocation 330 (exit 1 before tool execution; "Sign up for free to continue and explore 500 other models" at /home/runner/work/_temp/kilo-session-4-recovery-330.log). Nothing to correct in code/state. Invocation 331 re-ran the narrow read-only verification suite against the LIVE worktree to confirm durability.
+
+## Correction (materially different from invocation 330)
+
+Invocation 330 was blocked externally (model-provider signup/auth prompt) before tool execution. Invocation 331 does not depend on any external model provider — all verification is local and read-only. No mutating extend attempted (gate unreachable; session cutoff 2026-12-19T10:44:59Z precedes gate 22:00:00Z; T-58054s >> remaining budget). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change. No manual commit (controller checkpoints).
+
+## Verification results (all passed; no mutations)
+
+- `date -u +%s` → 1797659546 (2026-12-19T05:52:26Z); T-to-gate = 1797717600 - 1797659546 = 58054s (~16.1h)
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → EXIT=0, PRE-GATE OK, `GATE_REACHABLE=0` (controller cutoff 2026-12-19T10:44:59Z precedes gate; remaining budget 21128s < T-to-gate; state sha matches `0ea58e40…`; `data/raw` clean)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → 168 passed, 1 skipped in 25.54s, EXIT=0
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/python research/verify_monday_extension_path.py` → RESULT: PASS, canonical state hash unchanged, canonical data/raw unchanged, MONDAY_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed, EXIT=0
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (matches baseline, 493 sessions, last_run=2026-12-18)
+- `git status --porcelain -- data/raw` → empty (data/raw untouched)
+- `git status --porcelain` → clean (no uncommitted changes)
+
+## Files changed
+
+None. No code/state/data/workflow/threshold/gate/cost/universe/clock-gate changes; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+## CORRECTIVE_VERIFICATION=PASS
+
+Focused read-only verification succeeded against the live worktree; blockers are temporal (gate unreachable) and external (model provider quota/auth from invocation 330), not verification failures.
+
+## Unresolved blockers
+
+1. Temporal: mutating gate 2026-12-19T22:00:00Z is unreachable — controller cutoff 2026-12-19T10:44:59Z precedes it (T-58054s >> remaining budget). Mutating extend 493→494, `provider_digest_20261219.json`, and the gate-active acceptance criteria must wait for a session at/after the gate, subject to the provider having finalized the 2026-12-19 bar.
+2. External: model-provider free-tier quota/auth can reject invocation startup with exit 1 before tool execution (invocation 330). Independent of repo state; needs provider quota/credit reset. Not a repository defect.
+
+## Next distinct investigation
+
+At/after 2026-12-19T22:00:00Z in a new session (with provider quota available): check for an existing bridge/OK handoff (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv` exists (recreate with the documented preflight recipe if the container is fresh — it is ephemeral), run **one** full `scripts/post_gate_orchestrator.sh` (no `--read-only`, no `--force`, no second bridge) to a log file (~8–12 min). Expect cmd4c PASS with install lines and handoff `Status: OK` / `Mode: full cycle (extend included)`. If cmd2 reports `sessions extended: 0` (2026-12-19 bar not finalized), do not force — record the no-op/blocked and retry/await; if the provider quota/signup error appears, restore provider quota, not repo. Do not re-run cmd4c in place.
