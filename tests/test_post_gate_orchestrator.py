@@ -1414,12 +1414,26 @@ def test_idempotent_reextend_that_rewrites_state_fails_the_cycle(tmp_path: Path)
     assert "**Status:** FAILED" in text, text
 
 
+def _write_cmd4c_scratch_fixtures(tmp_path: Path) -> None:
+    """Provide cmd4c scratch pairs for the no-op extend-counting stub."""
+    for name in (
+        "tsmomentum_rolling63_weakness_diagnosis",
+        "tsmomentum_same_session_vol_correction",
+        "tsmomentum_vol_estimate_consolidation",
+    ):
+        (tmp_path / f"cmd4c_{name}.md").write_text(f"# fixture: {name}\n", encoding="utf-8")
+        (tmp_path / f"cmd4c_{name}_experiment.md").write_text(
+            f"# fixture: {name} experiment\n", encoding="utf-8"
+        )
+
+
 def test_idempotent_reextend_with_unchanged_state_is_verified(tmp_path: Path) -> None:
     # Positive complement: cmd2 simulates the append (it rewrites the state once),
     # and the cmd4 re-run leaves it byte-identical, so the cycle must record the
     # idempotency evidence and stay "Status: OK" (so the new cmd2 no-op guard
     # cannot only reject). rewrite_on_call=0 (never rewrite) is now the
     # "cmd2 did not append" failure path covered separately above.
+    _write_cmd4c_scratch_fixtures(tmp_path)
     stub = _extend_call_counting_stub(tmp_path, rewrite_on_call=1)
     _init_git(tmp_path)
     _write_state(tmp_path, "2026-11-19")
@@ -1429,7 +1443,11 @@ def test_idempotent_reextend_with_unchanged_state_is_verified(tmp_path: Path) ->
         [],
         PAST_GATE,
         handoff=str(handoff),
-        env_extra={"PYTHON": str(stub)},
+        env_extra={
+            "PYTHON": str(stub),
+            "TSMOM_ROOT": str(tmp_path),
+            "TSMOM_SCRATCH_DIR": str(tmp_path),
+        },
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "cmd4 idempotency verified: state sha unchanged" in proc.stdout, proc.stdout

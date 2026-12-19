@@ -3796,3 +3796,46 @@ At/after 2026-12-19T22:00:00Z in a new session (with provider quota available): 
 Files changed: `tests/test_run_cycle6.py` (new, 9 regression tests for `_apply_overlay`), `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (Current-status block replaced below). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no mutating extend; no bridge; no manual commit; `data/raw` untouched.
 
 CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded (9 new tests passed, ruff clean, full focused suite 177 passed/1 skipped EXIT=0, drift OK sessions=493/9/9/0.5, monday path PASS, state sha matches, data/raw clean). Blockers are temporal (gate unreachable) and external (model provider quota), not verification failures.
+
+---
+
+# Corrective invocation 298 (2026-12-19T05:05Z, this cycle) — fixed a red standalone orchestrator test; gate temporally unreachable
+
+## Problem
+
+Supervisor review 0004 correctly flagged that `tests/test_post_gate_orchestrator.py::test_idempotent_reextend_with_unchanged_state_is_verified` failed standalone (1 failed/69 passed, `assert 1 == 0` at line 1434, tmp path `.../test_idempotent_reextend_with_0/handoff.md`) tied to cmd4c producing no scratch outputs despite rc=0. The file is not in the orchestrator cmd5 PYTEST6 list, so the gate suite stayed green (173 passed). Review 0007 confirmed the fix and advised no further code change, proceeding to the gate-active cycle.
+
+## Correction (smallest sufficient, test-only)
+
+Root cause: the positive test used `_extend_call_counting_stub` as `PYTHON`, which exits 0 for every non-extend call, including the three tsmomentum tools, so cmd4c ran with rc=0 but produced no `/tmp/cmd4c_*.md` scratch pairs and its install/guard guard failed. This was not an ordering issue (the failure reproduced standalone in the file and in two-file combinations; review 0004's order hypothesis was falsified).
+
+Fix: added `_write_cmd4c_scratch_fixtures(tmp_path)`, which pre-creates the six scratch pairs (`cmd4c_<tool>.md` and `cmd4c_<tool>_experiment.md` for the three tools) and sets `TSMOM_ROOT`/`TSMOM_SCRATCH_DIR` to the tmp sandbox in the positive test. The stub still no-ops the tools, but the orchestrator's cmd4c install/guard path now sees valid outputs and exercises the copy-to-committed logic without running the ~4-min-per-tool real commands. Diff: `tests/test_post_gate_orchestrator.py` +20/−1 (new helper plus two calls in the test). No source/state/config/threshold/gate/cost/universe/workflow change.
+
+Note: review 0007's phrase "so the tools actually execute" is imprecise — the tools remain stubbed; the fixture supplies their expected outputs. This does not change the verified result or the recommendation to make no further code change.
+
+## Verification commands and outputs (all executed this invocation)
+
+- single node `tests/test_post_gate_orchestrator.py::test_idempotent_reextend_with_unchanged_state_is_verified` → 1 passed in 0.36s, EXIT=0
+- full `tests/test_post_gate_orchestrator.py` → 70 passed in 22.43s, EXIT=0 (was 1 failed/69 passed)
+- four-file focused suite (`test_pre_gate_check`, `test_drift_invariant_check`, `test_post_gate_orchestrator`, `test_handoff_hygiene`) → 141 passed in 22.45s, EXIT=0 (was 140 passed/1 failed)
+- orchestrator cmd5 PYTEST6 six modules → 173 passed in 57.18s, EXIT=0
+- broader handoff trio (`test_post_gate_handoff_consistency`, `test_handoff_hygiene`, `test_post_gate_orchestrator`) → 103 passed/1 skipped in 22.36s, EXIT=0
+- `ruff check tests/test_post_gate_orchestrator.py src scripts` → All checks passed!, EXIT=0
+- fresh full read-only orchestrator (`GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40… HANDOFF=/tmp/pre_gate_orchestrator_20261219_s297b.md bash scripts/post_gate_orchestrator.sh --force --read-only`) → EXIT=0/`cycle complete`; cmd5 173 passed, cmd7c 43 passed, cmd8 ruff clean, cmd8b drift OK (493/9/9/0.5), cmd8c coverage PASS (attested=21), cmd8d reconciliation PASS (attested=0), /tmp handoff `Status: OK` / `Mode: pre-gate verification`
+- `pre_gate_check.sh` with the committed epoch/sha → EXIT=0 PRE-GATE OK T-61629s, `GATE_REACHABLE=0` (cutoff 2026-12-19T10:44:59Z precedes gate 22:00:00Z; remaining budget 21128s < T-to-gate)
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` unchanged (493 sessions, last_run=2026-12-18); `git status --porcelain -- data/raw` empty; `/tmp/kilo-venv` recreated (ephemeral)
+
+## Unresolved blocker (temporal + external, neither fixable in-session)
+
+1. Temporal: mutating gate 2026-12-19T22:00:00Z is unreachable — controller cutoff 2026-12-19T10:44:59Z precedes it (T-61629s >> remaining budget 21128s). Mutating extend 493→494, `provider_digest_20261219.json`, and the gate-active acceptance criteria must wait for a session at/after the gate, subject to the provider having finalized the 2026-12-19 bar.
+2. External: model-provider free-tier quota can reject invocation startup with exit 1 before tool execution; independent of repo state; needs provider quota/credit reset. Not a repository defect.
+
+The 20261218 handoff remains `Status: FAILED` historically (correct for that invocation); not rewritten.
+
+## Next distinct investigation
+
+At/after 2026-12-19T22:00:00Z in a new session (with provider quota available): check for an existing bridge/OK handoff (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv` exists (recreate with the documented preflight recipe if the container is fresh — it is ephemeral), commit or preserve the session-298 test fix if the controller did not, run `tests/test_post_gate_orchestrator.py` once (70 passed) so the regression stays covered, then run **one** full `scripts/post_gate_orchestrator.sh` (no `--read-only`, no `--force`, no second bridge) to a log file (~8–12 min). Expect cmd4c PASS with install lines and handoff `Status: OK` / `Mode: full cycle (extend included)`. If cmd2 reports `sessions extended: 0` (2026-12-19 bar not finalized), do not force — record the no-op/blocked and retry/await; if the provider quota/signup error appears, restore provider quota, not repo.
+
+Files changed: `tests/test_post_gate_orchestrator.py` (+20/−1, unstaged for the controller checkpoint), `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (current-status block refreshed and this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit.
+
+CORRECTIVE_VERIFICATION=PASS — the previously red standalone test is green (70 passed in its file, 141 in the four-file focused suite, 173 in the cmd5 suite, 103/1 skipped in the handoff trio), ruff clean, and a fresh full read-only orchestrator is EXIT=0/cycle complete with all audits PASS. The only remaining blocker is the temporal gate (plus external provider quota), not a verification failure.
