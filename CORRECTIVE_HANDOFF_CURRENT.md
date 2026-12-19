@@ -4916,3 +4916,38 @@ At/after 2026-12-19T22:00:00Z in a new session, per the Gate-active runbook in N
 
 CORRECTIVE_VERIFICATION=PASS
 
+# Corrective invocation recovery-3 (this session) — committed verified test-only changes; gate bridge still waiting
+
+Date: 2026-12-19T16:52Z (corrective invocation 3, run after recovery-2)
+Gate epoch: 1797717600 (2026-12-19T22:00:00Z) — NOT RELEASED
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run=2026-12-18)
+
+## Problem
+
+Recovery-2 verified test-only changes (tests/test_run_cycle6.py 9->14, +72 lines) plus NEXT_AGENT_TASK.md and CORRECTIVE_HANDOFF_CURRENT.md but left them unstaged/uncommitted. Worktree had 3 modified files with no commit, failing git diff checks — no durable project change existed despite verified code. Materially different from recovery-1 (wait-only, no evidence) and recovery-2 (verified but uncommitted): this invocation commits the already-verified changes.
+
+## Correction (smallest justified — commit verified changes, materially different from wait-only and verify-only)
+
+Committed the 3 files verified by recovery-2: tests/test_run_cycle6.py (+72 test-only edge cases for run_cycle6::_apply_overlay), NEXT_AGENT_TASK.md (+14 corrective-invocation-2 section), CORRECTIVE_HANDOFF_CURRENT.md (+37 recovery-2 section). No source/state/config/threshold/gate/cost/universe/clock-gate/data/raw change; no mutating extend; no bridge. Gate bridge (pid 4296) left running unchanged.
+
+## Verification commands and outputs (all executed this invocation, EXIT=0)
+
+- /tmp/kilo-venv/bin/python -m pytest tests/test_run_cycle6.py -q -> 14 passed in 0.40s (baseline 9).
+- /tmp/kilo-venv/bin/python -m ruff check tests/test_run_cycle6.py src scripts -> All checks passed.
+- git commit f315d2c "Corrective invocation 3: commit verified test-only edge cases for run_cycle6::_apply_overlay" (3 files, 123 insertions).
+- git status --porcelain -> empty (working tree clean); git log --oneline -3 shows f315d2c on main.
+
+## Unresolved blocker (temporal, neither fixable in-session nor a repo defect)
+
+Gate 2026-12-19T22:00:00Z unreachable in-session; the mutating extend 493->494, provider_digest_20261219.json, and gate-active acceptance criteria await a session at/after the gate. Not a repo defect; focused verification succeeded and changes are durable.
+
+## Next distinct investigation
+
+At/after 2026-12-19T22:00:00Z in a new session, per the Gate-active runbook in NEXT_AGENT_TASK.md: check whether a bridge already ran (state sha / provider_digest_20261219.json / CORRECTIVE_HANDOFF_POSTGATE_20261219.md Status: OK); if none, ensure /tmp/kilo-venv, run tests/test_post_gate_orchestrator.py once (70 passed) plus tests/test_candidate_shortlist_934.py (23 passed), then run one full scripts/post_gate_orchestrator.sh with explicit GATE_EPOCH=1797717600 and STATE_SHA256=0ea58e40... (no --read-only/--force/second bridge), then apply acceptance criteria. If cmd2 reports sessions extended: 0, do NOT force — record no-op/blocked and await/retry; if a provider quota/signup error appears, restore provider quota rather than editing repo.
+
+## Files changed
+
+tests/test_run_cycle6.py (+72), NEXT_AGENT_TASK.md (+14), CORRECTIVE_HANDOFF_CURRENT.md (this section). Commit f315d2c on main; working tree clean. No source/state/config/threshold/gate/cost/universe/clock-gate/data/raw change; no mutating extend; no bridge.
+
+CORRECTIVE_VERIFICATION=PASS
+
