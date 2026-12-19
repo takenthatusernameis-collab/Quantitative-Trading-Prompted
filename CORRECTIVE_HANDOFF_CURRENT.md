@@ -3567,3 +3567,42 @@ None (no source/state/config/threshold/gate/cost/universe/workflow/`data/raw` ch
 ## Corrective verification
 
 CORRECTIVE_VERIFICATION=PASS — focused verification suite succeeded (pytest 168 passed/1 skipped EXIT=0; ruff clean; drift OK sessions=493/9/9/0.5; monday path PASS; bash syntax OK; state sha matches; data/raw clean). Blockers are temporal (gate unreachable) and external (model provider quota), not verification failures.
+
+---
+
+# Corrective invocation 294 (2026-12-19T03:04Z) — fresh full read-only orchestrator integration PASS pre-gate; gate unreachable; durable tracked-file record
+
+## Problem
+
+The assigned task is the pre-gate verification of the 2026-12-19 post-gate cycle (extend 493→494). The mutating gate (2026-12-19T22:00:00Z, epoch 1797717600) is unreachable in-session: session cutoff ~04:49:38Z precedes it (T-68143s vs. remaining budget ~6564s). There is no repo defect: the worktree was clean at HEAD `6cb921d`, the state sha matched the baseline, and `data/raw` was clean. Since the tree changed after the 02:06Z full run (`tests/test_drift_persistence_report.py` and handoff docs committed in `7a6dc30c`/`51294a9`), a fresh full read-only integration run was performed rather than relying on stale evidence.
+
+## Correction (smallest justified, materially different)
+
+No code or state change was needed or made. Ran the actual complete orchestration path in its pre-gate configuration on the current tree with a `/tmp` handoff (outside the repo), using `--force` only to override the pre-gate clock refusal for this read-only run. Then re-ran `pre_gate_check.sh`, `git status --porcelain`, `git status --porcelain -- data/raw`, and the state sha. This exercises the full orchestration plumbing, not just individual scripts; mutating cmd2/4/4b/4c remain skipped by design pre-gate.
+
+## Verification results (exact commands and outputs, this invocation, all executed)
+
+- `date -u +%s` → 1797649457 (2026-12-19T03:04:17Z); T-to-gate = 1797717600 − 1797649457 = 68143s (~18.9h).
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd HANDOFF=/tmp/pre_gate_orchestrator_20261219_s294.md bash scripts/post_gate_orchestrator.sh --force --read-only` → **ORCH_EXIT=0, `cycle complete`**. Handoff `/tmp/pre_gate_orchestrator_20261219_s294.md`: `Status: OK — all verification steps passed`, `Mode: pre-gate verification (extend withheld — gate not released)`, `T-68332s remaining`.
+- cmd5 6-module pytest → `173 passed in 81.04s`; cmd7c inventory pytest → `43 passed in 80.90s`; cmd8 ruff → `All checks passed!`; cmd8b drift → `OK` ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`; cmd8c coverage → `OVERALL: PASS` (`sessions=493 covered=466 unverified=27 attested=21`, coverage_end=2026-11-10); cmd8d reconciliation → `OVERALL: PASS` (`attested=0 unattested=0 window=2025-01-02..2026-12-18`); cmd7b inventory → `DECISION|NO-GO|incumbent tsmomentum_spytrend_001 unchanged`, `OVERALL: PASS`.
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40… bash scripts/pre_gate_check.sh` → PRE-GATE OK, EXIT=0, `GATE_REACHABLE=0` (T-68143s > heartbeat remaining 6564s; cutoff 2026-12-19T04:49:38Z precedes gate 22:00:00Z); state sha matches; `data/raw` clean. No gate artifacts (`provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` absent) — no bridge ran.
+- `git status --porcelain` → empty (only this handoff/task edits by the controller); `git status --porcelain -- data/raw` → empty; `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (493 sessions, last_run=2026-12-18, nav=131189.64902767597).
+- Supervisor protocol: read `.kilo-runtime/current-supervisor-recommendation.json` (still review 0050, mtime 00:58Z; no newer advice); updated `.kilo-runtime/worker-disposition.json` with the fresh evidence (runtime, ignored, not committed).
+
+## Files changed
+
+`NEXT_AGENT_TASK.md` (status block refreshed to 2026-12-19T03:04Z; new "Invoking session 294 result" section) and `CORRECTIVE_HANDOFF_CURRENT.md` (this section). `.kilo-runtime/worker-disposition.json` (runtime, ignored, not committed). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+## Unresolved blocker (temporal; not fixable in-session)
+
+1. Temporal: mutating gate 2026-12-19T22:00:00Z is unreachable — session cutoff ~04:49:38Z precedes it (T-68143s >> remaining budget). Mutating extend 493→494, `provider_digest_20261219.json`, and coverage audit n_attested>=3 must wait for a session at/after 2026-12-19T22:00:00Z, subject to the provider having finalized the 2026-12-19 bar.
+2. External (unchanged): model-provider free-tier quota can reject invocation startup with exit 1 before tool execution; independent of repo state; needs provider quota/credit reset. Not a repository defect.
+3. The 20261218 handoff remains historically `Status: FAILED` (cmd4c failed before the fix existed in that cycle); this invocation does not rewrite history.
+
+## Next distinct investigation
+
+At/after 2026-12-19T22:00:00Z in a new session: check for an existing bridge/OK handoff (state sha, `provider_digest_20261219.json`, `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv` exists and run **one** full `scripts/post_gate_orchestrator.sh` (no `--read-only`, no `--force`, no second bridge) to a log file (~8–12 min). Expect cmd4c PASS with install lines and handoff `Status: OK` / `Mode: full cycle (extend included)`. If cmd2 reports `sessions extended: 0` (2026-12-19 bar not finalized), do not force — record the no-op/blocked and retry/await; if the provider quota/signup error appears, restore provider quota, not repo. Do not re-run cmd4c in place; the fixed cmd4c regenerates to scratch and installs only after all three tools pass.
+
+## Corrective verification
+
+CORRECTIVE_VERIFICATION=PASS — fresh full read-only orchestration integration green (orchestrator EXIT=0, 173+43 tests passed, ruff clean, drift 493/9/9/0.5, coverage PASS attested=21, reconciliation PASS attested=0, pre-gate EXIT=0, tree clean, state sha unchanged). Blockers are temporal (gate unreachable), not verification failures.
