@@ -5029,3 +5029,46 @@ At/after 2026-12-19T22:00:00Z, the existing bridge (pid 4296) will have run the 
 
 CORRECTIVE_VERIFICATION=PASS
 
+# Corrective invocation 523 (this session) — supervisor review-0006 disposition + bridge pre-positioning
+
+Date: 2026-12-19T18:46Z (corrective invocation 523, this cycle)
+Gate epoch: 1797717600 (2026-12-19T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run=2026-12-18, nav=131189.64902767597)
+HEAD: cbbb97e (== origin/main); worktree clean before edits; after edits only CORRECTIVE_HANDOFF_CURRENT.md and NEXT_AGENT_TASK.md modified (docs).
+
+## Problem
+
+- Invocation 522 exited status 1 with an external model-provider auth/signup prompt ("Sign up for free…", log `kilo-session-3-recovery-522.log`, 293 bytes) before tool execution — external infra failure, not a repository defect.
+- The live supervisor recommendation `50502875956-attempt-1-review-0006-25b8ab58ea97` (review-0006, STATUS CONTINUE, created 2026-12-19T16:54:17Z) had disposition `in_progress`; its 17:51Z worker note said it would confirm HEAD/task-block integrity and run pre_gate_check.sh, but that session ended in auth failures, so the disposition remained open. The recommendation's HEAD claim (f315d2c, ahead 1 from origin/main) was superseded by controller pushes: HEAD is now cbbb97e == origin/main.
+
+## Correction (materially different from prior re-verification/handoff churn)
+
+Acted on the live recommendation rather than re-running generic checks: independently confirmed the committed tree and task block, re-ran the full gate-critical suite on the current HEAD, verified the existing bridge's configuration/health and the `/tmp/kilo-venv` dependencies, and refreshed the stale 16:06Z/25cc817 status header in `NEXT_AGENT_TASK.md` via a clearly-labeled superseding section. No source/state/config/threshold/gate/cost/universe/clock-gate/workflow/data/raw change; no mutating extend; no second bridge; no manual commit (controller checkpoints).
+
+## Verification commands and outputs (all executed, 2026-12-19T18:42–18:46Z)
+
+- `git rev-parse HEAD origin/main` → both cbbb97e221c549724b64f69f1e1bab3b99ce97cf; `git status --porcelain` → empty before edits; `git diff --stat f315d2c..cbbb97e` → CORRECTIVE_HANDOFF_CURRENT.md | 113 +++ (docs only; 9c1d715 +35 and cbbb97e +78 are handoff-only commits).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → 309 passed in 138.53s, GATE_SUITE_EXIT=0 (full gate-critical suite on committed HEAD cbbb97e).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_run_cycle6.py` → 14 passed in 0.43s, EXIT=0 (newest committed regression, f315d2c).
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK (now 1797705723/2026-12-19T18:42:03Z < gate; T-11877s); state sha matches; data/raw clean; GATE_REACHABLE=1 (T-11877s <= heartbeat budget 14163s; cutoff 2026-12-19T22:36:06Z); PRE_GATE_EXIT=0.
+- Bridge: `pgrep -af post_gate_orchestrator` → wrapper 4281 (`GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40… bash scripts/post_gate_orchestrator.sh --wait-until-gate 2>&1 | tee /tmp/orch_20261219.log`) + orchestrator 4296; `/proc/4296/environ` has GATE_EPOCH=1797717600 and STATE_SHA256=0ea58e40…; `/tmp/orch_20261219.log` last line `still waiting for gate: … target 2026-12-19T22:00:00Z` (healthy, 60s poll); NO second bridge started; no gate artifacts (`provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` absent — gate not yet reached).
+- `/tmp/kilo-venv/bin/python -c "import numpy,pandas,scipy,statsmodels,arch,yfinance,pyarrow,yaml,pytest,ruff"` → VENV_IMPORTS_OK (numpy 2.5.5, pandas 3.1.2, scipy 1.18.1, statsmodels 0.15.0, arch 9.0.0, yfinance 1.9.0, pyarrow 26.0.1, yaml 6.0.5, pytest 9.2.0).
+- `sha256sum data/processed/paper_trading_state.yaml` → 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (unchanged); `git status --porcelain -- data/raw` → empty.
+- Local `data/raw` max date is 2026-11-10 (equities) / 2026-09-30 (crypto), but the extension path never writes data/raw (orchestrator comments lines 529/554) and fetches fresh data in `extend_paper_trading_state.py`; prior cycles through 2026-12-18 and the 309-test suite confirm the path. The bridge's cmd2 fetch at 22:00Z is authoritative.
+
+## Disposition
+
+Set `.kilo-runtime/worker-disposition.json` review-0006 to `verified` with the above evidence (runtime file, not committed). The recommendation's action item (confirm committed NEXT_AGENT_TASK.md task block + no source/state/config changes) is satisfied: the gate-active runbook and acceptance criteria are intact in the committed file, and the only diff since f315d2c is handoff documentation.
+
+## Files changed (for controller checkpoint)
+
+- `CORRECTIVE_HANDOFF_CURRENT.md` (this section).
+- `NEXT_AGENT_TASK.md` (inserted a clearly-labeled "Current status — 2026-12-19T18:45Z (bridge pre-positioning; supersedes the 16:06Z header above)" section; runbook/acceptance criteria untouched).
+No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no second bridge; no manual commit.
+
+## Next distinct investigation
+
+At/after 2026-12-19T22:00:00Z the existing bridge will run the full cycle and finish ~22:12Z, before the 22:36:06Z cutoff. Verify: state sha → 494 sessions / last_run_date=2026-12-19; `provider_digest_20261219.json` (7 assets, schema_version=1); `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK` / `Mode: full cycle (extend included)`; drift `sessions=494 regime_transitions=9 high_turnover_sessions=9 threshold=0.5` EXIT=0; coverage `--extend-before 2026-11-30` OVERALL PASS attested>=3; reconciliation OVERALL PASS; `ruff check src` clean; `git status --porcelain -- data/raw` empty; focused pytest green. If the bridge failed or did not run, check `/tmp/orch_20261219.log`, then run exactly one `scripts/post_gate_orchestrator.sh` (no `--read-only`/`--force`/second bridge). If cmd2 reports `sessions extended: 0` (2026-12-19 bar not finalized), do not force — record no-op/blocked and await/retry; if a provider quota/signup error appears, restore provider quota rather than editing the repo.
+
+CORRECTIVE_VERIFICATION=PASS
+
