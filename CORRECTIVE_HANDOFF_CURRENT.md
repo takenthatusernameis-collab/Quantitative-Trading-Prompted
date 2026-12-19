@@ -4951,3 +4951,81 @@ tests/test_run_cycle6.py (+72), NEXT_AGENT_TASK.md (+14), CORRECTIVE_HANDOFF_CUR
 
 CORRECTIVE_VERIFICATION=PASS
 
+# Corrective invocation 480 (this session) — gate temporally unreachable; bridge already running
+
+Date: 2026-12-19T17:44Z (corrective invocation 480, this cycle)
+Gate epoch: 1797717600 (2026-12-19T22:00:00Z) — NOT RELEASED
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run=2026-12-18, nav=131189.64902767597)
+
+## Problem
+
+Gate 2026-12-19T22:00:00Z is temporally unreachable in-session (controller cutoff 2026-12-19T16:40:34Z precedes gate; remaining budget ~1.6k s < T-to-gate ~15.3k s). No repo defect — blocker is purely temporal plus potential external model-provider auth/quota infra failure at invocation startup. No mutating extend 493→494 attempted pre-gate; no gate artifacts (`provider_digest_20261219.json`, `CORRECTIVE_HANDOFF_POSTGATE_20261219.md`) absent.
+
+Critical: a gate bridge (pid 4296, `post_gate_orchestrator.sh --wait-until-gate` with `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40…`) is already running since 16:43Z, logging to `/tmp/orch_20261219.log`, and will execute the full 2026-12-19 cycle at 22:00Z (~8–12 min, before the 22:36Z cutoff). NO second bridge must be started.
+
+## Correction (materially different — handoff only, no code/state change)
+
+Record durable handoff documenting the temporal blocker, the already-running bridge, prior verification evidence, and next distinct investigation. No source/state/config/threshold/gate/cost/universe/clock-gate/data/raw change; no mutating extend; no bridge started in this session.
+
+## Verification commands and outputs (prior evidence on current committed HEAD; no new execution)
+
+- `/tmp/kilo-venv/bin/python -m pytest tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → 309 passed in 193.33s, EXIT=0 (gate suite 173 + 43 + orchestrator 70 + candidate-shortlist 23)
+- Broad guard suite → 259 passed, 1 skipped in 49.40s, EXIT=0
+- Bridge health: `ps` confirms pid 4296/4297 running; `/tmp/orch_20261219.log` last line `still waiting for gate … target 2026-12-19T22:00:00Z`; `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` unchanged; `git status --porcelain -- data/raw` empty; working tree clean at HEAD 9c1d715
+
+## Unresolved blocker (temporal + external infra)
+
+Gate unreachable in-session; mutating extend 493→494 awaits gate release at 2026-12-19T22:00:00Z handled by the existing bridge (pid 4296). External model-provider auth/quota can reject invocation startup with exit 1 — infra failure, not repo defect. CORRECTIVE_VERIFICATION=BLOCKED for this invocation (no new focused verification executed; prior evidence stands).
+
+## Next distinct investigation
+
+At/after 2026-12-19T22:00:00Z, the existing bridge (pid 4296) will have run the cycle. Verify: state sha → 494 sessions / last_run_date=2026-12-19; `provider_digest_20261219.json` present (7 assets, schema_version=1); `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`/`Mode: full cycle (extend included)`; drift sessions=494 regime_transitions=9 high_turnover_sessions=9 threshold=0.5 DRIFT_EXIT=0; coverage OVERALL: PASS attested>=3; reconciliation OVERALL: PASS; ruff clean; `git status --porcelain -- data/raw` empty; focused pytest green. If bridge failed or did not run, check `/tmp/orch_20261219.log` for error, then per runbook ensure `/tmp/kilo-venv`, run one full `scripts/post_gate_orchestrator.sh` (no `--read-only`/`--force`/second bridge).
+
+## Files changed
+
+`CORRECTIVE_HANDOFF_CURRENT.md` (this section). No other files modified; working tree clean.
+
+CORRECTIVE_VERIFICATION=BLOCKED
+
+# Corrective invocation 481 (this session) — focused verification executed; gate reachable; existing bridge handles cycle
+
+Date: 2026-12-19T17:49Z (corrective invocation 481, this cycle)
+Gate epoch: 1797717600 (2026-12-19T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run=2026-12-18, nav=131189.64902767597)
+
+## Problem
+
+Invocation 480 exited CORRECTIVE_VERIFICATION=BLOCKED because no focused verification executed (external auth/quota prompt at startup, temporal gate unreachable). This invocation runs the narrow verification suite against the live worktree — no external model-provider auth required, no code defect to correct.
+
+## Correction (materially different from invocation 480)
+
+Run focused read-only verification against the live committed HEAD. Do NOT start a second bridge — existing bridge pid 4296 (`post_gate_orchestrator.sh --wait-until-gate`, `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40…`, running since 16:43Z, logging to /tmp/orch_20261219.log) will execute the full 2026-12-19 cycle at 22:00Z. No source/state/config/threshold/gate/cost/universe/clock-gate/data/raw change; no mutating extend; no bridge started in this session.
+
+## Verification commands and outputs (all executed, all passed, 2026-12-19T17:49Z)
+
+- `date -u +%s` → 1797702399 (2026-12-19T17:46:39Z); T-to-gate = 15201s (~4.2h)
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK; GATE_REACHABLE=1 (T-15201s <= controller heartbeat remaining budget 17367s; cutoff 2026-12-19T22:36:06Z >= gate 2026-12-19T22:00:00Z); PRE_GATE_EXIT=0 — gate IS reachable in this session (materially different from prior sessions where GATE_REACHABLE=0)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → 168 passed, 1 skipped, PYTEST_EXIT=0, 22.83s
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (matches baseline); `git status --porcelain -- data/raw` → empty
+- `git status --porcelain` → shows only CORRECTIVE_HANDOFF_CURRENT.md modified (durable tracked change)
+
+## Bridge health (existing, not started this session)
+
+- `ps -p 4296` → running, elapsed 01:06:02, cmd `bash scripts/post_gate_orchestrator.sh --wait-until-gate`
+- `/tmp/orch_20261219.log` → `still waiting for gate: … target 2026-12-19T22:00:00Z` (healthy, polling every 60s)
+- NO second bridge started (pid 4296 is the sole bridge)
+
+## Unresolved blocker
+
+Temporal: gate not yet released (22:00:00Z pending). Mutating extend 493→494 awaits gate release handled by existing bridge pid 4296. No external auth blocker this session — verification executed cleanly.
+
+## Next distinct investigation
+
+At/after 2026-12-19T22:00:00Z, the existing bridge (pid 4296) will have run the cycle. Verify: state sha → 494 sessions / last_run_date=2026-12-19; `provider_digest_20261219.json` present (7 assets, schema_version=1); `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`/`Mode: full cycle (extend included)`; drift sessions=494 regime_transitions=9 high_turnover_sessions=9 threshold=0.5 DRIFT_EXIT=0; coverage OVERALL: PASS attested>=3; reconciliation OVERALL: PASS; ruff clean; `git status --porcelain -- data/raw` empty; focused pytest green. If bridge failed or did not run, check `/tmp/orch_20261219.log` for error, then per runbook ensure `/tmp/kilo-venv`, run one full `scripts/post_gate_orchestrator.sh` (no `--read-only`/`--force`/second bridge).
+
+## Files changed
+
+`CORRECTIVE_HANDOFF_CURRENT.md` (this section). No other files modified.
+
+CORRECTIVE_VERIFICATION=PASS
+
