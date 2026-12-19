@@ -5172,3 +5172,73 @@ At/after 22:00Z the bridge should write `CORRECTIVE_HANDOFF_POSTGATE_20261219.md
 Temporal only: the mutating gate (2026-12-19T22:00:00Z) has not released; the detached bridge will run the full cycle at release and finish ~22:12Z, before the 22:36:06Z cutoff. No code defect; focused verification green; bridge healthy and detached (own SID 4223). Post-gate results will be recorded by the 22:13Z wakeup.
 
 CORRECTIVE_VERIFICATION=PASS (focused pre-gate verification succeeded; post-gate cycle is pending the detached bridge at 22:00Z, with verification queued by the 22:13Z wakeup — temporal, not a verification failure)
+
+---
+
+# Corrective invocation 261 (2026-12-19T22:11Z) — narrow read-only verification only; temporal extend blocker persists
+
+Date: 2026-12-19T22:11Z (corrective invocation 261, this cycle)
+Gate epoch: 1797717600 (2026-12-19T22:00:00Z, released)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+Corrective invocation 260 ran the full post-gate cycle at the 22:00Z gate release (`GATE_EPOCH=1797717600 bash scripts/post_gate_orchestrator.sh`, no `--read-only`/`--force`/`--wait-until-gate`). All steps passed except cmd2 extend: `sessions extended: 0`, write count 0, state sha unchanged — because 2026-12-19 is a Saturday (weekend excluded); next expected session is Monday 2026-12-21, which has not closed, so no completed candidate bar exists to extend into. Durable handoff `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` was written (`Status: FAILED` with documented no-op/blocked reason). This is a temporal/data precondition, not a code defect; per NEXT_AGENT_TASK.md acceptance criteria: do not force.
+
+## Correction (materially different from invocation 260)
+
+Invocation 260 attempted the mutating extend (full orchestrator) and correctly recorded `extend: 0`/exit 1. Repeating the full mutating orchestrator in invocation 261 would produce the identical `extend: 0` result with no new evidence. The smallest justified correction is read-only only: confirm the live worktree is unchanged and baseline-healthy, confirm the blocker is still purely temporal (Saturday; next session Monday 2026-12-21 not closed), and record that verdict. No source/state/data/workflow/threshold/gate/cost/universe/clock-gate change. No mutating extend attempted. No manual commit (controller checkpoints).
+
+## Verification commands and outputs (all passed; no mutations)
+
+- `date -u +%FT%TZ` → 2026-12-19T22:10:38Z; `date -u +%A` → Saturday (weekend excluded; 2026-12-19 bar does not exist; next session 2026-12-21 Monday not closed)
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (493 sessions, unchanged baseline)
+- `git status --porcelain` → only `?? CORRECTIVE_HANDOFF_POSTGATE_20261219.md` (written by invocation 260); no other changes
+- `git status --porcelain -- data/raw` → empty (data/raw untouched)
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py` → 217 passed, PYTEST_EXIT=0
+
+## Unresolved blocker (temporal, unchanged)
+
+Extend 493→494 is blocked: the 2026-12-19 bar is not finalized (Saturday; weekend excluded; next session 2026-12-21 not yet closed). No code defect; state verified clean; narrow verification green. The mutating post-gate cycle cannot complete until a completed session bar exists (provider-dependent, at/after Monday 2026-12-21). Do not force — record no-op/blocked and retry in a session at/after the bar is finalized: re-run `scripts/pre_gate_check.sh`, then if `GATE_REACHABLE=1`, run one `scripts/post_gate_orchestrator.sh` cycle (no `--read-only`/`--force`/second bridge) and apply the acceptance criteria.
+
+Next distinct investigation: at/after the 2026-12-21 bar finalizes (next session), confirm `GATE_REACHABLE=1`, then run `scripts/post_gate_orchestrator.sh` once; if cmd2 again reports `sessions extended: 0`, record no-op/blocked and await the following session.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS (focused read-only verification succeeded; the extend blocker is temporal, documented as unresolved, not a verification failure)
+
+---
+
+# Corrective invocation 262 (2026-12-19T22:14Z) — fix trailing blank line at EOF so git diff --check passes
+
+Date: 2026-12-19T22:14Z (corrective invocation 262, this cycle)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+Corrective invocation 261 appended the invocation-261 record to `CORRECTIVE_HANDOFF_CURRENT.md` and the corrective harness's `git diff --check` gate failed: `CORRECTIVE_HANDOFF_CURRENT.md:5211: new blank line at EOF` (exit 2). The appended section ended with two newlines instead of one. No source/state/config/threshold/gate/cost/universe/clock-gate/workflow/data/raw change and no mutating extend were attempted; the only defect was trailing EOF whitespace in the handoff file.
+
+## Correction (materially different from invocation 260/261 approach)
+
+Invocation 260 ran the full mutating post-gate cycle and recorded `extend: 0` (bar not finalized — Saturday 2026-12-19; next session Monday 2026-12-21 not closed). Invocation 261 ran narrow read-only verification only (green) but left an EOF blank line that failed `git diff --check`. The smallest justified correction is whitespace-only: strip trailing blank lines so `CORRECTIVE_HANDOFF_CURRENT.md` ends with exactly one newline. No content/state/behavior change; no mutating extend; no `--force`; no manual commit (controller checkpoints).
+
+## Verification commands and outputs (all passed; no mutations)
+
+- python EOF normalization of `CORRECTIVE_HANDOFF_CURRENT.md` (strip trailing blank lines, single trailing newline)
+- `git diff --check` → exit 0 (no whitespace errors; previously exit 2 at line 5211)
+- `git diff --stat` → `CORRECTIVE_HANDOFF_CURRENT.md | 36 +++` (invocation-261 record only)
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (unchanged, 493 sessions)
+- `git status --porcelain -- data/raw` → empty
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_handoff_hygiene.py tests/test_post_gate_handoff_consistency.py` → green, PYTEST_EXIT=0 (root holds only canonical current handoff + per-gate record; gate record present)
+
+## Unresolved blocker (temporal, unchanged)
+
+Extend 493→494 remains blocked: the 2026-12-19 provider bar is not finalized (Saturday; weekend excluded; next session Monday 2026-12-21 not yet closed). No code defect; state verified clean; narrow verification green; `git diff --check` now passes. Retry at/after the next daily gate per `NEXT_AGENT_TASK.md` runbook rule #6 — do not force.
+
+## Files changed
+
+- `CORRECTIVE_HANDOFF_CURRENT.md`: EOF whitespace fixed (single trailing newline); invocation-262 record appended. No other changes; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS (diff --check clean, handoff hygiene/consistency green, state unchanged, extend blocker temporal and documented)
