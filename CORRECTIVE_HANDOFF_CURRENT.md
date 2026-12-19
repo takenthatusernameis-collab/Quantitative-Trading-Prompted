@@ -4755,3 +4755,45 @@ At/after 2026-12-19T22:00:00Z in a new session (with provider quota available), 
 `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+
+---
+
+# Corrective invocation 263 (2026-12-19T15:55Z, this cycle) — fresh gate-critical suite 309 passed on committed HEAD 04b402a; gate temporally unreachable; no fetch attempted pre-gate to protect provider quota
+
+Date: 2026-12-19T15:55:07Z (corrective invocation 263, this cycle)
+Gate epoch: 1797717600 (2026-12-19T22:00:00Z) — NOT RELEASED
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run_date=2026-12-18)
+
+## Problem
+
+No repo defect. Two facts: (1) the mutating gate 2026-12-19T22:00:00Z is temporally unreachable — controller heartbeat cutoff 2026-12-19T16:40:34Z precedes it, leaving ~2.7k s of budget vs ~21.9k s to the gate; (2) the assigned task (extend 493→494 + `provider_digest_20261219.json` + post-gate handoff) cannot be executed before the gate by design. Prior invocations have repeatedly re-run the same pre-gate checks on an unchanged tree; this invocation deliberately did a materially different, bounded piece of work instead: a fresh gate-critical suite run on the current committed HEAD, plus a broad guard/reproducibility suite, and a deliberate restraint decision (below).
+
+## Correction (smallest justified, materially different)
+
+Ran the exact gate-critical suite on the current committed HEAD 04b402a (which includes the session-24 test extension `fcbdbaa` and the controller doc checkpoints) rather than re-running the older single-file checks. Also ran a broad guard/reproducibility suite covering files not in the gate PYTEST6/7 lists. Deliberately did NOT run `research/extend_paper_trading_state.py --dry-run`: it re-downloads the full universe history into a scratch dir with `force=True` (see `research/extend_paper_trading_state.py:527-545`), which would consume provider quota/requests needed by the gate-active run for no gate-relevant information. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+## Verification commands and outputs (all executed this invocation)
+
+- `date -u` → 2026-12-19T15:55:07Z; epoch 1797695707; T-to-gate = 1797717600 − 1797695707 = 21893s (~6.1h).
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, EXIT=0, T-21893s, `GATE_REACHABLE=0` (controller heartbeat cutoff 2026-12-19T16:40:34Z precedes gate; remaining budget 2727s < T-to-gate); state sha matches `0ea58e40…`; `data/raw` clean; STOP — do not re-run the cycle.
+- `/tmp/kilo-venv/bin/python -m pytest tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py -q` → **309 passed in 193.33s**, EXIT=0 (cmd5 PYTEST6 173 + cmd7c PYTEST7 43 + `test_post_gate_orchestrator.py` 70 incl. the cmd4c fixture fix + `test_candidate_shortlist_934.py` 23).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_common_inception_sample_audit.py tests/test_handoff_hygiene.py tests/test_post_gate_handoff_consistency.py tests/test_repo_index_integrity.py tests/test_path_portability.py tests/test_provider_digest.py tests/test_drift_persistence_report.py tests/test_paper_trading_artifact_reconciliation_audit.py tests/test_paper_record_raw_coverage_audit.py` → **259 passed, 1 skipped in 49.40s**, EXIT=0 (includes the 29-test common-inception file and the committed 2048/2048 count consistency).
+- `/tmp/kilo-venv/bin/python -c "import numpy, pandas, scipy, statsmodels, arch, yfinance, pyarrow, yaml, pytest, ruff"` → imports OK (numpy 2.5.5, pandas 3.1.2, arch 9.0.0, yfinance 1.9.0); the gate-active preflight recipe is complete.
+- `git log --oneline -1` → `04b402a`; `git status --porcelain` → empty; `git status --porcelain -- data/raw` → empty; no `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` (no bridge ran).
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (matches baseline); `/tmp/kilo-venv/bin/python` → 3.14.4.
+- Staleness consistency: `research/reports/common_inception_sample_audit_001.md` committed `data_files: 2048` == `find data -type f | wc -l` → 2048; `find config -type f | wc -l` → 19.
+
+## Unresolved blocker (temporal, neither fixable in-session nor a repo defect)
+
+Temporal: gate 2026-12-19T22:00:00Z unreachable — controller cutoff 2026-12-19T16:40:34Z precedes it (T-21893s >> remaining budget 2727s). Extending 493→494, `provider_digest_20261219.json`, and gate-active acceptance criteria must wait for a session at/after the gate. No repo defect was found; the two suites above are green on the committed tree.
+
+## Next distinct investigation
+
+At/after 2026-12-19T22:00:00Z in a new session (with provider quota available), per the Gate-active runbook in NEXT_AGENT_TASK.md: check whether a bridge already ran (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv` (recreate with the documented preflight recipe if the container is fresh — it is ephemeral), run `tests/test_post_gate_orchestrator.py` once (70 passed), then run **one** full `scripts/post_gate_orchestrator.sh` with explicit `GATE_EPOCH=1797717600` (no `--read-only`, `--force`, or second bridge), then apply acceptance criteria (extend 493→494; idempotent re-extend 0/0/sha unchanged; provider_digest structurally valid with 7 assets/schema_version=1; handoff `Status: OK`/`Mode: full cycle (extend included)`; drift sessions=494; coverage attested>=3; reconciliation PASS; ruff clean; `git status --porcelain -- data/raw` empty; focused pytest green). If cmd2 reports `sessions extended: 0`, do NOT force — record no-op/blocked and await/retry; if provider quota/signup error appears, restore quota rather than editing repo.
+
+## Files changed
+
+`CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (Current-status block replaced with 15:55Z status and fresh 309/259-pass evidence). `.kilo-runtime/worker-disposition.json` (runtime, ignored, not committed) dispositioned `verified` for recommendation_id `none` with fresh evidence. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
