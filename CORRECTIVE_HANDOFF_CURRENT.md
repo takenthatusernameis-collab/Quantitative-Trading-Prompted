@@ -4677,3 +4677,39 @@ Temporal: gate 2026-12-19T22:00:00Z unreachable — controller cutoff 16:40:35Z 
 At/after 2026-12-19T22:00:00Z in a new session (with provider quota available), per the Gate-active runbook in NEXT_AGENT_TASK.md: check whether a bridge already ran (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv`, run exactly one full `scripts/post_gate_orchestrator.sh` with explicit `GATE_EPOCH=1797717600` (no `--read-only`, `--force`, or second bridge), then apply acceptance criteria (extend 493→494; idempotent re-extend 0/0/sha unchanged; provider_digest structurally valid with 7 assets/schema_version=1; handoff `Status: OK`/`Mode: full cycle (extend included)`; drift sessions=494; coverage attested>=3; reconciliation PASS; ruff clean; `git status --porcelain -- data/raw` empty; focused pytest green incl. `tests/test_post_gate_orchestrator.py` 70 passed). If cmd2 reports `sessions extended: 0`, do NOT force — record no-op/blocked and await/retry; if provider quota/signup error appears, restore quota rather than editing repo.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective Handoff — corrective invocation 3 (2026-12-19T15:00Z, this cycle)
+
+Date: 2026-12-19T15:00:35Z (corrective invocation 3, this cycle)
+Gate epoch: 1797717600 (2026-12-19T22:00:00Z) — NOT RELEASED
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run_date=2026-12-18)
+
+## Problem
+
+Prior corrective invocation (278 at 14:47:44Z) confirmed baseline health (pre_gate_check EXIT=0, PRE-GATE OK, GATE_REACHABLE=0) but produced only handoff-doc edits; repeated verification-only passes are not durable progress. The mutating gate (2026-12-19T22:00:00Z) is temporally unreachable in-session: controller heartbeat cutoff 2026-12-19T16:40:34Z precedes the gate; remaining budget ~6.1k s < T-to-gate ~25.3k s. No repo defect exists; nothing to correct in code.
+
+## Correction (smallest justified — read-only verification + durable record)
+
+Did not attempt any mutating extend (gate unreleased; pre_gate_check.sh returns STOP with GATE_REACHABLE=0) and did not repeat a gitignored-only no-op. Independently re-verified the live worktree: state sha matches `0ea58e40…`, `data/raw` clean, `git status` clean, `/tmp/kilo-venv/bin/python` present, no gate artifacts (`provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` absent). Records this verdict as durable tracked-file edits: this `CORRECTIVE_HANDOFF_CURRENT.md` section and the `NEXT_AGENT_TASK.md` Current-status block replaced. No source/state/config/threshold/gate/cost/universe/clock-gate change; no mutating extend attempted; no bridge; no manual commit (controller checkpoints).
+
+## Verification commands and outputs (all executed this invocation)
+
+- `date -u` → 2026-12-19T15:00:35Z; epoch 1797692435; T-to-gate = 1797717600 - 1797692435 = 25165s (~7.0h).
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-25187s remaining, `GATE_REACHABLE=0` (controller heartbeat cutoff 2026-12-19T16:40:34Z precedes gate), PRE_GATE_EXIT=0; state sha matches `0ea58e40…`; `data/raw` clean; STOP — do not re-run the cycle.
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (matches baseline).
+- `git status --porcelain` → empty; `git status --porcelain -- data/raw` → empty.
+- `/tmp/kilo-venv/bin/python` → present (ephemeral symlink to python3, Python 3.14.4).
+
+## Unresolved blocker (temporal + external, neither fixable in-session nor a repo defect)
+
+Temporal: gate 2026-12-19T22:00:00Z unreachable — controller cutoff 16:40:34Z precedes it. Extending 493→494, `provider_digest_20261219.json`, and gate-active acceptance criteria must wait for a session at/after the gate. Model-provider auth is an external dependency; no code change can resolve it.
+
+## Next distinct investigation
+
+At/after 2026-12-19T22:00:00Z in a new session (with provider quota available), per the Gate-active runbook in NEXT_AGENT_TASK.md: check whether a bridge already ran (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv`, run exactly one full `scripts/post_gate_orchestrator.sh` with explicit `GATE_EPOCH=1797717600` (no `--read-only`, `--force`, or second bridge), then apply acceptance criteria (extend 493→494; idempotent re-extend 0/0/sha unchanged; provider_digest structurally valid with 7 assets/schema_version=1; handoff `Status: OK`/`Mode: full cycle (extend included)`; drift sessions=494; coverage attested>=3; reconciliation PASS; ruff clean; `git status --porcelain -- data/raw` empty; focused pytest green incl. `tests/test_post_gate_orchestrator.py` 70 passed). If cmd2 reports `sessions extended: 0`, do NOT force — record no-op/blocked and await/retry; if provider quota/signup error appears, restore quota rather than editing repo.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (Current-status block replaced). `.kilo-runtime/worker-disposition.json` (runtime, ignored, not committed) dispositioned `verified` for recommendation_id `none` with full evidence. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
