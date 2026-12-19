@@ -41,3 +41,12 @@
 - Research/backtesting only. No live trading, no secrets, no new dependencies/services/infrastructure.
 - Do not re-open supervisor-reviewed test files unless a real gap is shown.
 - Smallest sufficient change; preserve backward compatibility.
+
+## Invoking session 291 result (2026-12-19T02:08Z)
+
+- Entry: worktree clean at HEAD `7a6dc30c` (session 290's handoff commit). Re-derived pre-gate evidence from the live repo rather than trusting prior claims.
+- Actions: `date -u +%s` → 1797646116; `pre_gate_check.sh` with GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd; checked for `provider_digest_20261219.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261219.md`; `git status --porcelain` and `git status --porcelain -- data/raw`.
+- Results: now=1797646117 (2026-12-19T02:08:37Z); T-71483s (~19.9h) to gate 2026-12-19T22:00:00Z; `PRE-GATE OK` (state sha matches `0ea58e40…`; `data/raw` clean); `GATE_REACHABLE=0` (controller cutoff 2026-12-19T04:49:38Z precedes the gate; remaining budget 9661s < T-to-gate); no digest/handoff artifacts — no bridge ran; `git status --porcelain` empty; `git status --porcelain -- data/raw` empty. Matches session 290's record exactly (sessions=493).
+- Session 290's full read-only orchestrator run (EXIT=0; cmd5 173 passed; cmd7c 43 passed; ruff clean; drift 493/9/9/0.5 OK; coverage PASS attested=21; reconciliation PASS attested=0) remains the latest verified evidence; tree unchanged since, so no re-run needed.
+- No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge launched; no manual commit.
+- Next distinct step: at/after 2026-12-19T22:00:00Z, check whether a bridge already ran (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv`, run the full `scripts/post_gate_orchestrator.sh` once (no `--read-only`, no `--force`, no second bridge), and apply the acceptance criteria above.
