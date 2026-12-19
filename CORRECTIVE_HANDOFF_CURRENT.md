@@ -4348,3 +4348,40 @@ The discovered stale-artifact defect is fixed and verified (audit exit 0/PASS, i
 ## Next distinct investigation
 
 At/after 2026-12-19T22:00:00Z in a new session (provider quota available): first check for an existing bridge/OK handoff (state sha `0ea58e40…`, `provider_digest_20261219.json`, `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv` (recreate if ephemeral), commit or preserve the unstaged common-inception report fix plus any controller-pending changes, run `tests/test_post_gate_orchestrator.py` (70 passed) plus `tests/test_candidate_shortlist_934.py` (23 passed), then run **one** full `scripts/post_gate_orchestrator.sh` with explicit `GATE_EPOCH=1797717600` (no `--read-only`, no `--force`, no second bridge) and apply the acceptance criteria. If cmd2 reports `sessions extended: 0`, do not force — record no-op/blocked and retry/await; if the provider quota/signup error appears, restore provider quota rather than editing repo. Do not re-run cmd4c in place.
+
+---
+
+## Corrective invocation 166 (this session, 2026-12-19T11:45Z) — external model-provider auth wall; no repo defect; focused verification green
+
+Date: 2026-12-19T11:45:59Z (corrective invocation 166, this session)
+Gate epoch: 1797717600 (2026-12-19T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run_date=2026-12-18) — unchanged
+
+## Problem
+
+Diagnostic record `/home/runner/work/_temp/kilo-session-5-recovery-165.log` exits 1 before tool execution with a model-provider free-tier signup/auth wall ("Sign up for free to continue..."). This is the same external blocker as prior corrective invocations; it is NOT a repository defect and nothing in code/state/config can resolve it. The mutating gate is also temporally unreachable (controller cutoff 2026-12-19T16:40:34Z precedes gate 22:00:00Z). Materially different approach from prior failed retries: do not re-attempt the model-dependent operation; run only the narrowest repo-local verification that needs no provider access.
+
+## Correction
+
+No code change required (no defect to correct). Worktree verified clean at HEAD `7dc1d37`. Smallest justified action: focused read-only verification against the live tree.
+
+## Verification (all executed this invocation, all passed)
+
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40… bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK` now=1797680828 (11:47:08Z) T-36772s; state sha matches; data/raw clean; `GATE_REACHABLE=0` (cutoff 16:40:34Z precedes gate; remaining budget 17606s < T-to-gate).
+- `/tmp/kilo-venv/bin/ruff check src` → `All checks passed!`, RUFF_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → `SUMMARY sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → `93 passed in 32.14s`, PYTEST_EXIT=0.
+- `git status --porcelain` → empty; `git status --porcelain -- data/raw` → empty.
+- `sha256sum data/processed/paper_trading_state.yaml` → 0ea58e40… (matches baseline).
+
+No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit.
+
+## CORRECTIVE_VERIFICATION=PASS
+
+Focused verification succeeded (pre-gate OK temporal-only, ruff clean, drift OK, 93 focused tests green, tree clean). Blockers are external (model-provider signup/auth wall) and temporal (gate unreachable) — not verification failures.
+
+## Unresolved blockers
+
+1. External: model-provider free-tier quota/auth rejects invocation startup with exit 1 before tool execution. Independent of repo state; needs provider quota/credit reset. Not a repository defect.
+2. Temporal: mutating gate 2026-12-19T22:00:00Z is unreachable — controller cutoff 16:40:34Z precedes it. Mutating extend 493→494, `provider_digest_20261219.json`, and gate-active acceptance criteria await a session at/after the gate.
+3. The 20261218 handoff remains historically FAILED (cmd4c 2026-12-18; root cause corrected, not rewritten).
