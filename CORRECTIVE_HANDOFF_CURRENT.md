@@ -4557,3 +4557,52 @@ At/after 2026-12-19T22:00:00Z in a new session (with provider quota available), 
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). `.kilo-runtime/worker-disposition.json` (runtime, ignored, not committed) dispositioned `verified` for recommendation_id `none` with full evidence. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective Handoff — corrective invocation (this cycle)
+
+Date: 2026-12-19T14:00Z (this session)
+Gate epoch: 1797717600 (2026-12-19T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions)
+
+## Problem
+
+Prior corrective invocations (this cycle: invocation at 12:06Z, invocation 227 at 12:56Z, invocation 2 at 13:15Z) only re-ran the pre-gate check, re-verified the baseline, and churned the `CORRECTIVE_HANDOFF_CURRENT.md` timestamp — emitting `CORRECTIVE_VERIFICATION=PASS` but producing no durable project change beyond handoff doc edits. The gate (2026-12-19T22:00:00Z) is unreachable in-session (controller cutoff 16:40:34Z precedes it; T-29214s > heartbeat budget 10048s), so no mutating extend 493→494 is possible. Repeating the verification-only/handoff-only approach is the failed pattern.
+
+## Correction (smallest justified, materially different — test-only)
+
+Added the first regression test file `tests/test_riskparity_001_evaluation.py` (27 synthetic unit tests) for `research/riskparity_001_eval.py`, the pre-registered Cycle 930 hypothesis evaluation of an inverse-volatility risk-balancing allocation over the incumbent's seven-ETF universe (SPY, QQQ, IWM, TLT, GLD, EFA, EEM). This mechanism is mechanically distinct from the momentum/rank rules the repository has already executed and rejected (AGENTS.md priority #5: incremental value from existing large-cap-crypto exposure). The module had zero test coverage (`grep -rn "riskparity_001_eval\|capped_normalise\|backtest_sharpe\|pooled_test_returns" tests/ src/ scripts/` → no matches, exit 1) despite being cited by `research/hypotheses/riskparity_001.md` and its own docstring pointing at `tests/test_riskparity_001_evaluation.py`. Tests use synthetic series only — no state read, no writes, no `data/raw`, no network, no source change required — the pure functions were already importable.
+
+- `capped_normalise`: normalises to sum 1.0, iterative cap, stated max weight/iterations/residual, fail-closed on non-finite/zero-sum/no-free-weight input.
+- `backtest_sharpe`: closed form `(CAGR - rf) / annualised_vol`, NaN for <2 returns, custom risk-free.
+- `pooled_test_returns`: concatenates OOS fold returns, empty when no split matches or no splits.
+- `correlation`: Pearson on NaN-dropped joined pairs, NaN for <3 points.
+- `fmt`: "n/a" for None/NaN, digit-precise formatting.
+- `lagged_volatility`: lagged trailing std (ddof=1), zero for constant prices.
+- `build_weights`: weights sum to 1.0 for invested rows, no negative weights, meta fields present, first effective date after signal date.
+- Pinned constants: grid L×cap = 9 configs, baseline (63, 0.30), gates (WF mean OOS Sharpe ≥0.9, positive-fold ≥0.5, pooled OOS trades >100), walk-forward (10y/12m/6m, 21d purge/embargo), bootstrap seed/draws/block size.
+
+## Verification commands and outputs (all executed this invocation)
+
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-29214s remaining, `GATE_REACHABLE=0` (cutoff 2026-12-19T16:40:34Z precedes gate), PRE_GATE_EXIT=0 (mutating extend 493→494 NOT attempted; gate unreachable).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_riskparity_001_evaluation.py -p no:cacheprovider` → 27 passed, EXIT=0 (1.28s).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_riskparity_001_evaluation.py -p no:cacheprovider` → 195 passed, 1 skipped, EXIT=0 (30.87s).
+- `/tmp/kilo-venv/bin/ruff check tests/test_riskparity_001_evaluation.py src scripts` → All checks passed, EXIT=0.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → OVERALL: PASS (493 covered=466 unverified=27 attested=21), COV_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/paper_trading_artifact_reconciliation_audit.py` → OVERALL: PASS (attested=0), REC_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → 0ea58e40… (matches baseline); `git status --porcelain -- data/raw` → empty.
+- `git status --porcelain` → shows `tests/test_riskparity_001_evaluation.py` (new), `CORRECTIVE_HANDOFF_CURRENT.md` modified, `NEXT_AGENT_TASK.md` modified (durable tracked changes).
+
+## Unresolved blocker (temporal, neither fixable in-session nor a repo defect)
+
+Temporal: gate 2026-12-19T22:00:00Z is unreachable — controller cutoff 2026-12-19T16:40:34Z precedes it. Extending 493→494, `provider_digest_20261219.json`, and gate-active acceptance criteria must wait for a session at/after the gate. Model-provider auth is an external dependency, not a repository defect; no code change can resolve it.
+
+## Next distinct investigation
+
+At/after 2026-12-19T22:00:00Z in a new session (with provider quota available), per the Gate-active runbook in NEXT_AGENT_TASK.md: check whether a bridge already ran (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv`, run exactly one full `scripts/post_gate_orchestrator.sh` with explicit `GATE_EPOCH=1797717600` (no `--read-only`, `--force`, or second bridge), then apply acceptance criteria (extend 493→494; idempotent re-extend 0/0/sha unchanged; provider_digest structurally valid with 7 assets/schema_version=1; handoff `Status: OK`/`Mode: full cycle (extend included)`; drift sessions=494; coverage attested>=3; reconciliation PASS; ruff clean; `git status --porcelain -- data/raw` empty; focused pytest green incl. `tests/test_post_gate_orchestrator.py` 70 passed). If cmd2 reports `sessions extended: 0`, do NOT force — record no-op/blocked and await/retry; if provider quota/signup error appears, restore quota rather than editing repo.
+
+Files changed: `tests/test_riskparity_001_evaluation.py` (new, 27 tests), `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (status block replaced + durable finding). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
