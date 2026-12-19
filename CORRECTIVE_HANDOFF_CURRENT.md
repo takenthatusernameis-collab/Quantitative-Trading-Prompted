@@ -4064,3 +4064,43 @@ At/after 2026-12-19T22:00:00Z in a new session (with provider quota available): 
 - Why 271 exited 124: idle watchdog after 600s of no child output following a completed 168-passed pytest run — a harness/idle issue, not a repo defect; avoid long silent stretches and keep tool output flowing (lesson for the next invocation).
 - Unresolved/limits: gate 2026-12-19T22:00:00Z remains temporally unreachable (cutoff 10:45:00Z precedes it); mutating steps 2/4/4b/4c are not runtime-exercised pre-gate by design (covered by the 70 orchestrator tests, the fixed positive test, and prior real cmd4c passes); the 20261218 handoff remains historically FAILED. The gate-active mutating cycle was NOT run and is not claimed verified.
 - Next distinct step: at/after 2026-12-19T22:00:00Z, check for an existing bridge/OK handoff (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv`, run `tests/test_candidate_shortlist_934.py` (23 passed, not in the gate PYTEST6 list) plus `tests/test_post_gate_orchestrator.py` (70 passed), then run one full `scripts/post_gate_orchestrator.sh` (no `--read-only`, no `--force`, no second bridge) and apply the acceptance criteria. If cmd2 reports `sessions extended: 0`, do not force — record no-op/blocked and retry/await; if the provider quota/signup error appears, restore quota rather than editing repo.
+
+---
+
+# Corrective invocation 1 (session 17 invocation 1 result) — 2026-12-19T08:15Z — pre-gate verification green; durable handoff recorded; gate temporally unreachable
+
+Date: 2026-12-19T08:15Z (corrective invocation 1, this cycle)
+Gate epoch: 1797717600 (2026-12-19T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd
+
+## Problem
+
+The mutating gate (2026-12-19T22:00:00Z, epoch 1797717600) is not yet released: controller heartbeat cutoff 2026-12-19T10:44:59Z precedes it (~13.8h), so the mutating extend 493→494 cannot run in-session and no bridge is running. Worktree clean at HEAD `88e92ad`. No code defect; no repo change required or possible to resolve the temporal blocker.
+
+## Correction (smallest justified, materially different)
+
+Did not attempt any mutating extend or launch any bridge (none running). Re-ran the pre-gate cheap path and the focused verification suite against the live worktree for fresh evidence — all passed. Records this verdict as a durable tracked-file edit (this CORRECTIVE_HANDOFF_CURRENT.md section plus the NEXT_AGENT_TASK.md Current-status block replacement). No source/state/config/threshold/gate/cost/universe/clock-gate change; no mutating extend attempted (gate unreachable); no manual commit (controller checkpoints); `data/raw` untouched.
+
+## Verification commands and outputs (all executed this invocation)
+
+- `date -u` → 2026-12-19T08:15:54Z; T-to-gate ≈ 49446s (~13.8h)
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-49567s remaining, `GATE_REACHABLE=0` (controller heartbeat cutoff 2026-12-19T10:44:59Z precedes gate 2026-12-19T22:00:00Z; remaining budget ~12754s < T-to-gate), PRE_GATE_EXIT=0; state sha matches `0ea58e40…`; `data/raw` clean
+- `/tmp/kilo-venv/bin/python -m pytest tests/test_post_gate_orchestrator.py -q` → **70 passed**, EXIT=0 (~22.86s)
+- `git status --porcelain` → empty; `git status --porcelain -- data/raw` → empty
+- `/tmp/kilo-venv/bin/python` present
+- `.kilo-runtime/worker-disposition.json` → disposition `accepted` for supervisor recommendation 0009 (runtime, not committed)
+
+## Files changed
+
+`CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit.
+
+## Unresolved blockers
+
+1. Temporal: mutating gate 2026-12-19T22:00:00Z is unreachable — controller cutoff 2026-12-19T10:44:59Z precedes it (T-49567s >> remaining budget). Mutating extend 493→494, `provider_digest_20261219.json`, and the gate-active acceptance criteria must wait for a session at/after the gate, subject to the provider having finalized the 2026-12-19 bar.
+2. External: model-provider free-tier quota/auth can reject invocation startup with exit 1 before tool execution. Independent of repo state; needs provider quota/credit reset. Not a repository defect.
+
+## Next distinct investigation
+
+At/after 2026-12-19T22:00:00Z in a new session (with provider quota available): check for an existing bridge/OK handoff (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv` exists (recreate with the documented preflight recipe if the container is fresh — it is ephemeral), run `tests/test_post_gate_orchestrator.py` once (70 passed, not in gate PYTEST6), then run **one** full `scripts/post_gate_orchestrator.sh` (no `--read-only`, no `--force`, no second bridge) to a log file (~8–12 min). Expect cmd4c PASS with install lines and handoff `Status: OK` / `Mode: full cycle (extend included)`. If cmd2 reports `sessions extended: 0` (2026-12-19 bar not finalized), do not force — record the no-op/blocked and retry/await; if the provider quota/signup error appears, restore provider quota, not repo. Do not re-run cmd4c in place.
+
+CORRECTIVE_VERIFICATION=PASS
