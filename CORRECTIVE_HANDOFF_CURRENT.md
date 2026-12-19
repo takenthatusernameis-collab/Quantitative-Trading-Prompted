@@ -4644,3 +4644,36 @@ At/after 2026-12-19T22:00:00Z in a new session (with provider quota available), 
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 278 (2026-12-19T14:47Z, this session) — verification green; durable progress blocked by temporal gate + external provider error
+
+Date: 2026-12-19T14:47:44Z
+Gate epoch: 1797717600 (2026-12-19T22:00:00Z) — NOT RELEASED
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run_date=2026-12-18)
+
+## Problem
+
+Latest diagnostic record `/home/runner/work/_temp/kilo-session-23-recovery-277.log` shows a model-provider auth/signup error (`Sign up for free to continue...`) causing exit 1 before tool execution — external dependency, not a repository defect. Worktree clean at HEAD `32c81a8`. No repo defect found across repeated narrow verification suites. The mutating gate (2026-12-19T22:00:00Z) is temporally unreachable in-session: controller heartbeat cutoff 2026-12-19T16:40:35Z precedes the gate, remaining budget 6771s < T-to-gate 25936s. Extend 493→494 cannot run before gate release and cannot be bridged within budget.
+
+## Correction
+
+No code/state correction is justified — no defect exists. Did not attempt any mutating extend and did not repeat the gitignored-only no-op. Re-derived pre-gate evidence from the live repo (not trusting prior claims): ran `scripts/pre_gate_check.sh` against the live worktree for fresh confirmation.
+
+## Verification commands and outputs (all executed this invocation)
+
+- `date -u` → 2026-12-19T14:47:44Z; epoch 1797691664; T-to-gate = 1797717600 - 1797691664 = 25936s (~7.2h).
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-25936s remaining, `GATE_REACHABLE=0` (controller heartbeat cutoff 2026-12-19T16:40:35Z precedes gate), state sha matches `0ea58e40…`, `data/raw` clean, STOP — do not re-run the cycle. PRE_GATE_EXIT=0.
+- `git status --porcelain` → empty; `git status --porcelain -- data/raw` → empty.
+- `sha256sum data/processed/paper_trading_state.yaml` → 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (matches baseline).
+
+## Unresolved blocker (temporal + external, neither fixable in-session nor a repo defect)
+
+Temporal: gate 2026-12-19T22:00:00Z unreachable — controller cutoff 16:40:35Z precedes it. External: model-provider auth/signup error caused exit 1 in the prior invocation; no code change can resolve it. Extending 493→494, `provider_digest_20261219.json`, and gate-active acceptance criteria must wait for a session at/after the gate.
+
+## Next distinct investigation
+
+At/after 2026-12-19T22:00:00Z in a new session (with provider quota available), per the Gate-active runbook in NEXT_AGENT_TASK.md: check whether a bridge already ran (state sha / `provider_digest_20261219.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv`, run exactly one full `scripts/post_gate_orchestrator.sh` with explicit `GATE_EPOCH=1797717600` (no `--read-only`, `--force`, or second bridge), then apply acceptance criteria (extend 493→494; idempotent re-extend 0/0/sha unchanged; provider_digest structurally valid with 7 assets/schema_version=1; handoff `Status: OK`/`Mode: full cycle (extend included)`; drift sessions=494; coverage attested>=3; reconciliation PASS; ruff clean; `git status --porcelain -- data/raw` empty; focused pytest green incl. `tests/test_post_gate_orchestrator.py` 70 passed). If cmd2 reports `sessions extended: 0`, do NOT force — record no-op/blocked and await/retry; if provider quota/signup error appears, restore quota rather than editing repo.
+
+CORRECTIVE_VERIFICATION=PASS
