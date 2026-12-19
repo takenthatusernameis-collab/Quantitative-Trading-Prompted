@@ -4189,3 +4189,31 @@ Focused read-only verification succeeded against the live worktree (pre_gate OK 
 ## Next distinct investigation
 
 At/after 2026-12-19T22:00:00Z in a new session (with provider quota available): run `scripts/pre_gate_check.sh` (expect EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=1`); first check whether a bridge already ran the cycle (state sha changed from `0ea58e40…`, `provider_digest_20261219.json` exists, `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` `Status: OK`); if none, ensure `/tmp/kilo-venv` exists (recreate with the documented preflight recipe if the container is fresh — it is ephemeral), run `tests/test_post_gate_orchestrator.py` once (70 passed; not in gate PYTEST6), then run **one** full `scripts/post_gate_orchestrator.sh` in the background to a log file (~8–12 min; no `--read-only`, no `--force`, no second bridge), and apply the acceptance criteria in `NEXT_AGENT_TASK.md`. If cmd2 reports `sessions extended: 0` (2026-12-19 bar not finalized), do not force — record the no-op/blocked and retry/await; if the provider quota/signup error appears, restore provider quota, not repo. Do not re-run cmd4c in place. Write `CORRECTIVE_VERIFICATION=PASS` only if the focused verification succeeded; bridge emission to `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` only after the gate-active cycle completes.
+
+# Corrective invocation 268 (session 20 invocation 1, 2026-12-19T09:03Z) — fresh cheap-path verification on committed tree; gate temporally unreachable; no code change
+
+Date: 2026-12-19T09:03Z (corrective invocation 268, this cycle)
+Gate epoch: 1797717600 (2026-12-19T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run_date=2026-12-18)
+
+## Problem
+
+No repository defect — blocker is purely temporal: the mutating gate (2026-12-19T22:00:00Z, epoch 1797717600) is unreachable in-session; controller heartbeat cutoff 2026-12-19T10:44:59Z precedes it (~13.7h), remaining budget 6071s << T-to-gate 46572s. No mutating extend 493→494 is possible; no bridge runs. Worktree clean at HEAD `23b35ae` (controller checkpoint of session 17's record on the 89680f3 lineage). No code defect; no repo change required or possible to resolve the temporal blocker.
+
+## Correction (smallest justified)
+
+Did not attempt any mutating extend or launch any bridge (none running; gate unreachable). Did not repeat the focused pytest/suite re-run: session 17's green run at 08:58Z on the same clean tree (`tests/test_post_gate_orchestrator.py` 70 passed, EXIT=0) and nothing changed since. Re-derived evidence from the live worktree rather than trusting prior claims: ran `pre_gate_check.sh` with the committed state sha and epoch, verified the state sha matches, confirmed `data/raw` clean and working tree clean. Records this verdict as a durable tracked-file edit (this CORRECTIVE_HANDOFF_CURRENT.md section). No source/state/config/threshold/gate/cost/universe/clock-gate change; no mutating extend attempted (gate unreachable); no bridge launched; no manual commit (controller checkpoints); `data/raw` untouched.
+
+## Verification commands and outputs (all executed this invocation)
+
+- `date -u` → 2026-12-19T09:03:48Z; now=1797671028; T-to-gate = 1797717600 − 1797671028 = 46572s (~12.9h); controller cutoff 2026-12-19T10:44:59Z precedes gate 22:00:00Z.
+- `GATE_EPOCH=1797717600 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, EXIT=0, `GATE_REACHABLE=0` (T-46572s >> remaining budget 6071s; controller cutoff 10:44:59Z precedes gate 22:00:00Z); state sha matches `0ea58e40…`; `data/raw` clean; STOP — do not re-run the cycle. PRE_GATE_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` unchanged (493 sessions, last_run_date=2026-12-18).
+- `git status --porcelain` → empty (after this section is appended, only this tracked handoff file will show as modified); `git status --porcelain -- data/raw` → empty.
+- `/tmp/kilo-venv/bin/python` present.
+
+## Files changed
+
+`CORRECTIVE_HANDOFF_CURRENT.md` (this section). `NEXT_AGENT_TASK.md` (session-20 record appended; header refreshed to 09:03Z). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend attempted (gate unreachable); no bridge; no manual commit.
+
+## CORRECTIVE_VERIFICATION=PASS
