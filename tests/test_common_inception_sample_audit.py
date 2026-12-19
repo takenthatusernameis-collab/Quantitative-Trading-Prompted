@@ -385,3 +385,133 @@ def test_audit_samples_match_policy_declaration(tool_run):
     assert "common_inception_slice" in samples
     assert "common_inception_window" in samples
     assert "union_sample" in samples
+
+
+# --- Synthetic unit tests for pure helpers (no subprocess, no raw cache) ---
+
+
+def test_parse_json_block_returns_first_block_after_header():
+    text = (
+        "# intro\n\n"
+        "## Header\n\n"
+        "```json\n"
+        '{"a": 1}\n'
+        "```\n\n"
+        "## Later\n\n"
+        "```json\n"
+        '{"b": 2}\n'
+        "```\n"
+    )
+    result = audit.parse_json_block(text, "## Header")
+    assert result == {"a": 1}
+
+
+def test_parse_json_block_header_not_found_raises_keyerror():
+    text = "# intro\n\n```json\n{\"a\": 1}\n```\n"
+    with pytest.raises(KeyError, match="header not found in artifact"):
+        audit.parse_json_block(text, "## Missing")
+
+
+def test_parse_json_block_no_json_fence_after_header_raises_valueerror():
+    text = "## Header\n\njust text, no json fence\n"
+    with pytest.raises(ValueError):
+        audit.parse_json_block(text, "## Header")
+
+
+def test_parse_decision_bullets_valid_section():
+    text = (
+        "# report\n\n"
+        "## Decision\n\n"
+        "- decision: NO-GO\n"
+        "- failed_gates: ['psr', 'rolling_63d_sharpe']\n"
+        "- psr_zone: grey\n\n"
+        "## Next\n\n"
+        "more text\n"
+    )
+    result = audit.parse_decision_bullets(text)
+    assert result["decision"] == "NO-GO"
+    assert result["failed_gates"] == ["psr", "rolling_63d_sharpe"]
+    assert result["psr_zone"] == "grey"
+
+
+def test_parse_decision_bullets_missing_section_raises_valueerror():
+    text = "# report\n\n## Other\n\n- decision: NO-GO\n"
+    with pytest.raises(ValueError):
+        audit.parse_decision_bullets(text)
+
+
+def test_parse_decision_bullets_missing_bullet_raises_keyerror():
+    text = "# report\n\n## Decision\n\n- decision: NO-GO\n\n## Next\n"
+    with pytest.raises(KeyError, match="decision bullet not found: failed_gates"):
+        audit.parse_decision_bullets(text)
+
+
+def test_width_changes_empty_series():
+    s = pd.Series(dtype=int, index=pd.DatetimeIndex([]))
+    assert audit.width_changes(s) == []
+
+
+def test_width_changes_constant_series():
+    idx = pd.DatetimeIndex(["2020-01-01", "2020-01-02", "2020-01-03"])
+    s = pd.Series([7, 7, 7], index=idx)
+    assert audit.width_changes(s) == []
+
+
+def test_width_changes_single_change():
+    idx = pd.DatetimeIndex(["2020-01-01", "2020-01-02", "2020-01-03"])
+    s = pd.Series([7, 7, 6], index=idx)
+    changes = audit.width_changes(s)
+    assert len(changes) == 1
+    assert changes[0] == {"date": "2020-01-03", "assets_with_price": 6}
+
+
+def test_width_changes_multiple_changes():
+    idx = pd.DatetimeIndex(["2020-01-01", "2020-01-02", "2020-01-03", "2020-01-04"])
+    s = pd.Series([7, 6, 6, 5], index=idx)
+    changes = audit.width_changes(s)
+    assert len(changes) == 2
+    assert changes[0] == {"date": "2020-01-02", "assets_with_price": 6}
+    assert changes[1] == {"date": "2020-01-04", "assets_with_price": 5}
+
+
+def test_load_policy_missing_file_raises_systemexit(tmp_path):
+    with pytest.raises(SystemExit, match="failed to load policy"):
+        audit.load_policy(tmp_path / "nope.yaml")
+
+
+def test_load_policy_not_a_dict_raises_systemexit(tmp_path):
+    bad = tmp_path / "not_dict.yaml"
+    bad.write_text("- a\n- b\n")
+    with pytest.raises(SystemExit, match="policy is not a dict"):
+        audit.load_policy(bad)
+
+
+def test_load_policy_wrong_schema_raises_systemexit(tmp_path):
+    bad = tmp_path / "bad_schema.yaml"
+    bad.write_text("schema_version: 2\n")
+    with pytest.raises(SystemExit, match="unsupported policy schema_version"):
+        audit.load_policy(bad)
+
+
+def test_load_policy_unknown_rule_raises_systemexit(tmp_path):
+    bad = tmp_path / "bad_rule.yaml"
+    bad.write_text(
+        "schema_version: 1\n"
+        "long_sample_diagnostic:\n"
+        "  evaluation_rule: 'do_something_else'\n"
+    )
+    with pytest.raises(SystemExit, match="unknown evaluation rule"):
+        audit.load_policy(bad)
+
+
+def test_load_policy_valid_policy_returns_dict(tmp_path):
+    good = tmp_path / "good.yaml"
+    good.write_text(
+        "schema_version: 1\n"
+        "long_sample_diagnostic:\n"
+        "  evaluation_rule: 'common_inception_slice'\n"
+    )
+    result = audit.load_policy(good)
+    assert isinstance(result, dict)
+    assert result["schema_version"] == 1
+    assert "common_inception_slice" in result["long_sample_diagnostic"]["evaluation_rule"]
