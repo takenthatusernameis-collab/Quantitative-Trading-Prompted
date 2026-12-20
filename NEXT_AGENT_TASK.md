@@ -1,6 +1,6 @@
 # Next Agent Task: 2026-12-21 post-gate cycle (extend 493 → 494); 2026-12-19 Saturday no-op resolved
 
-## Current status — 2026-12-20T00:49Z (Sunday; both upcoming gates temporally unreachable; mutating extend 493→494 blocked)
+## Current status — 2026-12-20T01:05Z (Sunday; both upcoming gates temporally unreachable; mutating extend 493→494 blocked)
 
 - Current time 2026-12-20T00:49Z; controller cutoff 2026-12-20T04:31:32Z. State sha `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` unchanged (493 sessions, last_run 2026-12-18); `data/raw` clean; `git status --porcelain` empty; no bridge/orchestrator processes; no `provider_digest_20261219/20261220/20261221` artifacts.
 - Saturday 2026-12-19 gate (GATE_EPOCH=1797717600) already ran and correctly FAILED with `sessions extended: 0` — Saturday market closed, bar never finalizes. Do NOT re-run.
@@ -34,6 +34,22 @@
 - **Supervisor review-0007 disposition:** `in_progress` in `.kilo-runtime/worker-disposition.json` (runtime, ignored, not committed): Saturday no-op and Monday readiness verified; the end-state check (SHA advance to 494, last_run 2026-12-21, `provider_digest_20261221.json` Status OK) is pending the Monday gate and is not claimed.
 - Durability: appended this block and the session-34 section below; `.kilo-runtime/worker-disposition.json` refreshed. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
 - Unresolved/limits: Monday gate `1797890400` is ~44.4h away, beyond this session's cutoff (~2026-12-20T04:31:32Z); the Monday extend/digest/handoff and attested>=3 are NOT claimed verified. The 20261219 handoff remains historically FAILED (correctly). No code defect; baseline clean.
+
+## Fresh confirmation — 2026-12-20T01:05Z (this invocation; supersedes the 23:55Z block for pre-gate evidence)
+
+- Entry: worktree clean at HEAD `9b1323f`; no bridge/orchestrator processes; state sha unchanged `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (493 sessions, last_run 2026-12-18, NAV 131189.64902767597); `data/raw` clean; no `provider_digest_20261219/20261220/20261221.json`; `/tmp/kilo-venv/bin/python` present (3.14.4). `CORRECTIVE_HANDOFF_POSTGATE_20261219.md` remains historically FAILED with cmd2 `sessions extended: 0` (Saturday market closed; bar not final) — correct, not a defect.
+- Fresh gate-critical pytest (10 files incl. `test_post_gate_orchestrator.py` 70 + `test_candidate_shortlist_934.py` 23) → **309 passed in 192.35s EXIT=0**.
+- Fresh broad guard suite (9 files incl. handoff hygiene/consistency, repo index integrity, path portability, provider digest, drift persistence report, coverage, reconciliation) → **259 passed, 1 skipped in 49.55s EXIT=0**.
+- `research/drift_invariant_check.py` → `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, EXIT=0.
+- `research/verify_monday_extension_path.py` → **RESULT: PASS** (reproduces committed 2026-11-10 NAV `132498.02732499802`; canonical state hash and `data/raw` unchanged).
+- `research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → `OVERALL: PASS` (493/466/27, attested=21).
+- `research/paper_trading_artifact_reconciliation_audit.py` → `OVERALL: PASS` (attested=0, window 2025-01-02..2026-12-18).
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed; `bash -n` on both gate scripts OK.
+- `scripts/pre_gate_check.sh` with `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40…` → EXIT=0 `PRE-GATE OK`, T-162168s, `GATE_REACHABLE=0` (cutoff 2026-12-20T04:31:32Z; remaining budget ~12860s << T-to-gate ~162168s). Sunday epoch `1797804000` is also unreachable (~21h away) and is expected to yield 0; do not mutate.
+- After all checks: `git status --porcelain` empty; `git status --porcelain -- data/raw` empty; state sha `0ea58e40…` unchanged; no gate artifacts; no mutating extend; no bridge; no manual commit (controller checkpoints). Audit runs left no repo churn.
+- Durability: updated this header timestamp and appended this block; `.kilo-runtime/worker-disposition.json` (runtime, ignored, not committed) set to `in_progress` for review-0007 with the Monday end-state explicitly NOT claimed verified. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit.
+- Next distinct step: at/after 2026-12-21T22:00:00Z, check whether a bridge already ran (state sha → 494 / last_run 2026-12-21 means extended; `provider_digest_20261221.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` `Status: OK`). If none, ensure `/tmp/kilo-venv`, run focused pytest, then one full `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400` (no `--read-only`, no `--force`, no second bridge), and apply the acceptance criteria. If cmd2 reports `sessions extended: 0` (Monday bar not finalized), do not force — record no-op/blocked and await/retry; if a provider quota/signup error appears, restore provider quota rather than editing the repo.
+- Supervisor disposition: `in_progress` for review-0007 (Monday gate direction); the Monday end-state (sha advance to 494, last_run 2026-12-21, `provider_digest_20261221.json` Status OK) is NOT claimed verified — pending the gate.
 
 ## Current status — 2026-12-19T18:45Z (bridge pre-positioning; supersedes the 16:06Z header above)
 
