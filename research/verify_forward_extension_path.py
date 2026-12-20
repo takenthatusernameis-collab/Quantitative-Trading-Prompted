@@ -1,10 +1,11 @@
 """Forward extension rehearsal for the session after the committed paper-trading state.
 
 Unlike ``verify_monday_extension_path.py``, which derives its target from the max
-date of the committed raw cache (now 2026-11-10, because the extension path never
+date of the committed raw cache (2026-11-10, because the extension path never
 writes ``data/raw``), this script targets the session after the committed
-paper-trading state's ``last_run_date`` (currently 2026-12-17 -> 2026-12-18).
-That is the exact session the real post-gate cycle would append.
+paper-trading state's ``last_run_date``, derived at run time (currently
+2026-12-18 -> 2026-12-21, the Monday gate session). That is the exact session
+the real post-gate cycle would append.
 
 The canonical raw cache does not yet contain the target session, so the script
 builds a disposable scratch copy of the cache and appends a synthetic forward
@@ -16,7 +17,9 @@ state and ``data/raw`` are hashed before and after and must not change.
 The synthetic bar is a +0.1% move off each symbol's last close; the rehearsal
 therefore validates the extension mechanics (candidate scan, completeness gate,
 single state write, provider digest, report) without requiring the real provider
-bar to be finalized before the gate.
+bar to be finalized before the gate. It then re-runs the extension once at the
+same pinned clock to assert the cmd4 idempotency criterion (no append, no write,
+byte-identical state) and checks the digest schema/universe completeness.
 
 Exit 0 on PASS, 1 on FAIL.
 """
@@ -139,6 +142,31 @@ def main() -> int:
         print("nav_before:", result["nav_before"])
         print("nav_after:", result["nav_after"])
 
+        # Idempotency re-run (orchestrator cmd4): with the same pinned clock and
+        # the already-extended state, the next candidate session must still be
+        # incomplete, so nothing may be appended and the state must stay
+        # byte-identical. This is the acceptance criterion a real Monday cycle
+        # checks between cmd2 (extend) and cmd4 (idempotent re-extend).
+        state_sha_after_first = _sha(tmp_state)
+        result_idempotent = ext.run_extension(
+            config,
+            tmp_state,
+            fixed_now,
+            fetch,
+            close_hour=16,
+            tz=TZ,
+        )
+        print("idempotent RESULT:", result_idempotent)
+        if result_idempotent["target"] is not None:
+            print("FAIL: idempotent re-run produced a target",
+                  result_idempotent["target"]); ok = False
+        if result_idempotent["sessions_extended"] != 0:
+            print("FAIL: idempotent re-run appended a session"); ok = False
+        if result_idempotent["state_writes"] != 0:
+            print("FAIL: idempotent re-run wrote the state"); ok = False
+        if _sha(tmp_state) != state_sha_after_first:
+            print("FAIL: idempotent re-run modified the state"); ok = False
+
         written = yaml.safe_load(tmp_state.read_text()) or {}
         new_rows = [
             row for row in written.get("run_history", []) if row.get("date") == target
@@ -192,6 +220,12 @@ def main() -> int:
                 else:
                     print(f"digest: session={digest.get('session')} "
                           f"symbols={len(prices)} slice_rows={digest['slice'].get('rows')}")
+                if digest.get("schema_version") != 1:
+                    print("FAIL: provider digest schema_version != 1"); ok = False
+                if set(digest.get("universe", [])) != set(config.universe):
+                    print("FAIL: provider digest universe != config universe"); ok = False
+                if len(digest.get("prices", {})) != len(config.universe):
+                    print("FAIL: provider digest price count != universe size"); ok = False
 
         if _sha(STATE_PATH) != before_state:
             print("FAIL: canonical paper_trading_state.yaml was modified"); ok = False
