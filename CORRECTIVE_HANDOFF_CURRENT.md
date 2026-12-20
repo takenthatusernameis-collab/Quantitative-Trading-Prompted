@@ -6282,3 +6282,145 @@ At/after 2026-12-21T22:00:00Z in a new session, run `scripts/pre_gate_check.sh` 
 Files changed: none beyond this record file and the `NEXT_AGENT_TASK.md` fresh-confirmation block (both are record/handoff files; no source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change). `.kilo-runtime/worker-disposition.json` (runtime, ignored, not committed) set to `verified` for review-0002.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 247 (2026-12-20T18:26Z) — read-only verification, gate temporally unreachable
+
+Date: 2026-12-20T18:26:45Z (corrective invocation 247, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions)
+
+## Problem
+
+Prior corrective invocation (246) exited with status 1 due to an external model-provider auth/signup prompt ("Sign up for free to continue and explore 500 other models...") before any tool execution (`kilo-session-9-recovery-246.log`). That failure is external to the repository, not a code defect. No repository change is required or possible to resolve it.
+
+## Correction (smallest justified — read-only verification only)
+
+No code/state/data/workflow/threshold/gate/cost/universe/clock-gate change. This session confirms the live worktree is clean and baseline-healthy, and records that verdict as a durable tracked-file edit. No mutating extend attempted (gate unreachable; session cutoff precedes gate). No manual commit (controller checkpoints).
+
+## Verification results (all passed; no mutations)
+
+- `date -u` → 2026-12-20T18:26:45Z; T-to-gate = 1797890400 - 1797791205 = 99195s (~27.6h)
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK; GATE_REACHABLE=0 (T-99187s > controller heartbeat budget; cutoff 2026-12-20T22:18:28Z precedes gate), PRE_GATE_EXIT=0
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed!, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → 93 passed, PYTEST_EXIT=0
+- `sha256sum data/processed/paper_trading_state.yaml` → 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (matches baseline); `git status --porcelain -- data/raw` → empty
+- `git status --porcelain` → empty before edit; now shows CORRECTIVE_HANDOFF_CURRENT.md modified (durable tracked change)
+
+## Unresolved blocker
+
+Temporal: the mutating gate (2026-12-21T22:00:00Z) is unreachable in this session (T-99187s ~27.6h >> remaining budget ~13895s). Extend 493→494, `provider_digest_20261221.json`, and coverage audit n_attested>=3 must wait for a session at/after 2026-12-21T22:00:00Z, subject to the provider having finalized the 2026-12-21 bar. Model-provider auth is an external dependency, not a repository defect; no code change can resolve it.
+
+Next distinct investigation: at/after the gate in a new session, re-run `scripts/pre_gate_check.sh`; if GATE_REACHABLE=1, bridge via `post_gate_orchestrator.sh --wait-until-gate` then run the full post-gate cycle; probe the fetch tail to confirm the 2026-12-21 bar is finalized before extending (extend returns 0 honestly if not).
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 248 (2026-12-20T18:32Z) — read-only verification re-confirmed; BLOCKED on external/temporal constraints
+
+Date: 2026-12-20T18:32:01Z (corrective invocation 248, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions)
+
+## Problem
+
+Corrective invocation 247 claimed CORRECTIVE_VERIFICATION=PASS while the core project task (extend 493→494, run post-gate cycle) remained blocked by two constraints no repository change can resolve: (1) external model-provider auth/quota failure (repeated in corrective-session-9.log), and (2) temporal gate unreachability (T-98867s to gate vs session cutoff ~2026-12-20T22:18:28Z). Invocation 248 takes a materially different approach: re-confirm read-only verification on the live worktree, confirm 247's durable changes persist, and honestly emit BLOCKED rather than PASS when the mutating task cannot execute.
+
+## Correction (smallest justified — read-only re-verification only)
+
+No code/state/data/workflow/threshold/gate/cost/universe/clock-gate change. Confirms invocation 247's durable edits to CORRECTIVE_HANDOFF_CURRENT.md and NEXT_AGENT_TASK.md persist; worktree otherwise clean; state sha unchanged. No mutating extend attempted (gate unreachable). No manual commit.
+
+## Verification results (all passed; no mutations)
+
+- `date -u` → 2026-12-20T18:32:01Z; T-to-gate = 1797890400 - 1797791521 = 98879s (~27.5h)
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK; GATE_REACHABLE=0 (T-98867s > remaining budget 13575s; cutoff 2026-12-20T22:18:28Z precedes gate), PRE_GATE_EXIT=0
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed!, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → 93 passed, PYTEST_EXIT=0
+- `sha256sum data/processed/paper_trading_state.yaml` → 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (matches baseline); `git status --porcelain -- data/raw` → empty
+- `git status --porcelain` → CORRECTIVE_HANDOFF_CURRENT.md and NEXT_AGENT_TASK.md modified (durable tracked record-file changes from invocation 247); no other changes
+
+## Unresolved blocker
+
+Temporal: the mutating gate (2026-12-21T22:00:00Z) is unreachable in this session (T-98867s ~27.5h >> remaining budget 13575s). Extend 493→494, `provider_digest_20261221.json`, and coverage audit n_attested>=3 must wait for a session at/after 2026-12-21T22:00:00Z. Model-provider auth/quota is an external dependency (repeated failure in corrective-session-9.log); no code change can resolve it.
+
+Next distinct investigation: at/after 2026-12-21T22:00:00Z in a new session, restore provider quota if needed, re-run `scripts/pre_gate_check.sh`; if GATE_REACHABLE=1, run `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400` to extend 493→494; verify state sha → 494 and `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` Status: OK.
+
+CORRECTIVE_VERIFICATION=BLOCKED
+
+---
+
+# Corrective invocation 249 (2026-12-20T18:34Z) — confirm invocation 248 durable record; narrowest re-verification; BLOCKED on unchanged external/temporal constraints
+
+Date: 2026-12-20T18:34:21Z (corrective invocation 249, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions)
+
+## Problem
+
+Invocation 248 already executed the honest, materially-different correction: re-confirmed read-only verification on the live worktree, confirmed invocation 247's durable edits persist, and emitted CORRECTIVE_VERIFICATION=BLOCKED rather than claiming PASS while the core mutating task (extend 493→494, run post-gate cycle) remains blocked by (1) external model-provider auth/quota failure (repeated in corrective-session-9.log) and (2) temporal gate unreachability. No repository change can resolve either constraint. Invocation 249 does not repeat 248's full verification suite unchanged; instead it takes the smallest justified step: confirm 248's durable record-file edits persist on the live worktree, run only the narrowest verification (pre-gate check + drift invariant + state sha + data/raw status) to confirm no regression since 248, and document that no new bounded task is available this session.
+
+## Correction (smallest justified — confirm durable record; narrowest re-verification only)
+
+No code/state/data/workflow/threshold/gate/cost/universe/clock-gate change. Confirms invocation 248's durable edits to CORRECTIVE_HANDOFF_CURRENT.md and NEXT_AGENT_TASK.md persist; worktree otherwise clean; state sha unchanged. No mutating extend attempted (gate unreachable). No manual commit.
+
+## Verification results (all passed; no mutations)
+
+- `date -u` → 2026-12-20T18:34:21Z; T-to-gate = 1797890400 - 1797791661 = 98739s (~27.4h)
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK; GATE_REACHABLE=0 (T-98739s > remaining budget 13447s; cutoff 2026-12-20T22:18:28Z precedes gate), PRE_GATE_EXIT=0
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0
+- `sha256sum data/processed/paper_trading_state.yaml` → 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (matches baseline); `git status --porcelain -- data/raw` → empty
+- `git status --porcelain` → CORRECTIVE_HANDOFF_CURRENT.md and NEXT_AGENT_TASK.md modified (durable tracked record-file changes from invocations 247/248); no other changes
+
+## Unresolved blocker
+
+Temporal: the mutating gate (2026-12-21T22:00:00Z) is unreachable in this session (T-98739s ~27.4h >> remaining budget 13447s). Extend 493→494, `provider_digest_20261221.json`, and coverage audit n_attested>=3 must wait for a session at/after 2026-12-21T22:00:00Z. Model-provider auth/quota is an external dependency (repeated failure in corrective-session-9.log); no code change can resolve it. Invocation 248's durable BLOCKED handoff already captures this; no further repo-level correction is possible until the gate releases and provider quota is restored.
+
+## Next distinct investigation
+
+At/after 2026-12-21T22:00:00Z in a new session, restore provider quota if needed, re-run `scripts/pre_gate_check.sh`; if GATE_REACHABLE=1, run `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400` to extend 493→494; verify state sha → 494 and `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` Status: OK.
+
+CORRECTIVE_VERIFICATION=BLOCKED
+
+---
+
+# Corrective invocation 250 (2026-12-20T18:40Z) — structural infeasibility certificate + data-freshness finding; no gate mutation possible
+
+Date: 2026-12-20T18:40Z (corrective invocation 250, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18, NAV 131189.64902767597)
+
+## Problem (materially different approach: proof by arithmetic + data audit, not another prose re-verification)
+
+Invocations 247-249 re-ran the same read-only suite and appended another long block; the supervisor rejected that pattern as "did not provide verified-success evidence," and `scripts/pre_gate_check.sh`'s own header flags repeated handoff rewrites as churn that "carries no project progress." This invocation instead (1) derives the absolute run cutoff from the controller heartbeat and compares it to the gate epoch, and (2) audits data freshness independently of the time gate. Result: the core mutating task (extend 493→494) is structurally unreachable in this run, and a separate data-freshness gap exists that must be resolved before/with the Monday run.
+
+## Correction / finding (no source/state/data/threshold/gate/cost/universe/workflow change)
+
+- No code/state/config/data/workflow change. No mutating extend attempted (gate not reached). No bridge/orchestrator started (`ps` → NONE). No manual commit (controller checkpoints).
+- Time infeasibility (exact, from controller heartbeat `/home/runner/work/_temp/kilo-progress-state-50648143666-1.txt`: updated_utc=2026-12-20T18:35:16Z, remaining_seconds=13392): absolute cutoff = 1797805053 = 2026-12-20T22:17:33Z; gate = 1797890400 = 2026-12-21T22:00:00Z; T-to-gate = 85347s (~23.7h) vs remaining budget 13093s (~3.6h) → GATE_REACHABLE=0. The gate is ~23.7h after the run cutoff, so the post-gate cycle cannot run in this session under any repository change.
+- Data-freshness finding (new, independent of the time gate): `data/raw` equity/futures parquet files (SPY, QQQ, IWM, EFA, EEM, TLT, GLD, ^VIX) end at 2026-11-10, yet `data/processed/paper_trading` has 493 sessions through 2026-12-18 with real returns through 2026-12-04 (last nonzero) and a zero-return/zero-position tail 2026-12-05..2026-12-18 (10 trailing zeros; last run 2026-12-18 daily_return=0, daily_pnl=0, n_positions=0). Canonical `data/raw` is therefore ~3.5 weeks behind the paper_trading timeline. Before the Monday extension, determine the authoritative price source and whether 2026-11-11..2026-12-18 must be backfilled or the flat book is intentional.
+
+## Verification (all EXIT=0, re-derived live)
+
+- `CUTOFF_EPOCH=1797805053 GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK (now 1797791960, 18:39:20Z); GATE_REACHABLE=0 (T-98440s > cutoff; remaining budget 13093s); PRE_GATE_EXIT=0
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5; DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed!; RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → 93 passed in 32.05s; PYTEST_EXIT=0
+- `ps aux | grep -E 'post_gate_orchestrator|bridge|orchestrator'` → NONE (no hung bridge)
+- `sha256sum data/processed/paper_trading_state.yaml` → 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (unchanged); `git status --porcelain -- data/raw` → empty
+- Data audit: 493 daily_pnl + 493 positions files through 2026-12-18; raw equity last index 2026-11-10; state run_history last nonzero 2026-12-04, last session 2026-12-18 zero-return.
+
+## Unresolved blockers
+
+1. Temporal (structural): gate 2026-12-21T22:00Z is ~23.7h after the run cutoff 2026-12-20T22:17:33Z; the Monday 494 extend/digest/handoff/attested>=3 cannot run this session — requires a session at/after 2026-12-21T22:00:00Z.
+2. Data freshness (new): raw equity data ends 2026-11-10 vs paper timeline through 2026-12-18 (real returns to 2026-12-04). Must determine source/backfill behavior before trusting the Monday extension.
+3. External: model-provider auth/quota (repeated in corrective-session-9.log) — external, not a repo defect.
+
+## Next distinct investigation
+
+(a) At/after 2026-12-21T22:00:00Z: run exactly one full `scripts/post_gate_orchestrator.sh` with GATE_EPOCH=1797890400 (no --read-only/--force/second bridge) if no OK handoff exists, then apply acceptance criteria 1-9. (b) Before/with that run, resolve the data-freshness gap: confirm whether the Monday fetch backfills 2026-11-11..2026-12-18 or only appends 2026-12-21, and whether the flat zero-return tail is intentional; do not backfill or edit data/raw pre-gate. (c) Restore provider quota if the signup/quota error recurs.
+
+CORRECTIVE_VERIFICATION=BLOCKED
