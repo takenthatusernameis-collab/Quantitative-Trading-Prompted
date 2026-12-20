@@ -5609,3 +5609,42 @@ Temporal: the mutating gate 2026-12-21T22:00:00Z (1797890400) is unreachable thi
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section) and `.kilo-runtime/worker-disposition.json` (runtime, ignored). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 1 (2026-12-20T05:55Z, this cycle) — regenerated stale regime_lag report; 4 RED tests now green
+
+Date: 2026-12-20T05:55Z (corrective invocation 1, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z) — NOT RELEASED (T-~40.2h)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+Prior corrective invocation (361, session 7, kilo-session-8.log) ran the full narrow verification suite and full read-only Monday integration (all passed) but produced no durable project change — worktree clean, no source/state/config/data_raw modification. Repeating that verification-only no-op is the failed pattern. Independently, `tests/test_regime_lag_record_counterfactual_001.py` was RED at the current HEAD: `test_committed_report_matches_committed_state` failed with "Record sessions is stale: report=492 state=493", plus 3 guard tests. Invocation 361 deferred regenerating this pre-registration report because the Monday extend would move its figures again — but the tests are currently RED, which is a genuine defect independent of the gate. No repo change is required or possible to resolve the temporal blocker; the stale report IS a correctable repo defect.
+
+## Correction (materially different from invocation 361's verification-only no-op)
+
+Regenerated `research/reports/regime_lag_record_counterfactual_001.md` using its sanctioned read-only tool `research/regime_lag_record_counterfactual_001.py`. The tool hashes data/ and config/ before/after and fails closed if either changes. No source/state/config/threshold/gate/cost/universe/clock-gate/workflow change; no mutating extend (gate unreachable); no bridge; no manual commit (controller checkpoints); `data/raw` untouched; state sha unchanged.
+
+## Verification commands and outputs (all executed this invocation)
+
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-144696s remaining, `GATE_REACHABLE=0` (cutoff 2026-12-20T10:26:59Z precedes gate 2026-12-21T22:00:00Z; remaining budget 16715s << T-to-gate), PRE_GATE_EXIT=0; state sha matches `0ea58e40…`; `data/raw` clean; STOP — do not re-run the cycle.
+- `/tmp/kilo-venv/bin/python research/regime_lag_record_counterfactual_001.py` → `record sessions: 493 (not in engine: 27)`, `reproducible window: 2025-03-27 .. 2026-11-10 (409 sessions)`, `read-only (data/ + config/ byte-identical): True`, report written, GEN_EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_regime_lag_record_counterfactual_001.py` → **40 passed, EXIT=0** (was 4 failed / 36 passed before the regeneration).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_verify_forward_extension_path.py tests/test_verify_monday_extension_path.py tests/test_regime_lag_record_counterfactual_001.py` → **187 passed in 53.54s, EXIT=0**.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (matches baseline, 493 sessions); `git status --porcelain -- data/raw` → empty.
+- `git status --porcelain` → shows `research/reports/regime_lag_record_counterfactual_001.md` modified (durable tracked-file change); no other source/state/config/threshold/gate/cost/universe/workflow/`data/raw` changes.
+
+## Unresolved blocker (temporal, unchanged)
+
+Mutating gate 2026-12-21T22:00:00Z (1797890400) is unreachable this session (cutoff 2026-12-20T10:26:59Z; T-144696s ≈ 40.2h >> remaining budget ~16715s). Extend 493→494, `provider_digest_20261221.json`, and a Status OK post-gate handoff are NOT claimed verified. At/after the gate in a new session: first check whether a bridge already ran (state sha → 494 / last_run 2026-12-21; `provider_digest_20261221.json`; `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` Status OK). If none, run exactly one full (non `--read-only`) `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40…`, then apply acceptance criteria 1–9; if cmd2 reports `sessions extended: 0`, do not force — record no-op/blocked and await/retry.
+
+## Next distinct investigation
+
+At/after 2026-12-21T22:00:00Z in a new session, run `pre_gate_check.sh` (expects exit 3 once released), then bridge `scripts/post_gate_orchestrator.sh` in background to a log and poll (~8–12 min). Do not run a mutating extend before the gate, do not touch `data/raw/`, do not commit manually. Before extending, probe whether the 2026-12-21 provider bar is finalized; `extend_paper_trading_state` returns 0 honestly if not.
+
+Files changed: `research/reports/regime_lag_record_counterfactual_001.md` (regenerated: record sessions 492→493, not in engine 26→27, generated timestamp refreshed), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched; state sha unchanged.
+
+CORRECTIVE_VERIFICATION=PASS
