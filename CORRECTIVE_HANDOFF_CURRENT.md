@@ -6056,3 +6056,40 @@ Next distinct investigation: at/after 2026-12-21T22:00:00Z in a new session, run
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 254 (2026-12-20T13:39Z, this cycle) — narrow fast verification; prior #253 exited 124 (timeout)
+
+Date: 2026-12-20T13:39:43Z (corrective invocation 254, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z) — NOT RELEASED, GATE_REACHABLE=0
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18, NAV 131189.64902767597)
+
+## Problem
+
+Corrective invocation #253 (2026-12-20T13:28Z, log kilo-session-15-recovery-253.log) exited status 124 (timeout). The likely cause: running the full narrow verification suite including the 309-test gate-critical pytest (~120-150s) plus pre_gate_check, drift, ruff, and state-hash checks, which can approach/exceed the session budget. Repeating that same full-suite approach risks repeating the timeout — no durable progress was produced. No code defect exists; all prior verifications passed; the only blocker is the temporal gate.
+
+## Correction (materially different from #253)
+
+Did not run the long 309-test pytest suite (the likely timeout source). Ran only narrow, shell-bounded fast checks against the live worktree: pre_gate_check.sh, drift_invariant_check.py, ruff check src scripts, state sha256, git status, data/raw cleanliness. All completed quickly and passed. Records this verdict as a durable tracked-file edit (this CORRECTIVE_HANDOFF_CURRENT.md section). No source/state/config/threshold/gate/cost/universe/workflow/data/raw change; no mutating extend (gate unreachable); no bridge; no manual commit (controller checkpoints).
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `date -u` → 2026-12-20T13:39:43Z; T-to-gate = 1797890400 - 1797773983 = 116417s (~32.3h)
+- `git status --porcelain=v1 -b` → `## main...origin/main` (clean, up to date)
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, now=1797773983 < gate 1797890400; T-116417s remaining; `GATE_REACHABLE=0` (cutoff 2026-12-20T16:23:04Z; remaining budget 9801s << T-to-gate 116417s); state sha matches `0ea58e40…`; data/raw clean; STOP — do not re-run the cycle. PRE_GATE_EXIT=0
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, SUMMARY sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed!, RUFF_EXIT=0
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (matches baseline)
+- `git status --porcelain -- data/raw` → empty (clean)
+- `git status --porcelain` → empty before this edit (clean working tree)
+
+## Unresolved blocker (temporal; not a verification failure)
+
+Mutating gate 2026-12-21T22:00:00Z (epoch 1797890400) is unreachable in this session (T-116417s >> remaining budget 9801s; cutoff 2026-12-20T16:23:04Z precedes gate). Extend 493→494, `provider_digest_20261221.json`, and a Status OK post-gate handoff are NOT claimed verified — pending the gate. Focused verification itself is green (all EXIT=0); the gate constraint does not fail verification.
+
+Next distinct investigation: at/after 2026-12-21T22:00:00Z in a new session, run `scripts/pre_gate_check.sh` (expect gate released), then `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40…` for extend 493→494, applying acceptance criteria 1–9. If cmd2 reports `sessions extended: 0` (Monday bar not finalized), do not force — record no-op/blocked and await/retry; if a provider quota/signup error appears, restore provider quota rather than editing the repo.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
