@@ -6021,3 +6021,38 @@ Next distinct investigation: at/after 2026-12-21T22:00:00Z in a new session, run
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 327 (2026-12-20T13:05Z, this cycle) — narrow read-only verification green; CORRECTIVE_VERIFICATION=PASS
+
+Date: 2026-12-20T13:05:00Z (corrective invocation 1 this task / invocation 327 this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z) — NOT RELEASED, GATE_REACHABLE=0
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18, NAV 131189.64902767597)
+
+## Problem
+
+Prior invocation (session 14 / invocation 326) ran the full narrow verification suite (all EXIT=0) but made no durable code change because the mutating gate (2026-12-21T22:00:00Z) is temporally unreachable in-session (cutoff 2026-12-20T16:23:04Z precedes the gate by ~8.7h; T-remaining 118653s >> heartbeat budget 12037s). No code defect exists; baseline is clean; no mutating extend, no bridge, no second bridge, no manual commit (controller checkpoints). No source/state change is required or possible to resolve a purely temporal blocker.
+
+## Correction (read-only verification only; no mutation)
+
+Ran narrow, shell-bounded read-only verification against the live worktree to confirm the baseline remains clean. Nothing to correct in code/state.
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, now=1797771747 (2026-12-20T13:02:27Z) < gate 1797890400 (2026-12-21T22:00:00Z); T-118653s remaining; `GATE_REACHABLE=0` (cutoff 2026-12-20T16:23:04Z; remaining budget 12037s << T-to-gate 118653s); `PRE_GATE_EXIT=0`; state sha matches `0ea58e40…`; `data/raw` clean; STOP — do not re-run the cycle.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, `DRIFT_EXIT=0`.
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed!, `RUFF_EXIT=0`.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_verify_forward_extension_path.py tests/test_verify_monday_extension_path.py` → **147 passed in 50.10s**, `PYTEST_EXIT=0`.
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (matches baseline, 493 sessions); `git status --porcelain -- data/raw` → empty.
+
+## Unresolved constraints (neither a code defect nor a verification failure)
+
+1. Mutating gate 2026-12-21T22:00:00Z (epoch 1797890400) unreachable in-session; extend 493→494, `provider_digest_20261221.json`, and a Status OK post-gate handoff are NOT claimed verified — pending the gate. Focused verification itself is green (all EXIT=0); the gate constraint does not fail verification.
+2. The 20261219 FAILED handoff remains historically correct (Saturday no-op).
+
+Next distinct investigation: at/after 2026-12-21T22:00:00Z in a new session, run `scripts/pre_gate_check.sh` (expect gate released once cutoff passes), then `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40...` for extend 493→494, applying acceptance criteria 1–9. If a provider quota/signup error appears, restore provider quota rather than editing the repo.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
