@@ -5566,3 +5566,46 @@ CORRECTIVE_VERIFICATION=BLOCKED
 - Durability: appended this section to `CORRECTIVE_HANDOFF_CURRENT.md` (durable tracked-file edit). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints). `/tmp/kilo-venv` is ephemeral (recreated this session) but the package install recipe is recorded above for reproduction.
 
 CORRECTIVE_VERIFICATION=PASS
+---
+
+## Corrective invocation 361 (2026-12-20T05:32–05:38Z, this session/attempt 361) — full 7-module + inventory re-verification at controller HEAD f4bdccc; Monday/Sunday gates temporally unreachable; no safe code/state correction
+
+Date: 2026-12-20T05:38Z (corrective invocation 361; attempt 361, session 7)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z) — NOT RELEASED (T-145488s ≈ 40.4h)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+HEAD: f4bdccc639de9cc2850fa69afb96197867982c6d (controller checkpoint; only NEXT_AGENT_TASK.md changed since 9ab4b63)
+
+### Problem
+
+Prior corrective invocation 360 exited status 1 at entry due to an external model-provider signup/auth wall (`kilo-session-7-recovery-360.log`: "Sign up for free to continue ..."), not a repository defect; no tools ran. The current entry is a clean worktree at HEAD `f4bdccc` with the handoff last amended at 04:33Z (invocation 191) and task appends through 04:52Z. The Monday gate (2026-12-21T22:00Z) is ~40.4h away and the controller cutoff is 2026-12-20T10:26:59Z (remaining 17507s), so no mutating extend 493→494 or Sunday 2026-12-20 no-op is possible in-session. Prior full read-only integration ran on c513c0d at 03:55Z; this invocation re-derived evidence from the LIVE worktree at the current controller HEAD and strengthened the verification baseline from focused-only to the full 7-module gate suite + inventory pytest + full read-only integration.
+
+### Correction (smallest justified; materially different from read-only-only re-runs)
+
+No source/state/config/threshold/gate/cost/universe/clock-gate/workflow change is supported: the gate is unreachable and the only two known stale research reports (`promotion_feasibility_backtest_001.md` regime_flips 7 vs current 9; `regime_lag_record_counterfactual_001.md` sessions 479 vs current 493) are explicitly pre-registration artifacts that the Monday extend will move again, so regenerating them now would be futile churn (prior invocations 137/144 and 260 reached the same conclusion). The evidence-supported action was a fresh, broader verification at the actual current HEAD plus a full read-only Monday integration, recorded durably here. No mutating extend, no bridge, no `--force` mutating path, no manual commit (controller checkpoints).
+
+### Verification (all executed this invocation at HEAD f4bdccc; EXIT=0)
+
+- FOCUSED 147 (`test_post_gate_orchestrator.py` + `test_candidate_shortlist_934.py` + `test_verify_forward_extension_path.py` + `test_verify_monday_extension_path.py`) → **147 passed in 51.70s**, RC=0.
+- BROAD 259/1 (9 guard files: common-inception, handoff hygiene, post-gate handoff consistency, repo index integrity, path portability, provider digest, drift persistence report, artifact reconciliation, raw coverage) → **259 passed, 1 skipped in 36.86s**, RC=0.
+- `research/drift_invariant_check.py` → `OK recorded exposure matches artifact`; `SUMMARY sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, RC=0.
+- `ruff check src scripts` → `All checks passed!`, RC=0.
+- `research/verify_monday_extension_path.py` → `RESULT: PASS`, `canonical data/raw unchanged: True`, RC=0 (reproduces committed 2026-11-10 NAV `132498.02732499802`).
+- `research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → `SUMMARY sessions=493 covered=466 unverified=27 attested=21 ...`; `OVERALL: PASS`, RC=0.
+- `research/paper_trading_artifact_reconciliation_audit.py` → `SUMMARY sessions=493 attested=0 unattested=0 window=2025-01-02..2026-12-18`; `OVERALL: PASS`, RC=0.
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40… bash scripts/pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`, now=1797744912 (2026-12-20T05:35:12Z), T-145488s; `GATE_REACHABLE=0` (remaining budget 17507s << T-to-gate; cutoff 2026-12-20T10:26:59Z). Sunday epoch `1797804000` → EXIT=0 `PRE-GATE OK`, T-59088s, `GATE_REACHABLE=0` (expected no-op; not re-run).
+- FULL READ-ONLY MONDAY INTEGRATION: `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40… HANDOFF=/tmp/inv361_pre_gate_orchestrator_20261221.md bash scripts/post_gate_orchestrator.sh --force --read-only` → ORCH_EXIT=0; handoff `Status: OK — all verification steps passed`, `Mode: pre-gate verification (extend withheld — gate not released)`, `Gate state: NOT released`. cmds: 2/4/4b/4c SKIP; cmd3 drift_persistence_report OK; cmd5 7-module pytest **184 passed in 64.67s**; cmd7a/7b inventory OK; cmd7c inventory pytest **43 passed in 68.53s**; cmd8 ruff OK; cmd8b drift OK; cmd8c coverage PASS; cmd8d reconciliation OK; cmd9 fingerprint OK.
+- Integrity after all runs: `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (unchanged); `git status --porcelain` → clean before and after (only this handoff append afterwards); `git status --porcelain -- data/raw` → empty; no `provider_digest_20261219/20261220/20261221.json`; no `CORRECTIVE_HANDOFF_POSTGATE_20261221.md`; no bridge/orchestrator processes left.
+
+### Durability
+
+- Appended this section to `CORRECTIVE_HANDOFF_CURRENT.md` (durable tracked-file diff).
+- Refreshed `.kilo-runtime/worker-disposition.json` (runtime, ignored, not committed) with the full-integration evidence at f4bdccc and the Monday end-state explicitly NOT claimed verified.
+- `/tmp/inv361_fast.log` and `/tmp/inv361_orch.log` + `/tmp/inv361_pre_gate_orchestrator_20261221.md` hold the exact raw outputs (temp, outside the repo).
+
+### Unresolved blocker / next distinct investigation
+
+Temporal: the mutating gate 2026-12-21T22:00:00Z (1797890400) is unreachable this session (cutoff 2026-12-20T10:26:59Z; remaining 17507s << T-to-gate 145488s). Extend 493→494, `provider_digest_20261221.json`, and a Status OK post-gate handoff are NOT claimed verified. At/after the gate in a new session: first check whether a bridge already ran (state sha → 494 / last_run 2026-12-21; `provider_digest_20261221.json`; `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` Status OK). If none, run exactly one full (non `--read-only`) `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40…`, then apply acceptance criteria 1–9; if cmd2 reports `sessions extended: 0`, do not force — record no-op/blocked and await/retry. After that extend, if the two stale research reports are still stale relative to the new state, regenerate/commit them in a bounded follow-up; do not do so now because the extend will move their figures.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section) and `.kilo-runtime/worker-disposition.json` (runtime, ignored). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
