@@ -5446,3 +5446,44 @@ Next distinct investigation: at/after 2026-12-21T22:00:00Z in a new session, fir
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+---
+
+## Corrective invocation 308 (2026-12-20T01:45Z, this cycle) — review-0007 stale-SPY hypothesis refuted by live online extension-path check; Monday gate still temporal
+
+Date: 2026-12-20T01:45Z (corrective invocation 308, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z) — NOT RELEASED (T-159413s ≈ 44.3h)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+Entry was a clean worktree at HEAD `c13970a` with the prior handoff (invocation 307 at 2026-12-20T01:38Z). The Monday gate (1797890400) is ~44.3h away and the controller cutoff is 2026-12-20T04:31:32Z (~2.7h from now), so no mutating extend 493→494 is possible in-session. Supervisor recommendation review-0007 (`50545169943-attempt-1-review-0007-09dd95a3249b`) flagged the stale SPY entry in the committed `data/raw` cache (SPY last bar 2026-11-10; live feed current through 2026-12-18/19) as an unconfirmed fallback hypothesis if the Monday extension fails, and suggested re-inspecting it only if the gate cycle fails. The prior approach (wait-only for the gate) is not repeatable per corrective instructions, so I closed the one open non-temporal hypothesis before the gate with a live end-to-end test of the exact cmd2 path, using the most recent finalized canonical session (2026-12-18) and a truncated throwaway state — no repo mutation and no fabricated data.
+
+## Correction (smallest justified; materially different from any mutating attempt)
+
+Wrote `/tmp/live_ext_check.py` (outside the repo; temp diagnostic, not a deliverable), modeled on `research/verify_monday_extension_path.py` but with `force=True` (live yfinance), target=2026-12-18, prior=2026-12-17, and a stub clock at 2026-12-18T22:30Z. It builds a throwaway `PaperTradingState` truncated to 2026-12-17, runs `ext.run_extension` with a real `fetch_universe(force=True)` into a scratch dir, and asserts: one session/one write, exact committed 2026-12-18 NAV, a valid provider digest (7 assets, schema 1, slice sha vs an independent re-fetch), idempotent 0/0/no sha change, and canonical state + `data/raw` hashes unchanged. First run reported a digest sha mismatch; I isolated it to the checker fetching through 2026-12-18 exclusively (8530 rows) while the extension uses the last_run+7 window (2026-12-24, 8531 rows) — a checker bug, not a digest defect. Corrected the checker to re-fetch the same 2026-12-24 window and reran.
+
+## Verification results (all executed this invocation, EXIT=0)
+
+- `/tmp/kilo-venv/bin/python /tmp/live_ext_check.py` (run from the repo root, because the config loader resolves relative `config/simulation_candidate_001.yaml` from cwd) → `RESULT: PASS`, EXIT=0.
+  - run1: target 2026-12-18, sessions_extended 1, state_writes 1, nav_before == nav_after == 131189.64902767597 (committed 2026-12-18 NAV reproduced bit-for-bit).
+  - digest: session 2026-12-18, schema_version 1, universe 7, slice sha `33b9fad43b6e8195f6c70827b5d36d576d18b5a848b91fd406e1395b2491d742`, rows 8531; all checks True after the checker fix.
+  - run2 idempotent (same pinned clock): target None, sessions_extended 0, state_writes 0, sha unchanged.
+  - canonical state hash unchanged: True; canonical `data/raw` unchanged: True.
+- `/tmp/kilo-venv/bin/python -m pytest tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py -q` → **93 passed in 32.02s**, PYTEST_EXIT=0.
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`, now 1797730987 (2026-12-20T01:43:07Z), T-159413s, `GATE_REACHABLE=0` (cutoff 2026-12-20T04:31:32Z; remaining budget 10105s < T-to-gate).
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5` (OK).
+- `git status --porcelain` → empty; `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40…` unchanged; no `provider_digest_20261219/20261220/20261221.json`; no bridge/orchestrator processes.
+
+## Durability
+
+Appended this section to `CORRECTIVE_HANDOFF_CURRENT.md` and the session-308 section to `NEXT_AGENT_TASK.md`; refreshed `.kilo-runtime/worker-disposition.json` (runtime, ignored, not committed) for review-0007 with the PASS result and Monday pending. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints). The checker `/tmp/live_ext_check.py` is a temp diagnostic outside the repo; its method is recorded here so the next agent can reproduce it.
+
+## Unresolved/limits
+
+The Monday gate 2026-12-21T22:00:00Z (1797890400) is still temporally unreachable (cutoff 2026-12-20T04:31:32Z precedes it; T-159413s). The live online extension path is verified for the last finalized session (2026-12-18), but the actual 2026-12-21 cycle (extend 493→494, `provider_digest_20261221.json`, Status OK handoff, attested>=3) is NOT claimed verified and remains pending a session at/after the gate, subject to the provider having finalized the 2026-12-21 bar. The 20261219 handoff remains correctly FAILED. No repo defect; baseline clean.
+
+Next distinct investigation: at/after 2026-12-21T22:00:00Z in a new session, first check whether a bridge already ran the cycle (state sha → 494 sessions / last_run 2026-12-21 means extended; `provider_digest_20261221.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` `Status: OK`). If none, ensure `/tmp/kilo-venv`, run `tests/test_post_gate_orchestrator.py` (70) + `tests/test_candidate_shortlist_934.py` (23), then run exactly one full `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (no `--read-only`, no `--force`, no second bridge), and apply the acceptance criteria in `NEXT_AGENT_TASK.md`. If cmd2 reports `sessions extended: 0` (2026-12-21 bar not finalized), do not force — record no-op/blocked and await/retry; if a provider quota/signup error appears, restore provider quota rather than editing the repo. The stale `data/raw` cache remains a non-issue (live path verified with force=True); do not "fix" the committed cache.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` and `NEXT_AGENT_TASK.md` (this section), `.kilo-runtime/worker-disposition.json` (runtime, ignored). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend, bridge, or manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
