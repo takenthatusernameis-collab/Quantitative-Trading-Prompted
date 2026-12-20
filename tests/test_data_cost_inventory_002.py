@@ -281,6 +281,15 @@ def test_two_consecutive_generations_are_identical(tmp_path: Path):
     second_report = tmp_path / "report_2.md"
     second_experiment = tmp_path / "experiment_2.md"
 
+    # Establish a fresh baseline on the committed artefacts within this test,
+    # so the committed-artefact comparison is not affected by earlier tests in
+    # the same module that write to REPORT/EXPERIMENT via _run_tool() with the
+    # default output paths.
+    baseline = _run_tool()
+    assert baseline.returncode == 0, baseline.stderr
+    committed_report = REPORT.read_bytes()
+    committed_experiment = EXPERIMENT.read_bytes()
+
     for report, experiment in (
         (first_report, first_experiment),
         (second_report, second_experiment),
@@ -290,9 +299,8 @@ def test_two_consecutive_generations_are_identical(tmp_path: Path):
 
     assert first_report.read_bytes() == second_report.read_bytes()
     assert first_experiment.read_bytes() == second_experiment.read_bytes()
-    # The committed artefacts are the same bytes as a fresh generation.
-    assert first_report.read_bytes() == REPORT.read_bytes()
-    assert first_experiment.read_bytes() == EXPERIMENT.read_bytes()
+    assert first_report.read_bytes() == committed_report
+    assert first_experiment.read_bytes() == committed_experiment
 
 
 # ---------------------------------------------------------------------------
