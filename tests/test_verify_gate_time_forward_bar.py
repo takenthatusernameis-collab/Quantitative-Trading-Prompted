@@ -301,7 +301,7 @@ def _run_main_scenario(
         seen_run["fetched_max"] = fetch("2026-12-11").index.max()
         seen_run["close_hour"] = close_hour
         seen_run["tz"] = tz
-        Path(path).write_bytes(b"extended-state")  # main must restore this
+        Path(path).write_bytes(b"extended-state")  # main must leave canonical untouched
         if raise_exc:
             raise RuntimeError("boom-run-extension")
         if mutate_report:
@@ -313,22 +313,29 @@ def _run_main_scenario(
     return rc, state_path, report_path, seen_next, seen_run
 
 
-def test_main_success_restores_canonical_state(tmp_path, monkeypatch):
+def test_main_success_leaves_canonical_state_untouched(tmp_path, monkeypatch):
+    """The extension writes to a scratch copy, so run_extension must never
+    receive the canonical path and the canonical must remain byte-identical;
+    no backup/restore of the canonical is needed or performed."""
     rc, state_path, report_path, seen_next, seen_run = _run_main_scenario(
         tmp_path, monkeypatch
     )
     assert rc == 0
     assert seen_next["last"] == pd.Timestamp("2026-12-10")
     assert seen_next["tz"] == mod.TZ
-    assert seen_run["path"] == state_path
+    # main() sandboxes the state to <sandbox>/state.yaml and must never hand
+    # the canonical path to the writer (a regression here would risk writing
+    # the canonical state directly).
+    scratch_state = tmp_path / "sandbox" / "state.yaml"
+    assert seen_run["path"] == scratch_state
+    assert seen_run["path"] != state_path
     assert seen_run["now"] == datetime(2026, 12, 11, 22, 0, 0, tzinfo=UTC)
     assert seen_run["close_hour"] == 16
     assert seen_run["tz"] == mod.TZ
     assert seen_run["fetched_max"] == pd.Timestamp("2026-12-11 00:00:00+00:00")
-    # finally-block restore: extended write was rolled back, no backup left.
+    # Canonical state/report untouched (never written, not restored from backup).
     assert state_path.read_bytes() == b"canonical-state"
     assert report_path.read_bytes() == b"canonical-report"
-    assert not Path(str(state_path) + ".gatebak").exists()
     assert mod.TARGET_DATE == "2026-12-11"
     assert mod.FIXED_NOW == datetime(2026, 12, 11, 22, 0, 0, tzinfo=UTC)
 
