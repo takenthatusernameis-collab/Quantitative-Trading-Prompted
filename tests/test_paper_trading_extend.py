@@ -235,6 +235,42 @@ def test_extension_writes_once_and_is_idempotent(tmp_path, monkeypatch):
     assert len(calls) == 1
 
 
+def test_extension_slice_stops_at_target_and_does_not_backfill(tmp_path, monkeypatch):
+    """A fetch containing later sessions must not backfill them.
+
+    The extension advances the record by exactly one session: the first
+    completed session after ``last_run_date``. The market slice handed to the
+    update must end at that target, not at the fetch maximum, so a monitor
+    gap (or a fetch window spanning several sessions) cannot append history
+    that was never processed one session at a time.
+    """
+    state_path = _write_state(tmp_path / "state.yaml")  # last_run 2026-10-16
+    frame = _market_frame(
+        ["2026-10-15", "2026-10-16", "2026-10-19", "2026-10-20", "2026-10-21"]
+    )
+    # 2026-10-21 22:30 UTC = 18:30 ET: 10-19, 10-20 and 10-21 are all
+    # complete, but the first candidate after last_run is 10-19.
+    now = datetime(2026, 10, 21, 22, 30, tzinfo=UTC)
+    calls = _stub_update(monkeypatch, "2026-10-19")
+
+    result = run_extension(
+        _config(tmp_path), state_path, now, _stub_fetch(frame),
+        close_hour=16, tz=TZ,
+    )
+    assert result["target"] == "2026-10-19"
+    assert result["sessions_extended"] == 1
+    assert len(calls) == 1
+    # The update receives the slice truncated at the target, not the fetch max.
+    assert pd.Timestamp(calls[0].index.max()).strftime("%Y-%m-%d") == "2026-10-19"
+
+    written = yaml.safe_load(state_path.read_text())
+    assert written["last_run_date"] == "2026-10-19"
+    # No backfill of 10-20/10-21: they remain unprocessed for a future run.
+    assert "2026-10-20" not in written["cumulative_dates"]
+    assert "2026-10-21" not in written["cumulative_dates"]
+    assert len(written["cumulative_dates"]) == 3  # 10-15, 10-16, 10-19
+
+
 def test_extension_aborts_when_update_does_not_reach_target(tmp_path, monkeypatch):
     """A state update that lands on another date must not be written."""
     state_path = _write_state(tmp_path / "state.yaml")
