@@ -5800,3 +5800,42 @@ At/after 2026-12-21T22:00:00Z in a new session, run `pre_gate_check.sh` (expects
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched; state sha unchanged.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 2 (2026-12-20T09:38Z, this cycle) — Monday-specific read-only cycle simulation passes; gate still temporally unreachable
+
+Date: 2026-12-20T09:38Z (corrective invocation 2, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z) — NOT RELEASED (T-131034s at 09:36:06Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18, NAV 131189.64902767597)
+
+## Problem
+
+Latest diagnostic record `/home/runner/work/_temp/kilo-session-25-recovery-333.log` contains only an external model-provider signup/auth error (`Error: Sign up for free to continue...`) and exits 1 before tool execution — not a repository defect. Consecutive recovery logs 92–99 (09:06–09:07Z) show the same external provider error; this invocation had working tool access. Independently, the assigned Monday post-gate cycle remains temporally unreachable: the controller cutoff 2026-12-20T10:26:59Z precedes gate 2026-12-21T22:00:00Z by ~37.3h (T-131034s at 09:36:06Z vs ~3053s remaining budget), so extend 493→494 cannot run this session.
+
+## Correction (materially different from prior invocations)
+
+Did not attempt any mutating extend or second bridge. Instead, added the first Monday-specific end-to-end dry validation of the exact upcoming gate command: forced `--read-only` orchestrator run with `GATE_EPOCH=1797890400` (the real Monday epoch, not the 2026-12-19 epoch) and a `/tmp` handoff (not the durable 20261221 filename, so no premature gate record). This exercises the Monday epoch parsing, handoff filename derivation, all read-only cmds (1,3,5,6,7,7c,8,8b,8c,8d,9), the correct pre-gate Mode/labels, and proves the mutating cmds 2/4/4b/4c stay withheld. Re-ran the focused gate-critical pytest including the 08:10Z new rehearsal regression (`tests/test_verify_forward_extension_path_rehearsal.py`) and `tests/test_post_gate_orchestrator.py` (not in the gate PYTEST_GATE list). No source/state/config/threshold/gate/cost/universe/workflow change; no mutating extend; no bridge; `data/raw` untouched; state sha unchanged.
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd HANDOFF=/tmp/pre_gate_orchestrator_20261221_sim.md bash scripts/post_gate_orchestrator.sh --force --read-only` → ORCH_EXIT=0, `cycle complete` at 09:35:57Z (started 09:33:28Z). Log shows: gate NOT released, `cmd2/4/4b/4c: SKIP ... (gate not released)`, cmd5 `184 passed in 64.37s`, cmd7c `43 passed in 67.89s`, ruff `All checks passed`, `8b/8c/8d OVERALL: PASS`; `/tmp` handoff Status OK, Mode `pre-gate verification (extend withheld — gate not released)`, Gate state NOT released, State 0ea58e40… runs=493, Gate epoch 1797890400. Canonical state/data/raw untouched.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_verify_forward_extension_path_rehearsal.py tests/test_verify_forward_extension_path.py tests/test_verify_monday_extension_path.py` → **148 passed in 57.14s, EXIT=0** (includes 70 post-gate orchestrator + 23 candidate-shortlist + new rehearsal regression + forward/monday path tests).
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40… bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-131034s, `GATE_REACHABLE=0` (cutoff 2026-12-20T10:26:59Z precedes gate; remaining budget 3053s), PRE_EXIT=0; state sha matches; `data/raw` clean.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → `OVERALL: PASS (493/466/27, attested=21)`.
+- `/tmp/kilo-venv/bin/python research/paper_trading_artifact_reconciliation_audit.py` → `OVERALL: PASS (attested=0, window 2025-01-02..2026-12-18)`.
+- `/tmp/kilo-venv/bin/ruff check src scripts research/verify_forward_extension_path.py tests/test_verify_forward_extension_path_rehearsal.py` → All checks passed, RUFF_EXIT=0.
+- `git status --porcelain` → empty; `git status --porcelain -- data/raw` → empty; `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40…` unchanged (493, last_run 2026-12-18, NAV 131189.64902767597).
+
+## Unresolved blocker (temporal + external, unchanged)
+
+Mutating gate 2026-12-21T22:00:00Z (1797890400) is unreachable this session (cutoff 2026-12-20T10:26:59Z; T-131034s ≈ 37.3h >> remaining budget ~3053s). Extend 493→494, `provider_digest_20261221.json`, and a Status OK post-gate handoff are NOT claimed verified — pending the gate. The 20261219 FAILED handoff remains historically correct (Saturday no-op). The recovery-log 333 exit 1 is an external provider signup/auth error, not a repo defect; at the gate, restore provider quota rather than editing the repo if the provider is still quota-limited.
+
+## Next distinct investigation
+
+At/after 2026-12-21T22:00:00Z in a new session (with provider quota available), first check whether a bridge already ran (state sha → 494 / last_run 2026-12-21; `provider_digest_20261221.json`; `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` Status OK). If none, run `pre_gate_check.sh` (expects exit 3 once released), then exactly one full (non `--read-only`, no `--force`) `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40…`, and apply acceptance criteria 1–9. If cmd2 reports `sessions extended: 0` (Monday bar not finalized), do not force — record no-op/blocked and await/retry.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched; state sha unchanged.
+
+CORRECTIVE_VERIFICATION=PASS
