@@ -1,14 +1,14 @@
 # Next Agent Task: 2026-12-21 post-gate cycle (extend 493 → 494); 2026-12-19 Saturday no-op resolved
 
-## Current status — 2026-12-19T23:51Z (Saturday gate 22:00Z passed — correctly FAILED, no bar finalized; Saturday market closed)
+## Current status — 2026-12-20T00:49Z (Sunday; both upcoming gates temporally unreachable; mutating extend 493→494 blocked)
 
-- The armed bridge executed `scripts/post_gate_orchestrator.sh` at the 2026-12-19T22:00:00Z gate (GATE_EPOCH=1797717600) and completed ~22:07Z. `/tmp/orch_20261219.log` tail ends at 21:51:31Z "still waiting for gate" (cycle-step lines not captured after that point — discrepancy noted), but the post-gate handoff and ground truth agree: **no session was extended**.
-- `CORRECTIVE_HANDOFF_POSTGATE_20261219.md`: Generated 2026-12-19T22:07:07Z, **Status: FAILED**, Mode: full cycle (extend included). cmd2 extend reported `sessions extended: 0` — 2026-12-19 provider bar not finalized / no completed session. **2026-12-19 is Saturday (market closed), so this bar will never finalize.** State sha unchanged `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd`, last_run=2026-12-18, runs=493 (SHA re-verified at 22:38Z).
-- `provider_digest_20261219.json` absent from `data/processed/paper_trading/`; no `20261219` artifacts present.
-- No bridge/orchestrator processes running (`ps` empty). `git status --porcelain` empty; `git status --porcelain -- data/raw` empty; state/data/raw unchanged.
-- Per runbook step 6: do NOT force, do not use `--force`, do not start a second bridge, do not re-run the mutating extend. Record no-op/blocked; retry at the next gate cycle once a trading-day bar is available (next trading day Monday 2026-12-21; next gate 2026-12-20T22:00:00Z = GATE_EPOCH 1797804000 is Sunday, likely still no bar).
-- Supervisor recommendation `50502875956-attempt-1-review-0006-25b8ab58ea97` (review-0006, STATUS CONTINUE) disposition: `blocked` in `.kilo-runtime/worker-disposition.json`.
-- Next distinct step: the next mutating opportunity is the Monday 2026-12-21T22:00:00Z gate (GATE_EPOCH 1797890400), the first trading day after the 2026-12-19 Saturday no-op; the Sunday 2026-12-20T22:00:00Z gate (1797804000) should also be expected to yield 0. Do NOT re-run the 2026-12-19 cycle (saturated, correctly FAILED).
+- Current time 2026-12-20T00:49Z; controller cutoff 2026-12-20T04:31:32Z. State sha `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` unchanged (493 sessions, last_run 2026-12-18); `data/raw` clean; `git status --porcelain` empty; no bridge/orchestrator processes; no `provider_digest_20261219/20261220/20261221` artifacts.
+- Saturday 2026-12-19 gate (GATE_EPOCH=1797717600) already ran and correctly FAILED with `sessions extended: 0` — Saturday market closed, bar never finalizes. Do NOT re-run.
+- Sunday 2026-12-20 gate (GATE_EPOCH=1797804000): `pre_gate_check.sh` → PRE-GATE OK, `GATE_REACHABLE=0` (T-to-gate >> remaining budget; cutoff precedes gate). Expected 0 even if reached.
+- Monday 2026-12-21 gate (GATE_EPOCH=1797890400): `pre_gate_check.sh` → PRE-GATE OK, `GATE_REACHABLE=0` (unreachable this session). First actionable trading-day gate; extend 493→494 target.
+- Full narrow verification suite passed (all EXIT=0): focused pytest 222/1 skipped; gate PYTEST6+PYTEST7 216 passed; handoff suite 103/1 skipped; `drift_invariant_check.py` sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5; `verify_monday_extension_path.py` RESULT: PASS; `ruff check src` clean; coverage OVERALL: PASS (493/466/27, attested=21); reconciliation OVERALL: PASS (attested=0); state sha matches baseline.
+- CORRECTIVE_VERIFICATION=PASS recorded in `CORRECTIVE_HANDOFF_CURRENT.md`. No code/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit.
+- Next distinct step: at/after 2026-12-21T22:00:00Z, check whether a bridge already ran (state sha → 494 sessions/last_run 2026-12-21 means extended; `provider_digest_20261221.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` Status: OK). If none, ensure `/tmp/kilo-venv`, run focused pytest, then one full `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400` (no `--read-only`, no `--force`, no second bridge), and apply acceptance criteria.
 
 ## Fresh confirmation — 2026-12-19T22:52Z (this invocation; supersedes the 22:38Z block)
 
