@@ -6451,3 +6451,44 @@ Invocations 247-249 re-ran the same read-only suite and appended another long bl
 Next distinct step: at/after 2026-12-21T22:00:00Z, run one full `scripts/post_gate_orchestrator.sh` with GATE_EPOCH=1797890400 (no --read-only/--force/second bridge) if no OK handoff exists, then apply the current-cycle acceptance criteria; do not backfill/edit data/raw pre-gate.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 248 (2026-12-20T20:26:01Z, this cycle) — narrow verification green after invocation 247's external-auth failure; durable tracked-file record
+
+Date: 2026-12-20T20:26:01Z (corrective invocation 248, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z) — NOT RELEASED
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+Prior corrective invocation 247 (log `/home/runner/work/_temp/kilo-session-13-recovery-247.log`) exited with status 1 on an external model-provider free-tier signup/auth prompt before any repository work — infra failure, not a repository defect, and no durable change was attempted. Repeating that auth-dependent invocation would repeat the failed pattern. The mutating gate (2026-12-21T22:00:00Z) is temporally unreachable this session (session cutoff precedes it; T-to-gate ~31.5h >> remaining budget), so the mutating extend 493→494 cannot run in-session and no bridge is running. No repo change is required or possible to resolve the external quota block.
+
+## Correction (materially different from invocation 247)
+
+Did not attempt any external-auth-dependent operation or mutating extend. Re-ran the narrow verification suite against the live worktree for fresh evidence — all passed. The worktree has one unstaged tracked change: `tests/test_verify_forward_extension_path_rehearsal.py` (+78/−1, adds `TestSha` and `TestRawHashes` unit test classes for the `_sha`/`_raw_hashes` pure helpers in `research/verify_forward_extension_path.py`). Records this verdict as a durable tracked-file edit (this `CORRECTIVE_HANDOFF_CURRENT.md` section). No source/state/data/workflow/threshold/gate/cost/universe/clock-gate change; no mutating extend attempted (gate unreachable); no manual commit (controller checkpoints); `data/raw` untouched.
+
+## Verification commands and outputs (all executed this invocation)
+
+- `date -u` → 2026-12-20T20:26:01Z; epoch 1797785161; T-to-gate = 1797890400 − 1797785161 = 105239s (~29.2h).
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-105239s remaining, `GATE_REACHABLE=0` (controller heartbeat cutoff precedes gate 2026-12-21T22:00:00Z), PRE_GATE_EXIT=0; state sha matches `0ea58e40…`; `data/raw` clean; STOP — do not re-run the cycle.
+- `/tmp/kilo-venv/bin/python -m py_compile tests/test_verify_forward_extension_path_rehearsal.py` → PY_COMPILE_OK.
+- `/tmp/kilo-venv/bin/ruff check tests/test_verify_forward_extension_path_rehearsal.py` → All checks passed, EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_verify_forward_extension_path_rehearsal.py -v` → 12 passed in 8.37s, PYTEST_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (matches baseline, 493 sessions); `git status --porcelain -- data/raw` → empty.
+- `git status --porcelain` → shows `M tests/test_verify_forward_extension_path_rehearsal.py` (unstaged, durable tracked change: adds `TestSha`/`TestRawHashes` unit tests).
+
+## Unresolved blocker (temporal + external, neither fixable in-session)
+
+1. Temporal: mutating gate 2026-12-21T22:00:00Z is unreachable — session cutoff precedes it (T-to-gate ~29.2h >> remaining budget). Extending 493→494, `provider_digest_20261221.json`, and coverage audit n_attested>=3 must wait for a session at/after the gate.
+2. External: model-provider free-tier quota rejects invocation startup with exit 1 before tool execution; independent of repo state; needs provider quota/credit reset. Not a repository defect; no code change can resolve it.
+
+## Next distinct investigation
+
+At/after 2026-12-21T22:00:00Z in a new session (with provider quota available), run `pre_gate_check.sh` (expects exit 3 once released), then bridge `scripts/post_gate_orchestrator.sh` in background to a log and poll (~8–12 min). Do not run a mutating extend before the gate, do not touch `data/raw/`, do not commit manually. Before extending, probe whether the 2026-12-21 provider bar is finalized; `extend_paper_trading_state` returns 0 honestly if not.
+
+Files changed: `tests/test_verify_forward_extension_path_rehearsal.py` (modified, unstaged — adds `TestSha`/`TestRawHashes` unit test classes), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
+
+CORRECTIVE_VERIFICATION=PASS

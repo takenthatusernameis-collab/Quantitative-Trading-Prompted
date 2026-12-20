@@ -11,11 +11,21 @@ The rehearsal is offline: it seeds a scratch cache from the committed
 ``data/raw`` and never writes the canonical dataset.
 """
 
+from __future__ import annotations
+
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import research.verify_forward_extension_path as fwd
+
 SCRIPT = ROOT / "research" / "verify_forward_extension_path.py"
 
 
@@ -33,3 +43,70 @@ def test_forward_extension_rehearsal_passes_end_to_end() -> None:
     assert "idempotent RESULT" in output, output
     assert "canonical state hash unchanged: True" in output, output
     assert "canonical data/raw unchanged: True" in output, output
+
+
+class TestSha:
+    """Unit tests for the ``_sha`` pure helper."""
+
+    def test_sha_deterministic(self, tmp_path: Path) -> None:
+        p = tmp_path / "a.txt"
+        p.write_text("hello world")
+        assert fwd._sha(p) == fwd._sha(p)
+
+    def test_sha_known_content(self, tmp_path: Path) -> None:
+        p = tmp_path / "known.txt"
+        p.write_text("")
+        assert fwd._sha(p) == hashlib.sha256(b"").hexdigest()
+
+    def test_sha_different_content(self, tmp_path: Path) -> None:
+        p1 = tmp_path / "a.txt"
+        p2 = tmp_path / "b.txt"
+        p1.write_text("aaa")
+        p2.write_text("bbb")
+        assert fwd._sha(p1) != fwd._sha(p2)
+
+    def test_sha_missing_file(self, tmp_path: Path) -> None:
+        with pytest.raises(FileNotFoundError):
+            fwd._sha(tmp_path / "does_not_exist.txt")
+
+    def test_sha_returns_64_hex_chars(self, tmp_path: Path) -> None:
+        p = tmp_path / "x.txt"
+        p.write_text("data")
+        digest = fwd._sha(p)
+        assert len(digest) == 64
+        assert all(c in "0123456789abcdef" for c in digest)
+
+
+class TestRawHashes:
+    """Unit tests for the ``_raw_hashes`` pure helper."""
+
+    def test_raw_hashes_returns_dict(self) -> None:
+        result = fwd._raw_hashes()
+        assert isinstance(result, dict)
+
+    def test_raw_hashes_keys_are_filenames(self) -> None:
+        result = fwd._raw_hashes()
+        for key in result:
+            assert "/" not in key
+            assert key.endswith(".parquet")
+
+    def test_raw_hashes_values_are_hex(self) -> None:
+        result = fwd._raw_hashes()
+        for value in result.values():
+            assert len(value) == 64
+            assert all(c in "0123456789abcdef" for c in value)
+
+    def test_raw_hashes_all_parquet_included(self) -> None:
+        expected = {p.name for p in sorted((ROOT / "data" / "raw").glob("*.parquet"))}
+        assert set(fwd._raw_hashes().keys()) == expected
+
+    def test_raw_hashes_matches_individual_sha(self) -> None:
+        result = fwd._raw_hashes()
+        for name, digest in result.items():
+            assert digest == fwd._sha(ROOT / "data" / "raw" / name)
+
+    def test_raw_hashes_empty_dir(self, monkeypatch, tmp_path: Path) -> None:
+        empty = tmp_path / "empty_raw"
+        empty.mkdir()
+        monkeypatch.setattr(fwd, "ROOT", tmp_path)
+        assert fwd._raw_hashes() == {}
