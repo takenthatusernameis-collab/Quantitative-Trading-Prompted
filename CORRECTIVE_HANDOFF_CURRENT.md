@@ -6685,3 +6685,40 @@ At/after 2026-12-21T22:00:00Z in a new session: run `pre_gate_check.sh` (expect 
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/data/raw change; no manual commit; `data/raw` untouched.
 
 CORRECTIVE_VERIFICATION=BLOCKED
+
+---
+
+# Corrective invocation 5 (this session) — statistics.py tz regression found by dependent-module review, fixed, and fully re-verified
+
+Date: 2026-12-20T22:45Z (corrective invocation 5, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18, NAV 131189.64902767597)
+
+## Problem
+
+Supervisor reviews 0005/0006/0010 required a dependent-module regression after commit a9adcbb (statistics.py fix + new `tests/test_statistics.py`). The regression exposed a real regression in a9adcbb: its tz-alignment block in `_evaluate_config` called `tz_localize` unconditionally, so with tz-aware split cutoffs and a tz-aware returns index it raised `TypeError: Cannot localize tz-aware Timestamp, use tz_convert for conversions`. `pytest -q tests/test_plateau_analysis.py` → 5 failed, 103 passed (142.66s). The a9adcbb gate-critical suite (321 tests) did not cover this path.
+
+## Correction
+
+Source-only fix in `src/evaluation/statistics.py` `_evaluate_config`: localize tz-naive cutoffs; `tz_convert` already-aware cutoffs to the returns index timezone. Diff is 8 insertions/2 deletions, only that file. Not committed manually — deferred to the controller checkpoint sweep per repo convention. No state/config/threshold/gate/cost/universe/workflow/data/raw change.
+
+## Verification (all executed this session, EXIT=0)
+
+- Before fix: `pytest -q tests/test_plateau_analysis.py` → 5 failed, 103 passed (142.66s), five `TypeError` failures as described.
+- After fix: `pytest -q tests/test_plateau_analysis.py -k evaluate_config` → 5 passed in 33.00s; ruff clean.
+- Full dependent-module regression (10 files: test_statistics, test_sharpe, test_promotion_feasibility_backtest, test_rebalance_schedule, test_liquidity_001_evaluation, test_bootstrap_seed_audit, test_plateau_analysis, test_eval_cryptofunding, test_go_no_go_evaluation, test_tsmomentum_sma175_promotion_gate_eval) → 228 passed in 208.57s.
+- Full gate-critical 11-file suite → 321 passed in 223.31s.
+- `research/drift_invariant_check.py` → sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_EXIT=0.
+- `research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → OVERALL: PASS (493/466/27, attested=21), COVERAGE_EXIT=0.
+- `research/paper_trading_artifact_reconciliation_audit.py` → OVERALL: PASS (attested=0, window 2025-01-02..2026-12-18), RECON_EXIT=0.
+- `pre_gate_check.sh GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40…` → PRE-GATE OK now=1797806146 (2026-12-20T22:35:46Z), T-84254s, GATE_REACHABLE=0 (cutoff 2026-12-21T04:13:49Z), PRE_GATE_EXIT=0.
+- `git status --porcelain` → ` M src/evaluation/statistics.py` only (the tz fix, unstaged); `git status --porcelain -- data/raw` → empty; state sha unchanged; no gate artifacts; no mutating extend; no bridge; no manual commit.
+
+## Durability / next step
+
+The tz fix must be included in the next controller checkpoint; before the Monday gate, verify the committed tree contains the `tz_convert` branch (not just the worktree). At/after 2026-12-21T22:00:00Z, check for an existing bridge/OK handoff; if none, run focused pytest including test_plateau_analysis.py and test_statistics.py, then one full `scripts/post_gate_orchestrator.sh` with GATE_EPOCH=1797890400 and STATE_SHA256=0ea58e40…, then apply the current-cycle acceptance criteria. If cmd2 reports 0 sessions, do not force. Supervisor review-0010 disposition: verified (code fix and full regressions green; commit deferred to controller checkpoint).
+
+Files changed: `src/evaluation/statistics.py` (tz_convert fix, 8+/2-, unstaged), `NEXT_AGENT_TASK.md` (fresh confirmation block), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No state/config/threshold/gate/cost/universe/workflow/data/raw change; no manual commit; `data/raw` untouched.
+
+CORRECTIVE_VERIFICATION=PASS

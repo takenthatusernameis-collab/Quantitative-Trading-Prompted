@@ -228,8 +228,14 @@ def _evaluate_config(
     # Align the split cutoffs to the returns index timezone so the comparison
     # works for both tz-naive and tz-aware indices.
     if net_ret.index.tz is not None:
-        train_end_dt = train_end_dt.tz_localize(net_ret.index.tz)
-        val_end_dt = val_end_dt.tz_localize(net_ret.index.tz)
+        if train_end_dt.tz is None:
+            train_end_dt = train_end_dt.tz_localize(net_ret.index.tz)
+        else:
+            train_end_dt = train_end_dt.tz_convert(net_ret.index.tz)
+        if val_end_dt.tz is None:
+            val_end_dt = val_end_dt.tz_localize(net_ret.index.tz)
+        else:
+            val_end_dt = val_end_dt.tz_convert(net_ret.index.tz)
 
     tr_mask = net_ret.index <= train_end_dt
     va_mask = (net_ret.index > train_end_dt) & (net_ret.index <= val_end_dt)
