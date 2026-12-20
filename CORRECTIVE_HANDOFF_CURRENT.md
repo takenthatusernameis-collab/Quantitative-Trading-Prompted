@@ -6129,3 +6129,41 @@ Next distinct investigation: at/after 2026-12-21T22:00:00Z in a new session, run
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+## Corrective invocation 3 (2026-12-20T16:50Z, this invocation) — fresh pre-gate + full read-only orchestrator + enhanced rehearsal green; supervisor review-0002 venv recommendation satisfied
+
+Date: 2026-12-20T16:50Z (corrective invocation 3, this invocation)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z) — NOT RELEASED, GATE_REACHABLE=0
+State sha256: `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (493 sessions, last_run 2026-12-18, NAV 131189.64902767597)
+HEAD: `05c4dd2` (== origin/main), worktree clean before this section.
+
+## Problem
+
+Supervisor review-0002 (`50648143666-attempt-1-review-0002-64b504942a5a`, created 2026-12-20T16:26:42Z) reported `/tmp/kilo-venv` absent and system Python missing numpy/pandas/ruff/pytest, and recommended recreating the venv plus an import check. The venv was in fact present and importable; the recommendation is environmental, not a repo defect. The Monday gate is ~29.2h away and unreachable in-session (cutoff 2026-12-20T16:23:04Z precedes it). No code defect exists; baseline clean.
+
+## Correction (materially different from prior invocation)
+
+Re-verified the live worktree and environment end-to-end, ran the full read-only orchestrator with a /tmp handoff, ran the enhanced Monday rehearsal, and recorded all commands/outputs plus the exact Monday runbook and acceptance criteria in `NEXT_AGENT_TASK.md` (new "Current cycle — 2026-12-21 gate" section; the old 20261219 criteria/runbook are now explicitly historical). No mutating step was run.
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `/tmp/kilo-venv/bin/python -c "import numpy, pandas, scipy, statsmodels, arch, yfinance, pyarrow, yaml; print('all imports OK')"` → all imports OK; pytest 9.2.0, ruff 0.17.8.
+- 11-file gate-critical pytest (`test_paper_trading_extend`, `test_drift_persistence`, `test_verify_monday_extension_path`, `test_real_extension_path`, `test_state_aggregate_audit`, `test_rolling_63d_gate_refresh`, `test_data_cost_inventory_001`, `test_data_cost_inventory_002`, `test_post_gate_orchestrator`, `test_candidate_shortlist_934`, `test_verify_forward_extension_path_rehearsal`) → **310 passed in 210.65s**.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, SUMMARY `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed!, RUFF_EXIT=0.
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40… bash scripts/pre_gate_check.sh` → PRE-GATE OK, now=1797784911 (2026-12-20T16:41:51Z), T-105489s, `GATE_REACHABLE=0` (controller heartbeat cutoff 2026-12-20T22:18:28Z, remaining budget 20197s << T-to-gate); state sha matches; `data/raw` clean; PRE_GATE_EXIT=0.
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40… HANDOFF=/tmp/pre_gate_orchestrator_20261221_s303.md bash scripts/post_gate_orchestrator.sh --force --read-only` → EXIT=0 `cycle complete`; cmd5 184 passed, cmd7c 43 passed, ruff clean, drift 493/9/9/0.5, coverage OVERALL PASS (493/466/27/attested=21), reconciliation OVERALL PASS (attested=0); /tmp handoff `Status: OK`, `Mode: pre-gate verification (extend withheld — gate not released)`; mutating steps 2/4/4b/4c skipped pre-gate by design. (A first attempt with a 20261220-named handoff was refused by the orchestrator with exit 2; the 20261221-named handoff is correct.)
+- `/tmp/kilo-venv/bin/python research/verify_forward_extension_path.py` → PASS: target 2026-12-21, sessions_extended 1, state_writes 1, NAV 131189.64902767597 → 131258.71101476403, idempotent re-run target None/0/0 with sha unchanged, digest session=2026-12-21 symbols=7 slice_rows=8505, canonical state hash and data/raw unchanged. NOTE: synthetic +0.1% Monday bar, not real Monday data.
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40…` unchanged; `git status --porcelain` empty before the doc edits; `git status --porcelain -- data/raw` empty.
+
+## Unresolved blocker (temporal; not a verification failure)
+
+The mutating Monday gate is unreachable this session (T-105489s >> remaining budget 20197s; cutoff 2026-12-20T22:18:28Z precedes gate). Extend 493→494, `provider_digest_20261221.json`, and a Status OK post-gate handoff are NOT claimed verified — pending the gate. The rehearsal's synthetic Monday NAV is not evidence of the real Monday NAV. The 20261219 FAILED handoff remains historically correct. No code defect; baseline clean.
+
+Next distinct step: at/after 2026-12-21T22:00:00Z, use the current-cycle runbook and criteria in `NEXT_AGENT_TASK.md`: check for an existing bridge/OK handoff; if none, recreate `/tmp/kilo-venv` (ephemeral) with the preflight recipe, run focused pytest (including `tests/test_post_gate_orchestrator.py` 70 and `tests/test_candidate_shortlist_934.py` 23), then one full `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400` and no `--read-only`/`--force`/second bridge, applying the current-cycle criteria. If cmd2 reports `sessions extended: 0`, do not force — record no-op/blocked and await/retry; on provider quota/signup error, restore quota rather than editing the repo. The handoff filename must contain 20261221.
+
+Files changed: `NEXT_AGENT_TASK.md` (fresh 16:50Z header + current-cycle runbook/acceptance criteria; historical 20261219 criteria/runbook explicitly marked historical), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
