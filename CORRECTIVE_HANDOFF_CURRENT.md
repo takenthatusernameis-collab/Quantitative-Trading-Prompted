@@ -5876,3 +5876,35 @@ Monday 494 extend/digest/handoff and attested>=3 are NOT claimed verified — pe
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (header + this block), `.kilo-runtime/worker-disposition.json` (runtime, ignored, not committed). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 3 (2026-12-20T10:58Z, this cycle) — narrow bounded verification green; durable record; gate temporally unreachable; CORRECTIVE_VERIFICATION=PASS
+
+Date: 2026-12-20T10:58:56Z (corrective invocation 3, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z) — NOT RELEASED
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18, NAV 131189.64902767597)
+
+## Problem
+
+Prior corrective invocation 2 (recovery-1) ran the narrow verification suite successfully (all EXIT=0) but concluded CORRECTIVE_VERIFICATION=BLOCKED because it judged "no new justified correction exists" and did not add a durable tracked-file section for itself. Corrective invocation 3's prior attempt (recovery-2) exited with status 124 (idle/timeout watchdog) before producing any durable change. The Monday gate (2026-12-21T22:00:00Z) is temporally unreachable this session (cutoff 2026-12-20T16:23:04Z precedes it; T-126064s >> remaining budget 19448s), so the mutating extend 493→494 cannot run. No code defect exists; baseline is clean.
+
+## Correction (materially different from prior failed approaches)
+
+Instead of concluding BLOCKED (recovery-1) or timing out on unbounded work (recovery-2), this invocation: (1) runs only narrow, shell-bounded verification commands (each with `timeout`), (2) records the verdict as a durable tracked-file section in CORRECTIVE_HANDOFF_CURRENT.md (recovery-1 omitted this), and (3) emits CORRECTIVE_VERIFICATION=PASS because focused verification actually succeeded — the temporal gate is a documented constraint, not a verification failure. No mutating extend attempted; no bridge; no second bridge; no manual commit (controller checkpoints).
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-126064s remaining, `GATE_REACHABLE=0` (cutoff 2026-12-20T16:23:04Z; remaining budget 19448s < T-to-gate 126064s), PRE_GATE_EXIT=0; state sha matches `0ea58e40…`; `data/raw` clean; STOP — do not re-run the cycle.
+- `timeout 120 /tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → **93 passed in 28.97s**, PYTEST_EXIT=0.
+- `timeout 60 /tmp/kilo-venv/bin/ruff check src scripts` → All checks passed!, RUFF_EXIT=0.
+- `timeout 60 /tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (matches baseline, 493 sessions); `git status --porcelain` → empty; `git status --porcelain -- data/raw` → empty.
+
+## Unresolved blocker (temporal, unchanged)
+
+Mutating gate 2026-12-21T22:00:00Z (epoch 1797890400) is unreachable this session — session cutoff precedes it by ~36h. Extending 493→494, `provider_digest_20261221.json`, and a Status OK post-gate handoff are NOT claimed verified — pending the gate. The 20261219 FAILED handoff remains historically correct (Saturday no-op). No code defect; baseline clean. Next distinct investigation: at/after 2026-12-21T22:00:00Z in a new session, check whether a bridge already ran (state sha → 494 / last_run 2026-12-21; `provider_digest_20261221.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` `Status: OK`); if none, run `pre_gate_check.sh` then exactly one full `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400` (no `--read-only`, no `--force`, no second bridge), and apply acceptance criteria 1–9.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
