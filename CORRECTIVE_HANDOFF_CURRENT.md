@@ -6492,3 +6492,52 @@ At/after 2026-12-21T22:00:00Z in a new session (with provider quota available), 
 Files changed: `tests/test_verify_forward_extension_path_rehearsal.py` (modified, unstaged — adds `TestSha`/`TestRawHashes` unit test classes), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation — 2026-12-20T20:34Z (bounded test-only task; gate temporally unreachable)
+
+Date: 2026-12-20T20:34:06Z
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18, NAV 131189.64902767597)
+
+## Problem
+
+The mutating post-gate cycle (extend 493→494, `provider_digest_20261221.json`, post-gate handoff) cannot run before the Monday gate at 2026-12-21T22:00:00Z — `pre_gate_check.sh` returns `GATE_REACHABLE=0` (T-91445s ~25.4h vs remaining budget ~6153s; cutoff 2026-12-20T22:18:28Z precedes gate). No mutating work is possible this session. Per the pre-gate activity convention, a bounded test-only change was selected instead.
+
+## Correction (smallest sufficient, test-only)
+
+Added `tests/test_sharpe.py` (14 synthetic unit tests) for `src/evaluation/sharpe.py`, the canonical Sharpe convention module used by every promotion gate, drift flag, and PSR quantity. It had no dedicated test file — only indirect coverage via imports in other test modules. Tests cover:
+
+- `sharpe_ratio`/`backtest_sharpe_ratio` closed-form equivalence with independent calculation
+- Degenerate-input behavior: returns 0.0 for <2 observations, zero-dispersion (constant) series, None/NaN/inf input (total functions, never raise)
+- NaN/inf cleaning in `_clean`
+- Risk-free rate handling
+- Negative-mean series produce negative Sharpe
+- The two conventions (canonical arithmetic vs backtest CAGR) deliberately differ on the same data
+- Pinned constants (`SHARPE_CONVENTION_ID`, `SHARPE_CONVENTION_RF_ANNUAL`, `SHARPE_PERIODS_PER_YEAR`, `BACKTEST_SHARPE_SCALE_ID`, `BACKTEST_SHARPE_RF_ANNUAL`)
+
+No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no network; no canonical state or artifact touched; no manual commit (controller checkpoints).
+
+## Verification commands and outputs (all executed this session, EXIT=0)
+
+- `/tmp/kilo-venv/bin/python -m pytest tests/test_sharpe.py` → **14 passed in 0.13s**
+- `/tmp/kilo-venv/bin/python -m pytest tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_sharpe.py` → **107 passed in 31.81s**
+- `/tmp/kilo-venv/bin/ruff check tests/test_sharpe.py src/evaluation/sharpe.py` → **All checks passed**
+- `/tmp/kilo-venv/bin/ruff check src scripts` → **All checks passed**
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`, T-91445s, `GATE_REACHABLE=0`
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` unchanged
+- `git status --porcelain` → `?? tests/test_sharpe.py` only; `git status --porcelain -- data/raw` → empty
+
+## Unresolved blocker (unchanged, temporal)
+
+The mutating gate (2026-12-21T22:00:00Z) is unreachable in this session (session cutoff 2026-12-20T22:18:28Z precedes it; T-to-gate ~25.4h >> remaining budget ~1.7h). Extending 493→494, `provider_digest_20261221.json`, and coverage audit n_attested>=3 must wait for a session at/after 2026-12-21T22:00:00Z, subject to the provider having finalized the 2026-12-21 bar. No code defect; baseline clean; focused verification green.
+
+## Next distinct investigation
+
+At/after 2026-12-21T22:00:00Z in a new session: run `pre_gate_check.sh` (expect `GATE_REACHABLE=1` once released), check whether a bridge already ran (state sha → 494 / last_run 2026-12-21; `provider_digest_20261221.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` `Status: OK`); if none, ensure `/tmp/kilo-venv`, run focused pytest (`tests/test_post_gate_orchestrator.py` 70 plus `tests/test_candidate_shortlist_934.py` 23 plus `tests/test_sharpe.py` 14), then one full `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400` and `STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (no `--read-only`/`--force`/second bridge), then apply the acceptance criteria in `NEXT_AGENT_TASK.md`. If cmd2 reports `sessions extended: 0`, do not force — record no-op/blocked and await/retry; if a provider quota/signup error appears, restore provider quota rather than editing the repo.
+
+Files changed: `tests/test_sharpe.py` (new, +131 lines, untracked), `NEXT_AGENT_TASK.md` (this session's fresh-confirmation block), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
+
+CORRECTIVE_VERIFICATION=PASS
