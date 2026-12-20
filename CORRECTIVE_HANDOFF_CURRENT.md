@@ -5839,3 +5839,40 @@ At/after 2026-12-21T22:00:00Z in a new session (with provider quota available), 
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched; state sha unchanged.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 30 (2026-12-20T10:03Z) — exact upcoming no-flag command verified safe pre-gate; gate still temporally unreachable
+
+Date: 2026-12-20T10:03Z (corrective invocation 30, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z) — NOT RELEASED (T-129424s at 10:02:56Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18, NAV 131189.64902767597)
+
+## Problem
+
+The assigned Monday post-gate cycle remains temporally unreachable: cutoff 2026-12-20T10:26:59Z precedes the gate by ~36h (T-129424s vs ~1443s remaining heartbeat budget), so extend 493→494 cannot run. Prior durable work is green: 08:10Z rehearsal enhancement + new regression test, and 09:38Z Monday-specific `--force --read-only` simulation (exit 0, 148 passed).
+
+## Correction (materially different: the exact upcoming command, no flags, pre-gate)
+
+Ran the exact command the next session will execute at the real Monday epoch with **no** `--force` and **no** `--read-only`, and a `/tmp` handoff (not the durable 20261221 filename, so no premature gate record):
+
+`GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd HANDOFF=/tmp/pre_gate_orchestrator_20261221_nof.md bash scripts/post_gate_orchestrator.sh`
+
+→ ORCH_EXIT=3, log: `clock gate NOT released (now=1797760935 target=1797890400); refusing to run` and `re-run at/after 2026-12-21T22:00:00Z UTC`. This is distinct from the prior `--force --read-only` runs: it validates the safety property the gate-active session relies on — the exact no-flag command refuses pre-gate on the clock and cannot advance the paper-trading state. No mutating cmd was attempted; the `/tmp` handoff was not written; no `provider_digest_20261221.json` or durable 20261221 handoff was created.
+
+## Verification (all executed this invocation)
+
+- No-flag orchestrator (Monday epoch, `/tmp` handoff) → EXIT=3, clock-gate refusal, zero commands executed (log contains only the two refusal lines).
+- Post-run: state sha `0ea58e40…` unchanged; `git status --porcelain` empty; `git status --porcelain -- data/raw` empty; no `provider_digest_20261221.json` / durable handoff / `/tmp` handoff.
+- `pytest -q tests/test_verify_forward_extension_path_rehearsal.py tests/test_verify_monday_extension_path.py` → **44 passed in 25.29s, EXIT=0** (new regression + Monday path at current HEAD).
+- `bash scripts/pre_gate_check.sh` with Monday epoch/sha → EXIT=0 `PRE-GATE OK` T-129424s, `GATE_REACHABLE=0` (cutoff 2026-12-20T10:26:59Z; remaining budget 1443s), STOP.
+- `research/drift_invariant_check.py` → `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, EXIT=0 (unchanged; no source change since the 09:55Z green run).
+- After record edits: `git status --porcelain` shows only the two handoff doc updates (unstaged for controller checkpoint); `data/raw` untouched.
+
+## Unresolved/limits
+
+Monday 494 extend/digest/handoff and attested>=3 are NOT claimed verified — pending 2026-12-21T22:00:00Z. The 20261219 FAILED handoff remains historically correct (Saturday no-op). No code defect; baseline clean. No mutating extend, no bridge, no manual commit (controller checkpoints).
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (header + this block), `.kilo-runtime/worker-disposition.json` (runtime, ignored, not committed). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
