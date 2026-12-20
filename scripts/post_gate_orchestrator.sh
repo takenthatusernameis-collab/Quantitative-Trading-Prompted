@@ -74,7 +74,7 @@ GATE_DATE="$(date -u -d "@$GATE_EPOCH" +%Y%m%d)"
 # partial invocation) silently overwrote the 2026-11-12 record with 2026-11-13
 # content -- the same durable-evidence hazard class as an ignored flag.
 HANDOFF="${HANDOFF:-CORRECTIVE_HANDOFF_POSTGATE_${GATE_DATE}.md}"
-PYTEST6="tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py"
+PYTEST_GATE="tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_verify_forward_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py"
 PYTEST7="tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py"
 # cmd8 lints every script the cycle EXECUTES, including cmd4b's
 # paper_trading_record_status_audit.py. That script runs in the real post-gate
@@ -464,13 +464,13 @@ else
   record_rc $cmd4c_rc "cmd4c tsmomentum report regen"
 fi
 
-# --- 5. 6-module pytest ------------------------------------------------------
-log "cmd5: 6-module pytest"
-mark_run "5 6-module pytest"
-"$PY" -m pytest $PYTEST6 -q > /tmp/cmd5.out 2>&1
+# --- 5. 7-module pytest ------------------------------------------------------
+log "cmd5: 7-module pytest"
+mark_run "5 7-module pytest"
+"$PY" -m pytest $PYTEST_GATE -q > /tmp/cmd5.out 2>&1
 cmd5_rc=$?
 tail -6 /tmp/cmd5.out
-record_rc $cmd5_rc "cmd5 6-module pytest"
+record_rc $cmd5_rc "cmd5 7-module pytest"
 
 # --- 6. Git status -----------------------------------------------------------
 log "cmd6: git status"
