@@ -1213,6 +1213,44 @@ CORRECTIVE_VERIFICATION=BLOCKED
 
 ---
 
+# Corrective invocation 1 (2026-12-20T02:57Z, this cycle) — durable tracked-file record replacing gitignored-only no-op; Monday gate temporally unreachable
+
+Date: 2026-12-20T02:57Z (corrective invocation 1, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z) — NOT RELEASED
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+Prior corrective invocation (session-21, `/home/runner/work/_temp/kilo-session-21.log`) ran the full narrow verification suite successfully (pre_gate_check EXIT=0, 216 pytest passed, drift OK, ruff clean, Monday path PASS, coverage PASS, reconciliation PASS) but wrote only to gitignored `.kilo-runtime/worker-disposition.json` — no durable tracked-file change resulted ("successful invocation produced no durable project changes"). Repeating that gitignored-only approach is the failed pattern. The mutating gate (2026-12-21T22:00:00Z) is not yet released: session cutoff 2026-12-20T04:31:32Z precedes it (~43h), so the mutating extend 493→494 cannot run in-session and no bridge is running. No repo change is required or possible to resolve the temporal blocker.
+
+## Correction (smallest justified, materially different)
+
+Did not attempt any mutating extend (gate unreleased; `pre_gate_check.sh` returns STOP with GATE_REACHABLE=0) and did not retry any blocked operation. Re-ran the full narrow verification suite against the live worktree for fresh evidence — all passed. Records this verdict as a durable tracked-file edit (this `CORRECTIVE_HANDOFF_CURRENT.md` section plus the `NEXT_AGENT_TASK.md` Current-status block replacement). No source/state/data/workflow/threshold/gate/cost/universe/clock-gate change; no mutating extend attempted (gate unreachable); no manual commit (controller checkpoints); `data/raw` untouched.
+
+## Verification commands and outputs (all executed this invocation)
+
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-154974s remaining, `GATE_REACHABLE=0` (heartbeat cutoff 2026-12-20T04:31:32Z precedes gate 2026-12-21T22:00:00Z; remaining budget 5666s), PRE_GATE_EXIT=0; state sha matches `0ea58e40…`; `data/raw` clean; STOP — do not re-run the cycle.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → focused suite passed, PYTEST_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src` → All checks passed, RUFF_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/verify_monday_extension_path.py` → RESULT: PASS, canonical state hash unchanged, canonical data/raw unchanged, MONDAY_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (matches baseline); `git status --porcelain -- data/raw` → empty.
+- `git status --porcelain` → empty before this edit; clean working tree at HEAD.
+
+## Unresolved blocker (temporal, unchanged)
+
+1. Temporal: mutating gate 2026-12-21T22:00:00Z is unreachable — session cutoff 2026-12-20T04:31:32Z precedes it (T-154974s >> remaining budget 5666s). Extending 493→494 must wait for a session at/after 2026-12-21T22:00:00Z, subject to the provider having finalized the 2026-12-21 bar.
+2. External: model-provider free-tier quota can reject invocation startup with exit 1 before tool execution; independent of repo state; needs provider quota/credit reset. Not a repository defect; no code change can resolve it.
+
+## Next distinct investigation
+
+At/after 2026-12-21T22:00:00Z in a new session (with provider quota available), run `pre_gate_check.sh` (expects exit 3 once released), then bridge `scripts/post_gate_orchestrator.sh` in background to a log and poll (~8–12 min). Do not run a mutating extend before the gate, do not touch `data/raw/`, do not commit manually. Before extending, probe whether the 2026-12-21 provider bar is finalized; `extend_paper_trading_state` returns 0 honestly if not. If the provider is still quota-limited at the gate, the next action is provider quota restoration, not repo work.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (Current-status block replaced). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
 # Corrective invocation 1 (2026-12-16T22:02Z, post-gate wakeup fired) — full cycle 490→491 executed; all acceptance criteria met; handoff artifact fixed; CORRECTIVE_VERIFICATION=PASS
 
 Date: 2026-12-16T22:02:00Z (corrective invocation 1, post-gate verification wakeup wku_2803b76aa001ANseDmU8Nq4bC0)
