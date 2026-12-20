@@ -235,3 +235,158 @@ def test_state_path_default_when_config_missing_key(tmp_path: Path, monkeypatch)
     monkeypatch.setattr(dpr, "CONFIG_PATH", config_path)
     expected = REPO_ROOT / "data" / "processed" / "paper_trading_state.yaml"
     assert dpr.state_path(config_path) == expected
+
+
+def test_build_report_mismatched_dates_returns_raises_valueerror() -> None:
+    """Inconsistent date/return lengths raise ValueError instead of silent drift."""
+    state = {
+        "cumulative_dates": ["2026-01-01", "2026-01-02"],
+        "cumulative_returns": [0.001],
+        "drift_flags": {},
+    }
+    with pytest.raises(ValueError, match="inconsistent"):
+        dpr.build_report(state, threshold=THRESHOLD)
+
+
+def test_build_report_series_tail_capped_at_ten() -> None:
+    """series_tail never exceeds the last 10 evaluated sessions."""
+    rng = np.random.default_rng(7)
+    dates = _dates(70)
+    returns = list(rng.normal(0.0, 0.01, 70))
+    state = {
+        "run_history": [
+            {"date": dates[i], "nav": 100000.0, "daily_return": returns[i],
+             "turnover": 0.01, "regime_exposure": 1.0}
+            for i in range(70)
+        ],
+        "drift_flags": {},
+        "cumulative_dates": dates,
+        "cumulative_returns": returns,
+        "last_run_date": dates[-1],
+    }
+    report = dpr.build_report(state, threshold=THRESHOLD)
+    assert len(report["series_tail"]) <= 10
+
+
+def test_build_report_nan_returns_degenerate() -> None:
+    """All-NaN returns yield a None Sharpe and a zero streak."""
+    dates = _dates(70)
+    state = {
+        "run_history": [
+            {"date": dates[i], "nav": 100000.0, "daily_return": float("nan"),
+             "turnover": 0.01, "regime_exposure": 1.0}
+            for i in range(70)
+        ],
+        "drift_flags": {},
+        "cumulative_dates": dates,
+        "cumulative_returns": [float("nan")] * 70,
+        "last_run_date": dates[-1],
+    }
+    report = dpr.build_report(state, threshold=THRESHOLD)
+    assert report["last_sharpe"] == 0.0
+    # Every evaluated session is subthreshold (0.0 < threshold), so the streak
+    # spans all evaluated sessions; the report does not crash on NaN input.
+    assert report["streak_days"] == report["evaluated_sessions"] > 0
+
+
+def test_build_report_none_state_path_uses_default() -> None:
+    """state_path=None falls back to the committed state path for provenance."""
+    state = _negative_state()
+    report = dpr.build_report(state, threshold=THRESHOLD, state_path=None)
+    assert report["provenance"]["paper_trading_state_sha256"] is not None
+    assert len(report["provenance"]["paper_trading_state_sha256"]) == 64
+
+
+def test_update_rolling_report_rewrites_when_state_hash_changes(tmp_path: Path) -> None:
+    """A changed state sha256 causes the provenance block to be rewritten."""
+    state = _negative_state()
+    report = dpr.build_report(state, threshold=THRESHOLD)
+    report_path = tmp_path / "rolling.md"
+    report_path.write_text("# Rolling Report\n\npre-existing\n")
+    first = dpr.update_rolling_report(report, report_path=report_path)
+    assert first is True
+    before = report_path.read_text()
+    report2 = dict(report)
+    prov2 = dict(report["provenance"])
+    prov2["paper_trading_state_sha256"] = "deadbeef" * 8
+    report2["provenance"] = prov2
+    second = dpr.update_rolling_report(report2, report_path=report_path)
+    assert second is True
+    after = report_path.read_text()
+    assert after != before
+    assert "deadbeefdeadbeef" in after
+
+
+def test_update_rolling_report_preserves_git_sha_when_state_unchanged(tmp_path: Path) -> None:
+    """When the state hash is unchanged, the existing git_sha is kept, not replaced."""
+    state = _negative_state()
+    report = dpr.build_report(state, threshold=THRESHOLD)
+    report_path = tmp_path / "rolling.md"
+    report_path.write_text("# Rolling Report\n\npre-existing\n")
+    first = dpr.update_rolling_report(report, report_path=report_path)
+    assert first is True
+    before = report_path.read_text()
+    report2 = dict(report)
+    prov2 = dict(report["provenance"])
+    prov2["git_sha"] = "different-sha-that-must-not-appear"
+    report2["provenance"] = prov2
+    second = dpr.update_rolling_report(report2, report_path=report_path)
+    assert second is False
+    after = report_path.read_text()
+    assert after == before
+    assert "different-sha-that-must-not-appear" not in after
+
+
+def test_get_provenance_returns_expected_keys() -> None:
+    """get_provenance returns git_sha, state hash, and config hashes."""
+    prov = dpr.get_provenance(REPO_ROOT / "data" / "processed" / "paper_trading_state.yaml")
+    assert set(prov) == {"git_sha", "paper_trading_state_sha256", "config"}
+    assert isinstance(prov["paper_trading_state_sha256"], str)
+    assert len(prov["paper_trading_state_sha256"]) == 64
+
+
+def test_sha256_file_missing_path_returns_none(tmp_path: Path) -> None:
+    """_sha256_file returns None for a missing file instead of raising."""
+    assert dpr._sha256_file(tmp_path / "does_not_exist.bin") is None
+
+
+def test_get_git_sha_subprocess_failure_returns_none(monkeypatch) -> None:
+    """_get_git_sha returns None when git rev-parse fails."""
+
+    class FakeResult:
+        returncode = 1
+        stdout = ""
+
+    monkeypatch.setattr(dpr.subprocess, "run", lambda *a, **k: FakeResult())
+    assert dpr._get_git_sha() is None
+
+
+def test_print_report_emits_expected_lines(capsys) -> None:
+    """print_report writes the drift-persistence summary to stdout."""
+    state = _negative_state()
+    report = dpr.build_report(state, threshold=THRESHOLD)
+    dpr.print_report(report)
+    out = capsys.readouterr().out
+    assert "low_rolling_sharpe drift-flag persistence" in out
+    assert "persistence (consecutive trading days below threshold):" in out
+    assert "stored == recomputed:" in out
+
+
+def test_main_returns_zero_when_stored_matches(monkeypatch) -> None:
+    """main returns 0 when the stored flag matches the recomputed Sharpe."""
+    fake_report = {"stored_matches_recomputed": True}
+    monkeypatch.setattr(dpr, "build_report", lambda *a, **k: fake_report)
+    monkeypatch.setattr(dpr, "update_rolling_report", lambda *a, **k: False)
+    monkeypatch.setattr(dpr, "print_report", lambda *a, **k: None)
+    monkeypatch.setattr(sys, "argv", ["drift_persistence_report.py"])
+    assert dpr.main() == 0
+
+
+def test_main_returns_one_when_stored_mismatch(monkeypatch) -> None:
+    """main returns 1 when the stored flag does not match the recomputed Sharpe."""
+    fake_report = {"stored_matches_recomputed": False}
+    monkeypatch.setattr(dpr, "build_report", lambda *a, **k: fake_report)
+    monkeypatch.setattr(dpr, "update_rolling_report", lambda *a, **k: False)
+    monkeypatch.setattr(dpr, "print_report", lambda *a, **k: None)
+    monkeypatch.setattr(sys, "argv", ["drift_persistence_report.py"])
+    assert dpr.main() == 1
