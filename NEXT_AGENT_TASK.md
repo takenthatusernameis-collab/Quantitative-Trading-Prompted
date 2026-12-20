@@ -953,3 +953,28 @@ Research/backtesting only. No live trading, no secrets, no new dependencies/serv
 - Fresh read-only verification (all EXIT=0, re-derived from the live repo): `pre_gate_check.sh GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40…` → EXIT=0 `PRE-GATE OK`, now=1797784471 (2026-12-20T16:34:31Z), T-105929s (~29.4h), `GATE_REACHABLE=0` (cutoff 2026-12-20T22:18:28Z); `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_EXIT=0; `research/drift_invariant_check.py` → sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0; focused pytest (`tests/test_post_gate_orchestrator.py` + `tests/test_candidate_shortlist_934.py` + `tests/test_data_cost_inventory_002.py`) → **115 passed** in 94.08s, EXIT=0 (prior full 11-file gate suite recorded 320 passed in 211.56s this session).
 - After all checks: `git status --porcelain` empty; `git status --porcelain -- data/raw` empty; state sha unchanged; no gate artifacts; no mutating extend; no bridge; no manual commit (controller checkpoints). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change this session.
 - Unresolved/limits: Monday gate 1797890400 ~29.5h away, beyond this session's cutoff; the real Monday 494 extend/digest/handoff and attested>=3 are NOT claimed verified — pending the gate. The 20261219 FAILED handoff remains historically correct (Saturday no-op). No code defect; baseline clean. No additional bounded mutating task available before the gate.
+
+---
+
+## Correction — 2026-12-20 (corrective invocation 1, this session) — add lagged_volatility regression coverage to riskparity_001_eval test suite
+
+Problem: prior corrective invocation (session 5) ran pre_gate_check.sh, drift_invariant_check.py, ruff check, and focused pytest — all green — but wrote only to gitignored `.kilo-runtime/worker-disposition.json` and made no durable tracked-file change ("successful invocation produced no durable project changes"). Repeating that verification-only/no-op approach is the failed pattern. The mutating gate (2026-12-21T22:00:00Z) is ~29h away and unreachable in-session, so the mutating extend 493→494 cannot run and no bridge is running.
+
+Independently, `research/riskparity_001_eval.py` (Cycle 930 pre-registered hypothesis evaluation) has `test_riskparity_001_evaluation.py` covering `capped_normalise`, `backtest_sharpe`, `correlation`, `fmt`, and pinned constants — but `lagged_volatility`, the core volatility estimator whose lagged design prevents the Cycle-926 same-session volatility defect, has zero test coverage.
+
+Change (test-only, durable tracked-file edit): added 4 synthetic regression tests for `lagged_volatility` to `tests/test_riskparity_001_evaluation.py` (+31 lines):
+- closed-form match against `close.pct_change().rolling(lookback).std(ddof=1).shift(1)`
+- initial NaN padding (indices 0-5 NaN, valid from index 6 for lookback=5)
+- lag property: the current session's return never enters the current session's vol
+- zero vol on constant return series
+
+Synthetic data only; no state read/write, no `data/raw`, no network. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change beyond the test file itself. No mutating extend attempted; no bridge; no manual commit (controller checkpoints).
+
+Verification (all EXIT=0):
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_riskparity_001_evaluation.py` → **21 passed** (17 baseline + 4 new), PYTEST_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_riskparity_001_evaluation.py` → **189 passed, 1 skipped**, PYTEST_EXIT=0 (28.96s)
+- `/tmp/kilo-venv/bin/ruff check tests/test_riskparity_001_evaluation.py src scripts` → All checks passed!, RUFF_EXIT=0
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-102050s, `GATE_REACHABLE=0`, PRE_GATE_EXIT=0
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0
+
+Authoritative next task (unchanged): at/after 2026-12-21T22:00:00Z, first check whether a bridge already ran (state sha → 494 / last_run 2026-12-21 means extended; `provider_digest_20261221.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` `Status: OK`). If none, `/tmp/kilo-venv` already exists with all packages, run focused pytest (`tests/test_post_gate_orchestrator.py` 70 plus `tests/test_candidate_shortlist_934.py` 23), then exactly one full `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (no `--read-only`/`--force`/second bridge), then apply acceptance criteria 1–9. If cmd2 reports `sessions extended: 0` (Monday bar not finalized), do not force — record no-op/blocked and await/retry; on provider quota/signup error, restore quota rather than editing the repo.

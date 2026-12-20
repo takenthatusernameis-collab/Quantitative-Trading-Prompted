@@ -12,6 +12,9 @@ only:
   fail-closed on non-finite and zero-sum input;
 - ``backtest_sharpe`` closed form, NaN for <2 observations, 0.0 for zero vol;
 - ``correlation`` closed form, NaN for <3 joined points;
+- ``lagged_volatility`` trailing std with ddof=1 shifted by one session,
+  initial NaN padding, lag property (current return never enters current vol),
+  zero-vol on constant series;
 - ``fmt`` formatting including None/nan;
 - the pinned constants the published numbers depend on.
 
@@ -116,6 +119,37 @@ def test_correlation_nan_for_fewer_than_three() -> None:
     a = pd.Series([0.01, 0.02])
     b = pd.Series([0.02, 0.04])
     assert math.isnan(rpe.correlation(a, b))
+
+
+# --- lagged_volatility ---
+
+def test_lagged_volatility_matches_closed_form() -> None:
+    close = pd.DataFrame({"A": [100.0, 101.0, 102.0, 103.0, 104.0, 105.0, 106.0]})
+    expected = close.pct_change().rolling(3).std(ddof=1).shift(1)
+    pd.testing.assert_frame_equal(rpe.lagged_volatility(close, lookback=3), expected)
+
+
+def test_lagged_volatility_initial_nan() -> None:
+    close = pd.DataFrame({"A": [100.0 + i for i in range(10)]})
+    vol = rpe.lagged_volatility(close, lookback=5)
+    # pct_change NaN at index 0 + rolling(5).std min_periods=5 + shift(1)
+    # → NaN at indices 0-5, valid from index 6.
+    assert vol["A"].iloc[:6].isna().all()
+    assert not vol["A"].iloc[6:].isna().any()
+
+
+def test_lagged_volatility_lag_property() -> None:
+    close = pd.DataFrame({"A": [100.0, 100.0, 100.0, 100.0, 100.0, 1000.0]})
+    vol = rpe.lagged_volatility(close, lookback=3)
+    # The spike return at index 5 must not enter vol at index 5 (shifted lag).
+    assert vol["A"].iloc[5] == vol["A"].iloc[4]
+
+
+def test_lagged_volatility_constant_returns_zero_vol() -> None:
+    close = pd.DataFrame({"A": [100.0] * 20})
+    vol = rpe.lagged_volatility(close, lookback=5)
+    # NaN at indices 0-5 (pct_change NaN + rolling + shift), 0.0 from index 6.
+    assert (vol["A"].iloc[6:] == 0.0).all()
 
 
 # --- fmt ---

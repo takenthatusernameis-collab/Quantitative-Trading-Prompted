@@ -6202,3 +6202,48 @@ Next distinct investigation: at/after 2026-12-21T22:00:00Z in a new session, run
 Files changed: `tests/test_riskparity_001_evaluation.py` (pre-existing working-tree modification, verified sound), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 1 (2026-12-20, this cycle) — add lagged_volatility regression coverage to riskparity_001_eval test suite; gate temporally unreachable
+
+Date: 2026-12-20T17:4xZ (corrective invocation 1, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z) — NOT RELEASED, GATE_REACHABLE=0
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18, NAV 131189.64902767597)
+
+## Problem
+
+Prior corrective invocation (session 5, kilo-session-5.log) ran pre_gate_check.sh, drift_invariant_check.py, ruff check, and focused pytest — all green — but wrote only to gitignored `.kilo-runtime/worker-disposition.json` and made no durable tracked-file change ("successful invocation produced no durable project changes"). Repeating that verification-only/no-op approach is the failed pattern. The mutating gate (2026-12-21T22:00:00Z) is ~29h away and unreachable in-session, so the mutating extend 493→494 cannot run and no bridge is running. No repo change is required or possible to resolve the temporal blocker.
+
+Independently, `research/riskparity_001_eval.py` (Cycle 930 pre-registered hypothesis evaluation) has `test_riskparity_001_evaluation.py` covering `capped_normalise`, `backtest_sharpe`, `correlation`, `fmt`, and pinned constants — but `lagged_volatility`, the core volatility estimator whose lagged design prevents the Cycle-926 same-session volatility defect, has zero test coverage. A regression in its shift/rolling logic could silently change the published numbers.
+
+## Correction (smallest justified, materially different)
+
+Did not repeat the verification-only/no-op and did not attempt any mutating extend (gate unreleased). Added 4 synthetic regression tests for `lagged_volatility` to `tests/test_riskparity_001_evaluation.py`:
+- closed-form match against `close.pct_change().rolling(lookback).std(ddof=1).shift(1)`
+- initial NaN padding (indices 0-5 NaN, valid from index 6 for lookback=5)
+- lag property: the current session's return never enters the current session's vol
+- zero vol on constant return series
+
+Synthetic data only; no state read/write, no `data/raw`, no network. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change beyond the test file itself. No mutating extend attempted; no bridge; no manual commit (controller checkpoints).
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `git status --porcelain` → ` M tests/test_riskparity_001_evaluation.py` (only modification; `git status --porcelain -- data/raw` empty)
+- `/tmp/kilo-venv/bin/python -m py_compile tests/test_riskparity_001_evaluation.py` → PY_COMPILE_OK
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_riskparity_001_evaluation.py` → **21 passed** (17 baseline + 4 new lagged_volatility), PYTEST_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_post_gate_handoff_consistency.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py tests/test_riskparity_001_evaluation.py` → **189 passed, 1 skipped**, PYTEST_EXIT=0 (28.96s)
+- `/tmp/kilo-venv/bin/ruff check tests/test_riskparity_001_evaluation.py src scripts` → All checks passed!, RUFF_EXIT=0
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-102050s, `GATE_REACHABLE=0`, PRE_GATE_EXIT=0; state sha matches `0ea58e40…`; `data/raw` clean; STOP — do not re-run the cycle.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, SUMMARY `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (matches baseline, 493 sessions)
+
+## Unresolved blocker (temporal; not a verification failure)
+
+Mutating gate 2026-12-21T22:00:00Z (epoch 1797890400) is unreachable in this session (T-102050s >> remaining budget; cutoff precedes gate). Extend 493→494, `provider_digest_20261221.json`, and a Status OK post-gate handoff are NOT claimed verified — pending the gate. Focused verification itself is green (all EXIT=0); the gate constraint does not fail verification. Model-provider auth is an external dependency, not a repository defect; no code change can resolve it.
+
+Next distinct investigation: at/after 2026-12-21T22:00:00Z in a new session, run `scripts/pre_gate_check.sh` (expect gate released), then `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40…` for extend 493→494, applying acceptance criteria 1–9 in NEXT_AGENT_TASK.md.
+
+Files changed: `tests/test_riskparity_001_evaluation.py` (+31 lines: 4 new lagged_volatility tests + docstring), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
