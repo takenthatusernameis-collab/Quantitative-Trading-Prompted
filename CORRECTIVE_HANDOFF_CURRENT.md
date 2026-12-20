@@ -6761,3 +6761,42 @@ At/after 2026-12-21T22:00:00Z in a new session (with provider quota available), 
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow changes; no manual commit; `data/raw` untouched.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation — closure of supervisor reviews 0010/0027/0031 and full read-only Monday re-validation (this session)
+
+Date: 2026-12-20T23:36Z (session 4 invocation 1)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z) — NOT RELEASED
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18, NAV 131189.64902767597)
+
+## Problem / context
+
+Supervisor reviews 0010 and 0027 required the statistics.py tz-aware cutoff fix (committed in 2a2e68e, checkpointed in afe1c9f) to be confirmed on the committed tree by a fresh dependent-module and gate-critical regression, plus state/data/raw cleanliness. Review-0031 then asked to continue toward the Monday execution at/after 2026-12-21T22:00:00Z. The full read-only Monday cycle had last been run at 16:50Z on an older HEAD (05c4dd2) before the statistics.py fix, so the committed pipeline had not been re-validated end-to-end. This session closes those open items and re-runs the full read-only Monday cycle at the current HEAD. No code change is warranted: the statistics.py tz_convert fix is already committed and the Monday gate is temporally unreachable this session.
+
+## Correction (smallest justified)
+
+No source/state/config/threshold/gate/cost/universe/workflow/data/raw change. The statistics.py tz_convert fix (`src/evaluation/statistics.py:232-238`) is committed in 2a2e68e; HEAD afe1c9f is a controller doc-only checkpoint on top. This session: (a) re-ran the supervisor-requested dependent-module and gate-critical suites at afe1c9f, (b) ran the broad guard suite, the forward-extension rehearsal and its regression, (c) re-ran the full read-only Monday cycle with `GATE_EPOCH=1797890400` and the correct 20261221 handoff filename, and (d) recorded the results in this durable section and in NEXT_AGENT_TASK.md. No mutating extend, no bridge, no gate artifacts; `data/raw` untouched.
+
+## Verification commands and outputs (all executed this session, EXIT=0)
+
+- Dependent-module regression (10 files: test_statistics, test_sharpe, test_promotion_feasibility_backtest, test_rebalance_schedule, test_liquidity_001_evaluation, test_bootstrap_seed_audit, test_plateau_analysis, test_eval_cryptofunding, test_go_no_go_evaluation, test_tsmomentum_sma175_promotion_gate_eval) → **228 passed in 189.90s**.
+- Full gate-critical 11-file suite → **321 passed in 211.90s**.
+- Broad guard/reproducibility suite (9 files: common-inception sample audit, handoff hygiene, post-gate handoff consistency, repo index integrity, path portability, provider digest, drift persistence report, artifact reconciliation, raw coverage) → **271 passed, 1 skipped in 51.44s**.
+- Enhanced forward extension rehearsal (`research/verify_forward_extension_path.py`) → PASS: target 2026-12-21, sessions_extended 1, state_writes 1, NAV 131189.64902767597 → 131258.71101476403, idempotent re-run target None / 0 / 0, digest session=2026-12-21 symbols=7 slice_rows=8505, canonical state hash and data/raw unchanged. (Synthetic +0.1% Monday bar; validates mechanics, not real Monday data.)
+- New rehearsal regression (`tests/test_verify_forward_extension_path_rehearsal.py`) → **12 passed in 13.38s**.
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_EXIT=0.
+- `research/drift_invariant_check.py` → `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- Full read-only Monday cycle with the committed fix: `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40… HANDOFF=/tmp/pre_gate_orchestrator_20261221_s4.md bash scripts/post_gate_orchestrator.sh --force --read-only` → **ORCH_EXIT=0 `cycle complete`**; cmd7c 43 passed, cmd8 ruff clean, cmd8b drift 493/9/9/0.5, cmd8c coverage OVERALL PASS attested=21, cmd8d reconciliation OVERALL PASS attested=0, /tmp handoff `Status: OK` (`Mode: pre-gate verification (extend withheld — gate not released)`).
+- `pre_gate_check.sh GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40…` → PRE-GATE OK now=1797809500 (2026-12-20T23:31:40Z), T-80900s remaining, `GATE_REACHABLE=0` (cutoff 2026-12-21T04:13:49Z precedes gate 2026-12-21T22:00:00Z by ~17.8h; remaining budget 16929s << T-to-gate 80900s), PRE_GATE_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (unchanged); `git status --porcelain` empty (including `data/raw`); no gate artifacts; no mutating extend; no bridge.
+
+## Durability / next step
+
+The committed tree at afe1c9f passes the dependent, gate-critical, broad, rehearsal and full read-only Monday cycle with the statistics.py fix; no open supervisor item remains. The real Monday 494 extend, `provider_digest_20261221.json`, the `Status: OK` post-gate handoff and attested>=3 are NOT claimed verified — pending the gate and a post-gate session with provider quota.
+
+At/after 2026-12-21T22:00:00Z in a new session (with provider quota available): (1) run `pre_gate_check.sh GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40…` expecting `GATE_REACHABLE=1` once released; (2) check whether a bridge already ran (state sha → 494 / last_run 2026-12-21, `provider_digest_20261221.json` present, `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` `Status: OK`) — if an OK handoff exists, stop, no second bridge; (3) if none, ensure `/tmp/kilo-venv` (recreate with the preflight recipe if absent), run focused pytest including `tests/test_post_gate_orchestrator.py` (70) and `tests/test_candidate_shortlist_934.py` (23), then run exactly one full `bash scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400` and `STATE_SHA256=0ea58e40…` and no `--read-only`/`--force`/second bridge; (4) apply the current-cycle acceptance criteria in NEXT_AGENT_TASK.md. If cmd2 reports `sessions extended: 0` (Monday bar not finalized), do NOT force — record no-op/blocked and await/retry. If a provider quota/signup error appears, restore provider quota rather than editing the repo.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section), `NEXT_AGENT_TASK.md` (fresh confirmation block). No source/state/config/threshold/gate/cost/universe/workflow/data/raw change; no manual commit (controller checkpoints); `data/raw` untouched.
+
+CORRECTIVE_VERIFICATION=PASS
