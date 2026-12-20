@@ -57,8 +57,11 @@ def block_bootstrap_sharpe(
         if s is not None:
             results.append(s)
     if len(results) < n_samples * 0.5:
-        results.extend([_safe_sharpe(arr, periods_per_year)] * (n_samples - len(results)))
-    return np.array(results) if results else np.array([0.0])
+        pad = _safe_sharpe(arr, periods_per_year)
+        if pad is None:
+            pad = 0.0
+        results.extend([pad] * (n_samples - len(results)))
+    return np.array(results, dtype=float) if results else np.array([0.0])
 
 
 def _safe_sharpe(sample: np.ndarray, periods_per_year: int = 252) -> float | None:
@@ -222,6 +225,12 @@ def _evaluate_config(
     wc = weights_a.diff().abs().sum(axis=1)
     net_ret = port_ret - wc * cost
 
+    # Align the split cutoffs to the returns index timezone so the comparison
+    # works for both tz-naive and tz-aware indices.
+    if net_ret.index.tz is not None:
+        train_end_dt = train_end_dt.tz_localize(net_ret.index.tz)
+        val_end_dt = val_end_dt.tz_localize(net_ret.index.tz)
+
     tr_mask = net_ret.index <= train_end_dt
     va_mask = (net_ret.index > train_end_dt) & (net_ret.index <= val_end_dt)
     te_mask = net_ret.index > val_end_dt
@@ -274,8 +283,8 @@ def parameter_perturbation(
                 perturbations.append((lb, sk, tf, "joint"))
 
     rows = []
-    train_end_dt = pd.Timestamp(train_end, tz="UTC")
-    val_end_dt = pd.Timestamp(val_end, tz="UTC")
+    train_end_dt = pd.Timestamp(train_end)
+    val_end_dt = pd.Timestamp(val_end)
 
     # Evaluate the baseline itself first. The perturbation set is only a
     # meaningful factorial design when the unperturbed reference point is
@@ -408,10 +417,14 @@ def _benjamini_hochberg(p_values: pd.Series, alpha: float = 0.05) -> pd.Series:
     thresholds = (np.arange(1, n + 1) / n) * alpha
     rejected_sorted = ranked <= thresholds
 
-    # Propagate rejections from the largest p-value downward
-    for i in range(n - 2, -1, -1):
-        if rejected_sorted[i]:
-            rejected_sorted[i + 1 :] = True
+    # Step-up (Benjamini-Hochberg): reject every hypothesis up to and
+    # including the largest rank whose p-value is at or below its threshold.
+    # Rejections propagate to smaller p-values, never to larger ones.
+    passing = np.nonzero(rejected_sorted)[0]
+    if passing.size:
+        rejected_sorted[: passing[-1] + 1] = True
+    else:
+        rejected_sorted[:] = False
 
     rejected = np.zeros(n, dtype=bool)
     rejected[order] = rejected_sorted
