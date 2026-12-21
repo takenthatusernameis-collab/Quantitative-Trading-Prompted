@@ -131,3 +131,68 @@ def test_sharpe_ratio_differs_from_backtest_scale_on_same_data() -> None:
     canonical = sh.sharpe_ratio(rets)
     backtest = sh.backtest_sharpe_ratio(rets)
     assert abs(canonical - backtest) > 1e-9
+
+
+def test_sharpe_ratio_periods_per_year_scales_annualisation() -> None:
+    rets = np.array([0.001, -0.0005, 0.002, 0.0, -0.001, 0.0015] * 40)
+    short = sh.sharpe_ratio(rets, periods_per_year=12)
+    long = sh.sharpe_ratio(rets, periods_per_year=252)
+    assert short != long
+    assert np.isfinite(short) and np.isfinite(long)
+
+
+def test_sharpe_ratio_nan_only_returns_zero() -> None:
+    assert sh.sharpe_ratio(np.array([np.nan, np.nan])) == 0.0
+
+
+def test_sharpe_ratio_infinite_vol_returns_zero() -> None:
+    assert sh.sharpe_ratio(np.array([1e200, -1e200])) == 0.0
+
+
+def test_sharpe_ratio_input_not_mutated() -> None:
+    rets = np.array([0.001, -0.0005, 0.002, np.nan, np.inf])
+    before = rets.copy()
+    sh.sharpe_ratio(rets)
+    assert bool(np.all((rets == before) | (np.isnan(rets) & np.isnan(before))))
+
+
+def test_sharpe_ratio_accepts_list_and_tuple() -> None:
+    data = [0.001, -0.0005, 0.002, 0.0, -0.001, 0.0015]
+    assert sh.sharpe_ratio(data) == sh.sharpe_ratio(tuple(data))
+    assert np.isfinite(sh.sharpe_ratio(data))
+
+
+def test_backtest_sharpe_ratio_growth_nonpositive_returns_zero() -> None:
+    assert sh.backtest_sharpe_ratio(np.array([-0.5, -1.5])) == 0.0
+
+
+def test_backtest_sharpe_ratio_periods_per_year_scales() -> None:
+    rets = np.array([0.001, -0.0005, 0.002, 0.0, -0.001, 0.0015] * 40)
+    short = sh.backtest_sharpe_ratio(rets, periods_per_year=12)
+    long = sh.backtest_sharpe_ratio(rets, periods_per_year=252)
+    assert short != long
+
+
+def test_backtest_sharpe_ratio_rf_annual_changes_result() -> None:
+    rets = np.array([0.001, -0.0005, 0.002, 0.0, -0.001, 0.0015] * 40)
+    low = sh.backtest_sharpe_ratio(rets, rf_annual=0.0)
+    high = sh.backtest_sharpe_ratio(rets, rf_annual=0.05)
+    assert low != high
+
+
+def test_backtest_sharpe_ratio_input_not_mutated() -> None:
+    rets = np.array([0.001, -0.0005, 0.002, np.nan])
+    before = rets.copy()
+    sh.backtest_sharpe_ratio(rets)
+    assert bool(np.all((rets == before) | (np.isnan(rets) & np.isnan(before))))
+
+
+def test_backtest_sharpe_ratio_accepts_list_and_tuple() -> None:
+    data = [0.001, -0.0005, 0.002, 0.0, -0.001, 0.0015]
+    assert sh.backtest_sharpe_ratio(data) == sh.backtest_sharpe_ratio(tuple(data))
+    assert np.isfinite(sh.backtest_sharpe_ratio(data))
+
+
+def test_clean_preserves_order_and_drops_nonfinite() -> None:
+    arr = sh._clean([np.inf, 2.0, np.nan, 1.0, -np.inf, 3.0])
+    np.testing.assert_array_equal(arr, np.array([2.0, 1.0, 3.0]))
