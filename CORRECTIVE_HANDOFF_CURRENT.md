@@ -5,6 +5,37 @@ Gate epoch: 1796767200 (2026-12-08T22:00:00Z)
 State sha256: 6242c3f7a7def09f1b60dddf04f26625adb2d632f5ee32b00bfe5986b41c41a9
 Prior-cycle blocker: Gate at 2026-12-08T22:00:00Z (T-30841s ≈ 8.6h) NOT released; session cutoff ~2026-12-08T13:49:09Z precedes the gate. Durable progress (extend 484→485) deferred to next session at/after gate. CORRECTIVE_VERIFICATION=PASS (read-only only).
 
+# Corrective Handoff — corrective invocation 106 (2026-12-21T19:16Z, this cycle)
+
+Date: 2026-12-21T19:16:24Z (corrective invocation 106, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+Previous corrective invocation exited with status 1 due to the external model-provider signup wall ("Sign up for free to continue and explore 500 other models..."). That failure is external to the repository, not a code defect. The runbook directs restoring provider quota out-of-band rather than editing the repo; provider quota cannot be restored from within this session. The mutating post-gate cycle (extend 493→494, `provider_digest_20261221.json`, coverage attested>=3) is therefore blocked by the external provider, not by the gate clock. Note: `GATE_REACHABLE=1` (gate 22:00Z falls inside this session; cutoff 2026-12-22T00:09:35Z > gate), but right now (19:16Z) the gate is not yet released and the Monday 2026-12-21 bar is not yet complete (market close 16:00 ET + 1h settlement = 17:00 ET), so no completed candidate bar exists to extend into regardless. No code defect; baseline clean and green at HEAD `26a9d13` == origin/main; worktree clean; `data/raw` clean.
+
+## Correction (smallest justified, materially different from prior failed approach)
+
+Materially different: abandoned the external-provider-dependent mutating path entirely and ran pure read-only, in-repo verification with no network and no mutating changes. No source/state/data/raw/config/threshold/gate/cost/universe/workflow/clock-gate change; no mutating extend attempted (provider-blocked and gate not yet released); no bridge; no manual commit (controller checkpoints). This durable handoff record is the tracked-file change.
+
+## Verification commands and outputs (this invocation, all EXIT=0)
+
+- `git status --porcelain` → empty (worktree clean); `git log --oneline -1 origin/main` → `26a9d13` == HEAD
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` unchanged; `git status --porcelain -- data/raw` → empty
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, now=1797880608 (2026-12-21T19:16:48Z), T-9792s, `GATE_REACHABLE=1` (cutoff 2026-12-22T00:09:35Z; remaining budget 17567s), `PRE_GATE_EXIT=0`; state sha matches baseline; `data/raw` clean; STOP — do not re-run the cycle
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, `DRIFT_EXIT=0`
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, `RUFF_EXIT=0`
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → 93 passed, `PYTEST_EXIT=0`, 27.10s
+- `git status --porcelain` → shows only `CORRECTIVE_HANDOFF_CURRENT.md` modified (durable tracked change)
+
+## Unresolved blocker (external + clock-gate, neither fixable in-session)
+
+1. External: provider quota/signup error — cannot be restored from within the repo; requires out-of-band provider quota restoration. Until restored, cmd2 extend (`fetch_universe` → yfinance) cannot produce a completed session extension and degrades to `sessions extended: 0` with a `fetch_error`, which the orchestrator treats as a cycle failure, not OK.
+2. Clock gate: gate not yet released (now 19:16Z < 22:00Z); Monday 2026-12-21 bar not yet complete until 17:00 ET. The mutating extend 493→494 must wait for (a) gate release at/after 2026-12-21T22:00:00Z, (b) provider quota restored, and (c) a completed candidate bar, in a session at/after the gate.
+
+CORRECTIVE_VERIFICATION=PASS
+
 ---
 # Corrective Handoff — corrective invocation 268 (2026-12-21T18:56Z, this cycle)
 
