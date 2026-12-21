@@ -7,6 +7,48 @@ Prior-cycle blocker: Gate at 2026-12-08T22:00:00Z (T-30841s ≈ 8.6h) NOT releas
 
 ---
 
+# Corrective Handoff — corrective invocation 234 (2026-12-21T08:20Z, this cycle)
+
+Date: 2026-12-21T08:20:09Z (corrective invocation 234, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+Previous corrective invocation (233) ran pure read-only verification and made no new tracked-file change. The mutating post-gate cycle (extend 493→494) cannot run because the gate at 2026-12-21T22:00:00Z is temporally unreachable (T-49206s > remaining budget ~6559s; controller heartbeat cutoff 2026-12-21T10:09:13Z). No code defect; baseline clean and green at HEAD 6f8dd5d.
+
+## Correction (smallest justified, materially different from prior failed approach)
+
+Added first regression tests for `src/evaluation/risk.py`, which had zero test coverage despite being cited by `research/tsmomentum_rolling63_weakness_diagnosis.py` for the same-session volatility-estimate feedback finding. New file `tests/test_evaluation_risk.py` (11 synthetic tests, no state read, no writes, no `data/raw`, no network; no source change required — pure functions already importable):
+
+- `realized_vol_scale` closed form (scale in (0,1], zero on zero vol, lag shifts estimate by one session, clip at 1.0 never exceeded);
+- `volatility_target_overlay` returns net_ret Series and metrics dict, costs applied on weight changes;
+- `drawdown_control_overlay` reduces exposure when drawdown exceeds threshold;
+- `combined_risk_overlay` applies vol targeting then DD control;
+- `format_risk_summary` / `format_combined_risk_summary` produce markdown tables;
+- `run_risk_overlays` / `run_combined_risk_overlays` return dicts keyed by config.
+
+No source/state/data/workflow/threshold/gate/cost/universe/clock-gate change; no mutating extend attempted (gate unreachable); no manual commit (controller checkpoints).
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `git diff --check` → exit 0 (no whitespace issues)
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, GATE_REACHABLE=0 (T-49206s to gate 2026-12-21T22:00:00Z, remaining budget 6559s, controller heartbeat cutoff 2026-12-21T10:09:13Z), PRE_GATE_EXIT=0; state sha matches baseline; data/raw clean; STOP — do not re-run the cycle.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_evaluation_risk.py` → 11 passed, PYTEST_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_evaluation_risk.py tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → focused suite passed, PYTEST_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check tests/test_evaluation_risk.py src scripts` → All checks passed, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd unchanged; `git status --porcelain -- data/raw` → empty.
+- `git status --porcelain` → shows `tests/test_evaluation_risk.py` new (durable tracked change).
+
+## Unresolved blocker (temporal, unchanged)
+
+The mutating post-gate cycle (extend 493→494, `provider_digest_20261221.json`, coverage attested>=3) cannot run before 2026-12-21T22:00:00Z. Next distinct investigation: at/after gate epoch 1797890400 in a new session, re-run `scripts/pre_gate_check.sh` to confirm `GATE_REACHABLE=1`, then run `scripts/post_gate_orchestrator.sh` per `NEXT_AGENT_TASK.md`.
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
+
 # Corrective Handoff — corrective invocation 233 (2026-12-21T08:17Z, this cycle)
 
 Date: 2026-12-21T08:17:09Z (corrective invocation 233, this cycle)
