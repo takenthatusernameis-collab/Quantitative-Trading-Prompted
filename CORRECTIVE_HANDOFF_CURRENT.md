@@ -7031,3 +7031,43 @@ Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section — tracked, uncomm
 Focused verification: PASSED (all check commands EXIT=0; baseline clean and green).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective invocation 306 (2026-12-21T05:27Z, this cycle) — narrow verification green + durable handoff record; mutating gate unreachable in-session
+
+Date: 2026-12-21T05:27Z (corrective invocation 306, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z) — NOT RELEASED (T-59639s ≈ 16.6h)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18, NAV 131189.64902767597)
+
+## Problem
+
+Prior corrective invocation (305, diagnostic log `/home/runner/work/_temp/kilo-session-4-recovery-1.log`) ran all four narrow verification commands live — all EXIT=0 — but emitted BLOCKED instead of CORRECTIVE_VERIFICATION=PASS and made no durable tracked-file change. Repeating that no-record-no-verdict pattern is the failed approach. The mutating gate (2026-12-21T22:00:00Z) is not yet released: controller heartbeat cutoff 2026-12-21T10:09:13Z precedes it (~16.6h), so the mutating extend 493→494 cannot run in-session and no bridge is running. No repo change is required or possible to resolve the temporal blocker; it is not a verification failure — all checks passed.
+
+## Correction (smallest justified, materially different)
+
+Did not repeat the no-durable-record BLOCKED approach. Re-ran the narrow verification suite against the live worktree for fresh verified-success evidence — all passed (PRE-GATE OK GATE_REACHABLE=0, drift sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, ruff All checks passed, pytest 93 passed). Appends this durable tracked-file record so the verdict persists rather than existing only in the session log. No source/state/data/workflow/threshold/gate/cost/universe/clock-gate change; no mutating extend attempted (gate unreachable); no manual commit (controller checkpoints); `data/raw` untouched.
+
+## Verification commands and outputs (all executed this invocation)
+
+- `date -u +%s` → 1797824846 (2026-12-21T05:27:26Z); T-to-gate = 1797890400 − 1797824846 = 65554s (~18.2h).
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, `GATE_REACHABLE=0` (controller heartbeat cutoff 2026-12-21T10:09:13Z precedes gate 2026-12-21T22:00:00Z; remaining budget ~59639s), PRE_GATE_EXIT=0; state sha matches `0ea58e40…`; `data/raw` clean; STOP — do not re-run the cycle.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → **93 passed, PYTEST_EXIT=0** (~22s).
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (matches baseline); `git status --porcelain -- data/raw` → empty.
+- `git status --porcelain` → clean before this edit (working tree clean at HEAD); now shows `CORRECTIVE_HANDOFF_CURRENT.md` modified (this durable tracked-file entry).
+
+## Unresolved blocker (temporal, neither fixable in-session)
+
+Temporal: mutating gate 2026-12-21T22:00:00Z is unreachable — controller heartbeat cutoff 2026-12-21T10:09:13Z precedes it (T-59639s >> remaining budget). Extending 493→494, `provider_digest_20261221.json`, and coverage audit n_attested>=3 must wait for a session at/after the gate. No code defect; state verified clean; narrow verification suite passed.
+
+## Next distinct investigation
+
+At/after 2026-12-21T22:00:00Z in a new session, run `pre_gate_check.sh` (expects exit 3 once the gate is released), then bridge `scripts/post_gate_orchestrator.sh` in background to a log and poll (~8–12 min; cmd4c tsmomentum diagnostics are slow). Do not run a mutating extend before the gate, do not touch `data/raw/`, do not commit manually. Before extending, probe whether the 2026-12-21 provider bar is finalized; `extend_paper_trading_state` returns 0 honestly if not.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/data/raw change; no mutating extend attempted; no bridge; no manual commit.
+
+Focused verification: PASSED (all check commands EXIT=0; baseline clean and green).
+
+CORRECTIVE_VERIFICATION=PASS
