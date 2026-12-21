@@ -1,3 +1,42 @@
+# Corrective Handoff — corrective invocation 4 (2026-12-21T22:18Z, this cycle)
+
+Date: 2026-12-21T22:18:36Z (corrective invocation 4, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z) — ALREADY RELEASED; cycle complete
+Next gate epoch: 1797976800 (2026-12-22T22:00:00Z) — not yet reached (T-85284s ≈ 23.7h; beyond session cutoff 2026-12-22T00:09:35Z)
+State sha256: 1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3 (494 sessions, last_run 2026-12-21, NAV 131189.64902767597)
+
+## Problem
+
+Previous corrective invocation (88, diagnostic at /home/runner/work/_temp/kilo-session-9-recovery-87.log) exited with status 1 due to the external model-provider signup wall ("Sign up for free to continue and explore 500 other models..."). That failure is external to the repository, not a code defect. Live state verification reveals the 2026-12-21 post-gate cycle (extend 493→494) is ALREADY COMPLETE: state sha advanced 0ea58e40… → 1ebbebb6… (493→494 sessions, last_run 2026-12-21), `provider_digest_20261221.json` present at data/processed/paper_trading/, `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` Status OK Mode full cycle (extend included), generated 2026-12-21T22:05:36Z, HEAD `11add54` == origin/main, worktree clean, `data/raw` clean. No bridge/orchestrator processes remain. No code defect; baseline clean and green.
+
+## Correction (smallest justified, materially different from prior failed approach)
+
+Materially different: abandoned the provider-dependent mutating path that failed (attempting extend/fetch against the signup-walled provider). Instead confirmed cycle completion via live, in-repo state verification (state sha, digest artifact, post-gate handoff) and ran the narrow read-only verification suite against the post-cycle state. No source/state/data/raw/config/threshold/gate/cost/universe/workflow/clock-gate change; no mutating extend attempted (next gate not yet released); no bridge; no manual commit (controller checkpoints). This durable handoff record is the tracked-file change.
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `git status --porcelain` → empty (worktree clean); HEAD `11add54` == origin/main
+- `sha256sum data/processed/paper_trading_state.yaml` → `1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3` (494 sessions, last_run 2026-12-21); `git status --porcelain -- data/raw` → empty
+- `ls data/processed/paper_trading/provider_digest_20261221.json` → present (1044 bytes, 2026-12-21 22:00)
+- `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` → Status: OK, Mode: full cycle (extend included), runs=494, last_run=2026-12-21
+- `GATE_EPOCH=1797976800 STATE_SHA256=1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3 bash scripts/pre_gate_check.sh` → PRE-GATE OK, now=1797891516 (2026-12-21T22:18:36Z), T-85284s to gate 2026-12-22T22:00:00Z, `GATE_REACHABLE=0` (cutoff 2026-12-22T00:09:35Z; remaining budget 6659s), PRE_GATE_EXIT=0; state sha matches; data/raw clean; STOP — do not re-run the cycle
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=494 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → **93 passed**, PYTEST_EXIT=0, 26.62s
+
+## Unresolved blocker (temporal, unchanged)
+
+The next mutating post-gate cycle (extend 494→495, `provider_digest_20261222.json`, coverage attested>=3) cannot run before 2026-12-22T22:00:00Z (~23.7h away, beyond this session's cutoff). At/after gate epoch 1797976800, check whether a bridge already ran (state sha → 495 / last_run 2026-12-22; `provider_digest_20261222.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261222.md` `Status: OK` and `Mode: full cycle (extend included)`). If none, run `pre_gate_check.sh` (expect `GATE_REACHABLE=1` once released), then run `scripts/post_gate_orchestrator.sh GATE_EPOCH=1797976800 STATE_SHA256=1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3` per `NEXT_AGENT_TASK.md`. If cmd2 reports `sessions extended: 0` (Tuesday bar not finalized) — record no-op/blocked and await/retry. If a provider quota/signup error appears, restore provider quota rather than editing the repo.
+
+## Next distinct investigation
+
+At/after 2026-12-22T22:00:00Z (or on wakeup), poll for bridge completion, then verify state sha → 495, `provider_digest_20261222.json` present, `CORRECTIVE_HANDOFF_POSTGATE_20261222.md` `Status: OK`/`Mode: full cycle (extend included)`, drift sessions=495, coverage attested>=3.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this durable entry). No source/state/data/raw/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no duplicate bridge; no manual commit.
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
 # Corrective Handoff — corrective invocation 3 (2026-12-21T20:17Z, this cycle)
 
 Date: 2026-12-21T20:17:10Z (corrective invocation 3, this cycle)
