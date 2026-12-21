@@ -6,6 +6,38 @@ State sha256: 6242c3f7a7def09f1b60dddf04f26625adb2d632f5ee32b00bfe5986b41c41a9
 Prior-cycle blocker: Gate at 2026-12-08T22:00:00Z (T-30841s ≈ 8.6h) NOT released; session cutoff ~2026-12-08T13:49:09Z precedes the gate. Durable progress (extend 484→485) deferred to next session at/after gate. CORRECTIVE_VERIFICATION=PASS (read-only only).
 
 ---
+# Corrective Handoff — corrective invocation 268 (2026-12-21T18:56Z, this cycle)
+
+Date: 2026-12-21T18:56:34Z (corrective invocation 268, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+Previous corrective invocation (session 2, /home/runner/work/_temp/kilo-session-2.log) ran read-only pre-gate verification (all EXIT=0) and launched two `post_gate_orchestrator.sh --wait-until-gate` background processes (pid 3773 started 18:18Z, pid 20671 started 18:52Z, both waiting for gate release) but made no durable tracked-file change (`git status --porcelain` empty). The mutating post-gate cycle (extend 493→494) cannot run before gate release at 22:00Z.
+
+## Correction (smallest justified, durable handoff record)
+
+This invocation confirms the live worktree is clean and baseline-healthy, and records that verdict as a durable tracked-file edit in CORRECTIVE_HANDOFF_CURRENT.md. No source/state/data/raw/config/threshold/gate/cost/universe/workflow/clock-gate change; no mutating extend attempted (gate not yet released); no bridge started by this session (two existing bridges already waiting); no manual commit (controller checkpoints). Materially different from the prior invocation: GATE_REACHABLE=1 confirmed live (gate falls within session budget, cutoff 2026-12-22T00:09:35Z > gate 22:00Z); verification is re-derived live rather than assumed from the diagnostic record.
+
+## Verification commands and outputs (this invocation, all EXIT=0)
+
+- `git diff --check` → exit 0 (no whitespace issues; worktree clean)
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, now=1797879394 (2026-12-21T18:56:34Z), T-11006s, GATE_REACHABLE=1 (cutoff 2026-12-22T00:09:35Z; remaining budget 18781s), PRE_GATE_EXIT=0; state sha matches baseline; data/raw clean; STOP — do not re-run the cycle
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → 93 passed, PYTEST_EXIT=0, 29.58s
+- `sha256sum data/processed/paper_trading_state.yaml` → 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd unchanged; `git status --porcelain -- data/raw` → empty
+- `git status --porcelain` → shows only CORRECTIVE_HANDOFF_CURRENT.md modified (durable tracked change)
+- `ps` → two `post_gate_orchestrator.sh --wait-until-gate` processes running (pid 3773 since 18:18Z, pid 20671 since 18:52Z), both waiting for gate; log at /tmp/orch_20261221.log shows continuous "still waiting for gate" through 18:54:07Z
+
+## Unresolved blocker (temporal, unchanged)
+
+The mutating post-gate cycle (extend 493→494, `provider_digest_20261221.json`, coverage attested>=3) cannot run before 2026-12-21T22:00:00Z. Two bridge processes are already waiting; do not start a third. At/after gate epoch 1797890400, check whether a bridge already ran the cycle (state sha → 494 / last_run 2026-12-21; `provider_digest_20261221.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` `Status: OK` and `Mode: full cycle (extend included)`). If none ran, run `pre_gate_check.sh` (expect GATE_REACHABLE=1), then run `scripts/post_gate_orchestrator.sh` per NEXT_AGENT_TASK.md acceptance criteria. If cmd reports `sessions extended: 0` (Monday bar not finalized) — record no-op/blocked and await/retry.
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
 
 # Corrective Handoff — corrective invocation 236 (2026-12-21T11:20Z, this cycle)
 
