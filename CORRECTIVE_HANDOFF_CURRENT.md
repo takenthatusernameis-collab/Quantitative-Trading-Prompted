@@ -1,3 +1,39 @@
+# Corrective Handoff — corrective invocation 2 (2026-12-21T20:05Z, this cycle)
+
+Date: 2026-12-21T20:05:24Z (corrective invocation 2, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+Previous corrective invocation (this cycle, invocation 1) exited with status 1 due to the external model-provider key limit (OpenRouter daily quota exceeded, resets 2026-12-22T00:00:00Z). That failure is external to the repository, not a code defect. Materially different from all prior invocations in this cycle: `GATE_REACHABLE=1` now (gate 22:00:00Z falls inside this session's budget; cutoff 2026-12-22T00:09:35Z > gate). The mutating post-gate cycle (extend 493→494) can now be attempted via `post_gate_orchestrator.sh --wait-until-gate` instead of read-only-only verification. The Monday 2026-12-21 bar completes at market close 16:00 ET + 1h settlement = 17:00 ET = 22:00 UTC, i.e. at gate time, so the extend may honestly report `sessions extended: 0` if the provider bar is not yet finalized in yfinance.
+
+## Correction (smallest justified, materially different from prior failed approach)
+
+Materially different: abandoned read-only-only verification (the approach used by every prior invocation this cycle, all GATE_REACHABLE=0) and initiated the actual post-gate mutating cycle. Ran narrow read-only verification (all EXIT=0), then started `scripts/post_gate_orchestrator.sh GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40... --wait-until-gate` as a tracked background process (pid 71789, id bgp_29a34b4b6002EHwdM2RD6IBrX5) that waits for gate release at 22:00:00Z then runs the full cycle (cmds 1-8) and writes durable handoff `CORRECTIVE_HANDOFF_POSTGATE_20261221.md`. No source/state/data/raw/config/threshold/gate/cost/universe/clock-gate change made yet; the mutating extend is gated on clock release and will only run at/after 22:00:00Z. No manual commit (controller checkpoints). The OpenRouter key limit does not affect the orchestrator (pure bash + yfinance/pandas, no LLM calls).
+
+## Verification commands and outputs (this invocation, all EXIT=0)
+
+- `git status --porcelain` → empty (worktree clean at entry); HEAD == origin/main
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, now=1797883230 (2026-12-21T20:00:30Z), T-7170s, `GATE_REACHABLE=1` (cutoff 2026-12-22T00:09:35Z; remaining budget 14945s), PRE_GATE_EXIT=0; state sha matches baseline; data/raw clean
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → 93 passed, PYTEST_EXIT=0, 27.70s
+- `sha256sum data/processed/paper_trading_state.yaml` → 0ea58e40... unchanged; `git status --porcelain -- data/raw` → empty
+- Background process started: `scripts/post_gate_orchestrator.sh --wait-until-gate` (pid 71789, id bgp_29a34b4b6002EHwdM2RD6IBrX5), waiting for gate release at 2026-12-21T22:00:00Z
+
+## Unresolved blocker (temporal + external, not a code defect)
+
+1. Temporal: gate not yet released (now 20:05Z < 22:00Z). The background orchestrator waits for gate release; once released, cmd2 extend runs. If cmd2 reports `sessions extended: 0` (Monday bar not yet finalized in yfinance at gate time), record no-op/blocked and await/retry — do not force.
+2. External: OpenRouter daily key limit exceeded until 2026-12-22T00:00:00Z — cannot be restored from within the repo; does not affect the orchestrator (no LLM dependency) but blocks any LLM-dependent work until reset.
+
+## Next distinct investigation
+
+Monitor background process bgp_29a34b4b6002EHwdM2RD6IBrX5 after gate release at 2026-12-21T22:00:00Z. If cycle completes with state sha → 494 / last_run 2026-12-21 and `provider_digest_20261221.json` present, verify `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` `Status: OK` and `Mode: full cycle (extend included)`, then run drift check (expect sessions=494) and coverage audit (attested>=3). If cmd2 reports `sessions extended: 0`, record blocked and retry at/after gate in a later session once the bar is finalized.
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
 # Corrective Handoff (Cycle 1188)
 
 Date: 2026-12-08T13:27:46Z (corrective invocation 4, prior cycle)
