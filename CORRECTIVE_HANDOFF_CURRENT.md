@@ -7667,3 +7667,78 @@ The mutating post-gate cycle (extend 493→494, `provider_digest_20261221.json`,
 Focused verification: PASSED (all check commands EXIT=0; baseline clean and green; no tracked-file change; read-only only).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective Handoff — corrective invocation 2 (2026-12-21T12:24Z, this cycle)
+
+Date: 2026-12-21T12:24:13Z (corrective invocation 2, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+This corrective invocation (per /home/runner/work/_temp/kilo-session-11-recovery-1.log) found the prior invocation (267, 2026-12-21T12:12Z) had already exhausted all safe read-only verification with no durable tracked-file change. Baseline clean and green at HEAD dd3eebd.
+
+## Correction (smallest justified — none available)
+
+No code defect, no test gap, no uncovered module (backtest/engine tested in 6 files; simulation/engine tested in 3 files; momentum covered by test_momentum.py committed at f8d8d18). No source/state/data/raw/config/threshold/gate/cost/universe/workflow/clock-gate change; no mutating extend attempted (gate unreachable); no bridge; no manual commit. Materially different from prior approaches: confirmed via fuller evidence (fast non-network pytest subset, exit 0; indirect coverage grep for both engine modules) that no correction exists rather than assuming one.
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `git status --porcelain` → empty (worktree clean)
+- `git ls-files tests/test_momentum.py` → tracked, committed at f8d8d18
+- Indirect coverage grep: `src/backtest/engine.py` in 6 test files; `src/simulation/engine.py` in 3 test files → both covered
+- `timeout 100 python -m pytest tests/test_drift.py tests/test_sharpe.py tests/test_statistics.py tests/test_rolling_63d_attribution.py tests/test_evaluation_risk.py tests/test_evaluation_benchmark.py tests/test_momentum.py tests/test_rebalance_schedule.py tests/test_cost_gate_break_even_audit.py tests/test_data_cost_inventory_001.py -q` → all passed, EXIT=0 (~100 tests)
+- `ruff check src scripts` → All checks passed, EXIT=0
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, now=1797855879 (2026-12-21T12:24:39Z), T-34521s, GATE_REACHABLE=0 (controller heartbeat cutoff 2026-12-21T16:04:33Z; remaining budget 13194s << T-to-gate 34521s), PRE_GATE_EXIT=0
+- `research/drift_invariant_check.py` → OK ×3, sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0
+
+## Unresolved blocker (temporal, cannot be resolved in-session)
+
+The mutating post-gate cycle (extend 493→494, provider_digest_20261221.json, coverage attested>=3) cannot run before gate 2026-12-21T22:00:00Z. Controller heartbeat cutoff (~16:04:33Z) precedes the gate by ~3.5h; T-to-gate is ~9.6h. No safe in-repo correction exists — all verification passes, baseline clean and green.
+
+## Next distinct investigation
+
+At/after 2026-12-21T22:00:00Z in a new session: confirm `GATE_REACHABLE=1` via `pre_gate_check.sh`, check whether a bridge already ran (state sha → 494 / last_run 2026-12-21; `provider_digest_20261221.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` `Status: OK`); if none, ensure `/tmp/kilo-venv`, run focused pytest (`tests/test_post_gate_orchestrator.py` + `tests/test_candidate_shortlist_934.py`), then exactly one full `scripts/post_gate_orchestrator.sh GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` with no `--read-only`/`--force`/second bridge, then apply current-cycle acceptance criteria.
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective Handoff — corrective invocation 200 (2026-12-21T13:09:59Z, this cycle)
+
+Date: 2026-12-21T13:09:59Z (corrective invocation 200, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+Previous corrective invocation exited with status 1 due to an external model-provider signup error ("Sign up for free to continue and explore 500 other models...") recorded at /home/runner/work/_temp/kilo-session-11-recovery-199.log. That failure is external to the repository, not a code defect. No repository change is required or possible to resolve it. The mutating post-gate cycle (extend 493→494) cannot run because the gate at 2026-12-21T22:00:00Z is temporally unreachable (T-31676s > remaining budget ~10349s; controller heartbeat cutoff 2026-12-21T16:04:33Z precedes gate). No code defect; baseline clean and green at HEAD dd3eebd.
+
+## Correction (smallest justified, materially different from prior failed approach)
+
+Materially different: abandoned the external-provider dependency entirely (the approach that failed in the prior invocation) and ran pure read-only, in-repo verification with no network and no mutating changes. The untracked regression test `tests/test_backtest_engine_periods.py` (8 tests) provides first direct coverage for `src/backtest/engine.py::split_periods` and `format_metrics_table`, previously covered only indirectly through backtest/simulation integration tests. Pure pandas/numpy/synthetic data — no network, no file I/O, no state read, no writes, fully deterministic. Pins:
+
+- `split_periods` boundary inclusivity, ordered non-overlapping partition, empty periods retaining all keys, custom boundaries, no input mutation, weights sliced with matching index;
+- `format_metrics_table` empty-period placeholder rows and float/string profit-factor formatting.
+
+No source/state/data/raw/config/threshold/gate/cost/universe/workflow/clock-gate change; no mutating extend attempted (gate unreachable); no bridge; no manual commit (controller checkpoints). `tests/test_backtest_engine_periods.py` is present but untracked (durable in worktree, pending controller checkpoint).
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `git diff --check` → exit 0 (no whitespace issues)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_backtest_engine_periods.py` → **8 passed**, PYTEST_EXIT=0, 0.46s
+- `/tmp/kilo-venv/bin/ruff check tests/test_backtest_engine_periods.py src scripts` → All checks passed, RUFF_EXIT=0
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, now=1797858724 (2026-12-21T13:12:04Z), T-31676s, GATE_REACHABLE=0 (controller heartbeat cutoff 2026-12-21T16:04:33Z; remaining budget 10349s << T-to-gate 31676s), PRE_GATE_EXIT=0; state sha matches baseline; data/raw clean; STOP — do not re-run the cycle
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0
+- `git status --porcelain` → shows ` M CORRECTIVE_HANDOFF_CURRENT.md` and `?? tests/test_backtest_engine_periods.py`; `git status --porcelain -- data/raw` → empty
+
+## Unresolved blocker (temporal + external, neither fixable in-session)
+
+1. External: provider quota/signup error — cannot be restored from within the repo; requires out-of-band provider quota restoration.
+2. Temporal: mutating gate 2026-12-21T22:00:00Z is unreachable — controller heartbeat cutoff 2026-12-21T16:04:33Z precedes it. Extending 493→494, `provider_digest_20261221.json`, and coverage audit n_attested>=3 must wait for a session at/after the gate.
+
+No code defect; baseline clean and green. Read-only verification PASSED.
+
+CORRECTIVE_VERIFICATION=PASS
