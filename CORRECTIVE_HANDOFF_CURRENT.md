@@ -1,3 +1,40 @@
+# Corrective Handoff — corrective invocation 3 (2026-12-21T20:17Z, this cycle)
+
+Date: 2026-12-21T20:17:10Z (corrective invocation 3, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+Previous corrective invocation (per /home/runner/work/_temp/kilo-session-7.log) ran read-only pre-gate verification (all EXIT=0), confirmed two `post_gate_orchestrator.sh --wait-until-gate` bridges already waiting (pids 3758/3773 since 18:18Z, pids 20656/20671 since 18:52Z), updated the gitignored runtime disposition file, and scheduled a wakeup — but made no durable tracked-file change (`git status --porcelain` empty). The mutating post-gate cycle (extend 493→494) cannot run before gate release at 22:00Z. No code defect; baseline clean and green at HEAD 307f653 == origin/main; worktree clean; `data/raw` clean.
+
+## Correction (smallest justified, durable handoff record)
+
+Re-derived the full narrow verification suite against the live worktree (not assumed from the diagnostic record) and recorded this verdict as a durable tracked-file edit in CORRECTIVE_HANDOFF_CURRENT.md. No source/state/data/raw/config/threshold/gate/cost/universe/workflow/clock-gate change; no mutating extend attempted (gate not yet released); no bridge started by this session (two existing bridges already waiting — do not start a third); no manual commit (controller checkpoints). Materially different from the prior invocation: verification is re-derived live with exact command outputs rather than referenced from the log, and the verdict is persisted as a tracked-file change.
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `git status --porcelain` → empty (worktree clean); HEAD `307f653` == origin/main
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, now=1797884224 (2026-12-21T20:17:04Z), T-6176s to gate 2026-12-21T22:00:00Z; state sha matches `0ea58e40…`; data/raw clean; STOP — do not re-run the cycle; `GATE_REACHABLE=1` (cutoff 2026-12-22T00:09:35Z; remaining budget 13951s; gate falls within this session), PRE_GATE_EXIT=0
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → **93 passed**, PYTEST_EXIT=0, 26.87s
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` unchanged; `git status --porcelain -- data/raw` → empty
+- `ps aux | grep post_gate` → two `post_gate_orchestrator.sh --wait-until-gate` bridge pairs running (pids 3758/3773 since 18:18Z, pids 20656/20671 since 18:52Z), logging `still waiting for gate` to `/tmp/orch_20261221.log` through 20:17:08Z; `/tmp/kilo-venv/bin/python` present; wakeup scheduled for ~22:12Z
+
+## Unresolved blocker (temporal, unchanged)
+
+The mutating post-gate cycle (extend 493→494, `provider_digest_20261221.json`, coverage attested>=3) cannot run before 2026-12-21T22:00:00Z (~1h43m from now). Two bridge processes are already waiting; do not start a third. At/after gate epoch 1797890400, check whether a bridge already ran the cycle (state sha → 494 / last_run 2026-12-21; `provider_digest_20261221.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` `Status: OK` and `Mode: full cycle (extend included)`). If none ran, run `pre_gate_check.sh` (expect `GATE_REACHABLE=1`), then run `scripts/post_gate_orchestrator.sh` per `NEXT_AGENT_TASK.md`. If cmd2 reports `sessions extended: 0` (Monday bar not finalized) — record no-op/blocked and await/retry.
+
+## Next distinct investigation
+
+At/after 2026-12-21T22:00:00Z (or on wakeup at ~22:12Z), poll `/tmp/orch_20261221.log` for bridge completion, then verify state sha → 494, `provider_digest_20261221.json` present, `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` `Status: OK`/`Mode: full cycle (extend included)`, drift sessions=494, coverage attested>=3.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this durable entry). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no duplicate bridge; no manual commit.
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
 # Corrective Handoff — corrective invocation 2 (2026-12-21T20:05Z, this cycle)
 
 Date: 2026-12-21T20:05:24Z (corrective invocation 2, this cycle)
