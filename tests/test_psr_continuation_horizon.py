@@ -241,12 +241,17 @@ def test_compute_psr_different_seed_diverges() -> None:
     )
 
 
-def test_compute_psr_constant_series_raises() -> None:
-    # Characterization (zero dispersion): the bootstrap path fails rather
-    # than returning a degenerate PSR, same as ``psr_feasibility``'s delegatee.
+def test_compute_psr_constant_series_degenerate_returns_zero_psr() -> None:
+    # Characterization (zero dispersion): block_bootstrap_sharpe pads degenerate
+    # resamples with 0.0 and compute_psr returns an explicit degenerate
+    # zero-PSR dict (sharpe_se == 0, psr == 0) rather than raising, per
+    # src/evaluation/statistics.py.
     constant = pd.Series(np.full(252, 0.001))
-    with pytest.raises(TypeError):
-        horizon.compute_psr(constant, **_psr_kwargs())
+    res = horizon.compute_psr(constant, **_psr_kwargs())
+    assert res["sharpe_se"] == 0.0
+    assert res["psr_normal"] == 0.0
+    assert res["psr_empirical"] == 0.0
+    assert len(res["bootstrap_sharpes"]) == horizon.BOOTSTRAP_SAMPLES
 
 
 def test_extension_mean_moves_toward_future_return() -> None:

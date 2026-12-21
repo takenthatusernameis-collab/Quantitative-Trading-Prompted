@@ -281,17 +281,18 @@ def test_main_singleton_state_zero_std_required_mean_zero(
     assert "=== End ===" in out
 
 
-def test_main_constant_series_psr_error_is_caught(
+def test_main_constant_series_degenerate_psr_is_reported(
     tmp_path, monkeypatch, capsys
 ) -> None:
-    # Characterization: compute_psr raises on a zero-dispersion series
-    # (MovingBlockBootstrap yields only degenerate resamples); main's
-    # try/except must still print the banner and the End marker.
+    # Characterization: compute_psr returns a degenerate zero-PSR result for a
+    # zero-dispersion series (the bootstrap pads degenerate resamples), so
+    # main prints the PSR line with zeros and the End marker instead of an
+    # exception (src/evaluation/statistics.py; research/psr_feasibility.py).
     state_path = _write_state(tmp_path, [0.001] * 60)
     monkeypatch.setattr(pf, "STATE_PATH", state_path)
     pf.main()
     out = capsys.readouterr().out
-    assert "PSR calc error:" in out
+    assert "PSR (target 1.4178): psr_normal=0.000000, psr_emp=0.000000" in out
     assert "=== End ===" in out
 
 

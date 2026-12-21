@@ -73,7 +73,7 @@ def compute_window(rets_window: np.ndarray) -> WindowStats:
     std_daily = float(rw.std(ddof=1)) if len(rw) > 1 else 0.0
     sharpe_canonical = sharpe_ratio(rw) if len(rw) > 0 else 0.0
     mean_required = required_mean_to_reach_sharpe(TARGET_SHARPE, std_daily)
-    passes_gate = sharpe_canonical >= TARGET_SHARPE
+    passes_gate = bool(mean_daily >= mean_required)
     return WindowStats(
         start_idx=-1,
         end_idx=-1,
@@ -100,7 +100,7 @@ def project_path(rets_base: np.ndarray, future_mean: float, horizon: int) -> lis
         std_daily = float(window_rets.std(ddof=1)) if len(window_rets) > 1 else 0.0
         sharpe_canonical = sharpe_ratio(window_rets)
         mean_required = required_mean_to_reach_sharpe(TARGET_SHARPE, std_daily)
-        passes_gate = sharpe_canonical >= TARGET_SHARPE
+        passes_gate = bool(mean_daily >= mean_required)
         # track indices (relative to original)
         start_idx = len(extended) - WINDOW  # index in extended
         end_idx = len(extended) - 1
