@@ -23,6 +23,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -172,3 +173,109 @@ def test_format_metrics_table_string_profit_factor_passthrough():
     output = format_metrics_table(metrics)
 
     assert "| p | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.00 | 0 | N/A |" in output
+
+def test_split_periods_single_row_on_train_boundary():
+    returns, weights = _frames()
+    only = returns.iloc[[0]].copy()
+    only_weights = weights.iloc[[0]].copy()
+    periods = split_periods(
+        only, only_weights, train_end="2009-01-01", val_end="2017-12-31"
+    )
+
+    assert len(periods["train"]["returns"]) == 1
+    assert len(periods["validation"]["returns"]) == 0
+    assert len(periods["test"]["returns"]) == 0
+    pd.testing.assert_series_equal(
+        periods["train"]["returns"], only
+    )
+    pd.testing.assert_frame_equal(periods["train"]["weights"], only_weights)
+
+
+def test_split_periods_duplicate_index_preserves_all_rows():
+    returns, weights = _frames()
+    duplicated_index = returns.index.append(returns.index[:2])
+    duplicated_values = np.concatenate(
+        [returns.to_numpy(), returns.to_numpy()[:2]]
+    )
+    returns_dup = pd.Series(duplicated_values, index=duplicated_index)
+    duplicated_weights = np.concatenate(
+        [weights.to_numpy(), weights.to_numpy()[:2]]
+    )
+    weights_dup = pd.DataFrame(
+        duplicated_weights,
+        index=duplicated_index,
+        columns=weights.columns,
+    )
+
+    periods = split_periods(returns_dup, weights_dup)
+
+    assert (
+        len(periods["train"]["returns"])
+        + len(periods["validation"]["returns"])
+        + len(periods["test"]["returns"])
+    ) == len(returns_dup)
+    assert len(periods["train"]["returns"]) == len(
+        returns_dup[returns_dup.index <= pd.Timestamp(TRAIN_END, tz=UTC)]
+    )
+    assert len(periods["validation"]["returns"]) == len(
+        returns_dup[
+            (returns_dup.index > pd.Timestamp(TRAIN_END, tz=UTC))
+            & (returns_dup.index <= pd.Timestamp(VAL_END, tz=UTC))
+        ]
+    )
+    assert len(periods["test"]["returns"]) == len(
+        returns_dup[returns_dup.index > pd.Timestamp(VAL_END, tz=UTC)]
+    )
+
+
+def test_split_periods_unsorted_index_preserves_relative_order():
+    returns, weights = _frames()
+    order = [100, 3, 57, 91, 2, 88, 41, 66, 12, 77, 29, 54, 8, 95, 17, 63]
+    ordered_index = returns.index[order]
+    returns_unsorted = returns.loc[ordered_index]
+    weights_unsorted = weights.loc[ordered_index]
+
+    periods = split_periods(returns_unsorted, weights_unsorted)
+
+    pd.testing.assert_series_equal(
+        periods["train"]["returns"], returns_unsorted.loc[returns_unsorted.index <= pd.Timestamp(TRAIN_END, tz=UTC)]
+    )
+    pd.testing.assert_series_equal(
+        periods["validation"]["returns"],
+        returns_unsorted.loc[
+            (returns_unsorted.index > pd.Timestamp(TRAIN_END, tz=UTC))
+            & (returns_unsorted.index <= pd.Timestamp(VAL_END, tz=UTC))
+        ],
+    )
+    pd.testing.assert_series_equal(
+        periods["test"]["returns"],
+        returns_unsorted.loc[returns_unsorted.index > pd.Timestamp(VAL_END, tz=UTC)],
+    )
+    assert len(periods["train"]["weights"]) == len(periods["train"]["returns"])
+
+
+def test_format_metrics_table_missing_profit_factor_defaults_to_na():
+    metrics = {
+        "p": {
+            "total_return": 0.1,
+            "annualized_return": 0.2,
+            "annualized_volatility": 0.3,
+            "sharpe_ratio": 0.4,
+            "sortino_ratio": 0.5,
+            "max_drawdown": 0.6,
+            "annualized_turnover": 1.5,
+            "trade_count": 7,
+        }
+    }
+    output = format_metrics_table(metrics)
+
+    assert "| p | 0.1000 | 0.2000 | 0.3000 | 0.4000 | 0.5000 | 0.6000 | 1.50 | 7 | N/A |" in output
+
+
+def test_format_metrics_table_empty_metrics_returns_header_only():
+    output = format_metrics_table({})
+
+    assert output.startswith("| Period | Total Return |")
+    assert "|--------|-------------|" in output
+    lines = output.splitlines()
+    assert len(lines) == 2
