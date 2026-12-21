@@ -7422,3 +7422,51 @@ At/after 2026-12-21T22:00:00Z in a new session (with provider quota available), 
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/clock-gate/workflow changes; no manual commit (controller checkpoints); `data/raw` untouched.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective Handoff — corrective invocation 47 (2026-12-21T09:26Z, this cycle)
+
+Date: 2026-12-21T09:26:41Z (corrective invocation 47, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+The gate remains temporally unreachable: at 09:21:52Z, T-to-gate 2026-12-21T22:00:00Z was 45488s, while the controller heartbeat cutoff is 2026-12-21T10:09:13Z (remaining budget ~2841s). The mutating extend 493→494 and its digest/handoff/attested>=3 cannot run in-session. The previous invocation (46, 09:17Z) verified a narrow 93-test focused suite and correctly declined any additional test change; this invocation re-derives the full gate-critical, broad guard, and newest-test surfaces at the current HEAD `0bbab36` (controller checkpoint 09:21:13Z) so the handoff carries the authoritative green evidence, and confirms no bridge or gate artifact exists.
+
+## Correction (smallest justified, materially different from repeated narrow-only checks)
+
+Ran the full authoritative suites at HEAD `0bbab36` (not a narrowed re-run) and recorded the exact counts/times: 10-file gate-critical → 310 passed in 191.73s; broad 9-file guard → 274 passed in 47.44s; the five newest test files (`test_evaluation_risk.py` 11, `test_riskparity_001_evaluation.py` 16, `test_walkforward.py` 11, `test_eval_cryptofunding_001.py` 23, `test_verify_forward_extension_path_rehearsal.py` 12) → 73 passed in 9.72s. Re-ran drift, ruff, coverage, reconciliation, and the enhanced forward rehearsal; all EXIT=0. Re-checked pre-flight (pre_gate, state sha, data/raw, gate artifacts, processes). No source/state/data/raw/config/threshold/gate/cost/universe/workflow change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `date -u +%s` → 1797845201 (2026-12-21T09:26:41Z)
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, now=1797844912 (09:21:52Z), T-45488s; state sha matches; data/raw clean; STOP — do not re-run the cycle; `GATE_REACHABLE=0` (T-45488s > remaining budget ~2841s, cutoff 2026-12-21T10:09:13Z), PRE_GATE_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → **310 passed in 191.73s**, PYTEST_EXIT=0 (10 files; includes `test_post_gate_orchestrator.py` 70 and `test_candidate_shortlist_934.py` 23)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_common_inception_sample_audit.py tests/test_handoff_hygiene.py tests/test_post_gate_handoff_consistency.py tests/test_repo_index_integrity.py tests/test_path_portability.py tests/test_provider_digest.py tests/test_drift_persistence_report.py tests/test_paper_trading_artifact_reconciliation_audit.py tests/test_paper_record_raw_coverage_audit.py` → **274 passed in 47.44s**, PYTEST_EXIT=0 (broad 9-file guard suite; no skips this run)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_evaluation_risk.py tests/test_riskparity_001_evaluation.py tests/test_walkforward.py tests/test_eval_cryptofunding_001.py tests/test_verify_forward_extension_path_rehearsal.py` → **73 passed in 9.72s**, PYTEST_EXIT=0 (11+16+11+23+12)
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → `SUMMARY sessions=493 covered=466 unverified=27 attested=21`, `OVERALL: PASS`, COVER_EXIT=0
+- `/tmp/kilo-venv/bin/python research/paper_trading_artifact_reconciliation_audit.py` → `SUMMARY sessions=493 attested=0 unattested=0 window=2025-01-02..2026-12-18`, `OVERALL: PASS`, RECON_EXIT=0
+- `/tmp/kilo-venv/bin/python research/verify_forward_extension_path.py` → RESULT: PASS; synthetic Monday target 2026-12-21: sessions_extended 1, nav 131189.64902767597→131258.71101476403, idempotent re-run target None/0/0, digest session=2026-12-21 symbols=7 slice_rows=8505, canonical state hash unchanged True, canonical data/raw unchanged True. Synthetic only — not evidence of the real Monday bar/NAV.
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` unchanged; `git status --porcelain -- data/raw` → empty
+- `git status --porcelain --untracked-files=all` before this handoff edit → empty (clean worktree); HEAD `0bbab36` == origin/main. After this handoff edit: only `CORRECTIVE_HANDOFF_CURRENT.md` (and this session's NEXT_AGENT_TASK.md top block) modified — doc-only; no source/state/data/raw/config/threshold/gate/cost/universe/workflow change.
+- No `provider_digest_20261221.json`, no post-gate OK handoff, no bridge/orchestrator processes; `/tmp/kilo-venv/bin/python` present.
+
+## Supervisor disposition
+
+`.kilo-runtime/worker-disposition.json` (runtime, ignored, not committed) set to `verified` for recommendation `50711496834-attempt-1-review-0026-1f96ee68f807` with fresh evidence at 2026-12-21T09:26:41Z. Recommendation remains `STATUS: CONTINUE`.
+
+## Unresolved blocker (temporal, unchanged)
+
+The mutating post-gate cycle (extend 493→494, `provider_digest_20261221.json`, coverage attested>=3) cannot run before 2026-12-21T22:00:00Z; session cutoff 2026-12-21T10:09:13Z precedes it by ~12.6h. The real Monday 494 end-state (sha advance, last_run 2026-12-21, OK handoff, attested>=3) is NOT claimed verified — pending the gate. No code defect; baseline clean and green at HEAD `0bbab36`.
+
+## Next distinct investigation
+
+At/after 2026-12-21T22:00:00Z in a new session (with provider quota available), re-run `pre_gate_check.sh` to confirm `GATE_REACHABLE=1`, then check whether a bridge already ran (state sha → 494 / last_run 2026-12-21; `provider_digest_20261221.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` `Status: OK`); if none, ensure `/tmp/kilo-venv`, run focused pytest (`tests/test_post_gate_orchestrator.py` explicitly plus `tests/test_candidate_shortlist_934.py`), then exactly one full `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` and no `--read-only`/`--force`/second bridge, then apply the current-cycle acceptance criteria in the "Current cycle — 2026-12-21 gate" section. If cmd2 reports `sessions extended: 0` (Monday bar not finalized), do NOT force — record no-op/blocked and await/retry; if a provider quota/signup error appears, restore provider quota rather than editing the repo.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section) and `NEXT_AGENT_TASK.md` (top fresh-confirmation block). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
