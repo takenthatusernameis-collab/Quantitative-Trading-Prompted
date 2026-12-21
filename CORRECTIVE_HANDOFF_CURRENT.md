@@ -6844,3 +6844,42 @@ CORRECTIVE_VERIFICATION=BLOCKED (external model-provider signup/auth infra failu
 - Unresolved/limits: the Monday 2026-12-21 gate (epoch 1797890400, 22:00:00Z) remains temporally unreachable — T-76948s to gate vs ~12977s remaining budget before the 2026-12-21T04:13:49Z controller cutoff. The real 494 extend / provider_digest_20261221.json / post-gate OK handoff / attested>=3 are NOT claimed verified; they remain pending a post-gate session. The full 2860-test suite was still running at handoff time; the authoritative targeted suites (broad guard 273 passed/1 skipped, gate-critical 93 passed) are green. No code defect; baseline clean.
 
 Verdict: focused verification PASS (2 new provenance guards + 273 broad + 93 gate-critical green); Monday gate execution remains temporally blocked and is not claimed verified.
+
+---
+
+# Corrective invocation 251 (2026-12-21T01:23Z, this cycle) — fresh read-only verification green; Monday gate temporally unreachable
+
+Date: 2026-12-21T01:23:04Z (corrective invocation 251, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z) — NOT RELEASED
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18, NAV 131189.64902767597)
+HEAD: clean (git status --porcelain empty); worktree baseline matches committed state.
+
+## Problem
+
+No repository defect. Corrective invocation 250 (diagnostic log `/home/runner/work/_temp/kilo-session-12-recovery-250.log`) exited on an external model-provider auth/signup prompt before any tool execution — infra failure, not a repository defect, no durable change attempted. Invocation 2 at 2026-12-21T00:42Z added provenance regression guards to `tests/test_paper_record_raw_coverage_audit.py` (+2 tests) and recorded "focused verification PASS" but left no explicit `CORRECTIVE_VERIFICATION=` line, so this invocation closes the record. Independently, the mutating Monday gate (2026-12-21T22:00:00Z) is temporally unreachable: controller heartbeat cutoff 2026-12-21T04:13:49Z precedes it (T-74214s to gate vs remaining budget ~10243s; cutoff precedes gate by ~17.8h). No mutating extend 493→494 can run before gate release and no bridge is running.
+
+## Correction (smallest justified, materially different)
+
+Did not repeat the external-auth-dependent invocation pattern (infra failure) and did not repeat a gitignored-only no-op. Re-derived fresh read-only verification evidence from the live worktree against the committed baseline sha — all passed — and appends this durable tracked-file section with an explicit `CORRECTIVE_VERIFICATION=` verdict. No source/state/config/threshold/gate/cost/universe/clock-gate/workflow/data/raw change; no mutating extend attempted (gate unreachable); no bridge launched; no manual commit (controller checkpoints); `data/raw` untouched.
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `git status --porcelain` → empty (working tree clean at HEAD); `git status --porcelain -- data/raw` → empty.
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (matches baseline, 493 sessions).
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, now=1797816186 (2026-12-21T01:23:06Z) < gate 1797890400; T-74214s remaining; `GATE_REACHABLE=0` (controller heartbeat cutoff 2026-12-21T04:13:49Z precedes gate 2026-12-21T22:00:00Z; remaining budget 10243s << T-to-gate 74214s); `PRE_GATE_EXIT=0`; state sha matches; `data/raw` clean; STOP — do not re-run the cycle.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py -p no:cacheprovider` → **93 passed**, PYTEST_EXIT=0 (32.04s).
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_EXIT=0.
+
+## Unresolved blocker (temporal + external, neither fixable in-session nor a repo defect)
+
+1. Temporal: mutating gate 2026-12-21T22:00:00Z (epoch 1797890400) is unreachable in-session — controller heartbeat cutoff 2026-12-21T04:13:49Z precedes it (T-74214s >> remaining budget 10243s). Extending 493→494, `provider_digest_20261221.json`, and coverage audit n_attested>=3 must wait for a session at/after 2026-12-21T22:00:00Z, subject to the provider having finalized the 2026-12-21 bar (extend returns 0 honestly if not).
+2. External: model-provider free-tier quota/auth can reject invocation startup with exit 1 before tool execution (invocation 250). Independent of repo state; needs provider quota/credit reset. Not a repository defect; no code change can resolve it.
+
+## Next distinct investigation
+
+At/after 2026-12-21T22:00:00Z in a new session (with provider quota available): run `pre_gate_check.sh` (expect `GATE_REACHABLE=1` once released), check whether a bridge already ran (state sha → 494 / last_run 2026-12-21; `provider_digest_20261221.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` `Status: OK`); if none, ensure `/tmp/kilo-venv` exists (recreate with the documented preflight recipe if ephemeral), run focused pytest (`tests/test_post_gate_orchestrator.py` 70 + `tests/test_candidate_shortlist_934.py` 23), then exactly one full `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400` and `STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (no `--read-only`/`--force`/second bridge), then apply the current-cycle acceptance criteria in `NEXT_AGENT_TASK.md`. If cmd2 reports `sessions extended: 0` (Monday bar not finalized), do NOT force — record no-op/blocked and await/retry; if a provider quota/signup error appears, restore provider quota rather than editing the repo.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/data/raw change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
