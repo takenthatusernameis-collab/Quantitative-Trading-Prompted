@@ -7,6 +7,120 @@ Prior-cycle blocker: Gate at 2026-12-08T22:00:00Z (T-30841s ≈ 8.6h) NOT releas
 
 ---
 
+# Corrective Handoff — corrective invocation 233 (2026-12-21T08:17Z, this cycle)
+
+Date: 2026-12-21T08:17:09Z (corrective invocation 233, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+Previous corrective invocation (232) exited with status 1 and made no durable project change. Diagnostic record at /home/runner/work/_temp/kilo-session-11-recovery-232.log: external model-provider signup wall ("Sign up for free to continue and explore 500 other models"). The failed approach depended on an external provider that requires sign-up; per the runbook ("if a provider quota/signup error appears, restore provider quota rather than editing the repo"), this cannot be resolved by editing the repo and the provider quota cannot be restored from within the session.
+
+## Correction (smallest justified, materially different from prior failed approach)
+
+Materially different: abandoned the external-provider dependency entirely and ran pure read-only, in-repo verification with no network and no mutating changes. No new tracked-file changes (the 4 modified tracked files from invocations 1 and 2 — CORRECTIVE_HANDOFF_CURRENT.md, NEXT_AGENT_TASK.md, README.md, tests/test_riskparity_001_evaluation.py — remain in the worktree, uncommitted; controller checkpoints handle commits). No source/state/data/raw/config/threshold/gate/cost/universe/workflow/clock-gate change; no mutating extend attempted (gate unreachable); no bridge; no manual commit.
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `git diff --check` → exit 0 (no whitespace issues)
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, now=1797841029 (2026-12-21T08:17:09Z), T-49371s to gate 2026-12-21T22:00:00Z, `GATE_REACHABLE=0` (controller heartbeat cutoff 2026-12-21T10:09:13Z; remaining budget 6724s << T-to-gate 49371s), PRE_GATE_EXIT=0; state sha matches baseline; data/raw clean; STOP — do not re-run the cycle.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_riskparity_001_evaluation.py` → 109 passed, PYTEST_EXIT=0, 30.10s.
+- `sha256sum data/processed/paper_trading_state.yaml` → 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd unchanged; `git status --porcelain -- data/raw` → empty.
+
+## Unresolved blocker (temporal + external, neither fixable in-session)
+
+1. External: provider quota/signup error — cannot be restored from within the repo; requires out-of-band provider quota restoration.
+2. Temporal: mutating gate 2026-12-21T22:00:00Z is unreachable — controller heartbeat cutoff 2026-12-21T10:09:13Z precedes it (T-49371s >> remaining budget). Extending 493→494, `provider_digest_20261221.json`, and coverage audit n_attested>=3 must wait for a session at/after the gate.
+
+No code defect; baseline clean and green. Read-only verification PASSED.
+
+## Next distinct investigation
+
+At/after 2026-12-21T22:00:00Z in a new session: confirm provider quota restored, run `pre_gate_check.sh` (expect `GATE_REACHABLE=1` once released), check for existing bridge/OK handoff (state sha → 494 / last_run 2026-12-21; `provider_digest_20261221.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` `Status: OK`); if none, ensure `/tmp/kilo-venv`, run focused pytest (`tests/test_post_gate_orchestrator.py` plus `tests/test_candidate_shortlist_934.py`), then one full `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400` and no `--read-only`/`--force`/second bridge, then apply current-cycle acceptance criteria.
+
+Focused verification: PASSED (all check commands EXIT=0; baseline clean and green).
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective Handoff — corrective invocation 2 (2026-12-21T07:43Z, this cycle)
+
+Date: 2026-12-21T07:43Z (corrective invocation 2, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+Corrective invocation 1 (this cycle) added first regression tests for `research/riskparity_001_evaluation.py` and updated handoff docs, with all narrow verification passing (16 tests, focused 109-test suite, ruff clean, drift OK, pre_gate OK, GATE_REACHABLE=0). However, `git diff --check` failed on `tests/test_riskparity_001_evaluation.py` due to trailing blank lines at EOF — violating the repository's whitespace cleanliness gate. This left the tracked-file change in a state that would not pass a diff cleanliness check.
+
+## Correction (smallest justified, materially different)
+
+Removed trailing blank lines at EOF in `tests/test_riskparity_001_evaluation.py` (the only file flagged by `git diff --check`). No source/state/data/workflow/threshold/gate/cost/universe/clock-gate change; no mutating extend attempted (gate unreachable); no manual commit (controller checkpoints). The same 16 synthetic tests and 4 modified tracked files remain, now with a clean diff.
+
+## Verification commands and outputs (all executed this invocation)
+
+- `git diff --check` → exit 0 (no whitespace issues; previously flagged `tests/test_riskparity_001_evaluation.py:176: new blank line at EOF`)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_riskparity_001_evaluation.py` → 16 passed, PYTEST_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_riskparity_001_evaluation.py` → 109 passed, PYTEST_EXIT=0, 29.92s
+- `/tmp/kilo-venv/bin/ruff check tests/test_riskparity_001_evaluation.py src scripts` → All checks passed, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, GATE_REACHABLE=0 (T-51408s > remaining budget 8761s; cutoff 2026-12-21T10:09:13Z), PRE_GATE_EXIT=0
+- `sha256sum data/processed/paper_trading_state.yaml` → 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd unchanged; `git status --porcelain -- data/raw` → empty
+- `git status --porcelain` → shows only `CORRECTIVE_HANDOFF_CURRENT.md`, `NEXT_AGENT_TASK.md`, `README.md`, `tests/test_riskparity_001_evaluation.py` modified (durable tracked changes)
+
+## Unresolved blocker (temporal, unchanged)
+
+The mutating post-gate cycle (extend 493→494, `provider_digest_20261221.json`, coverage attested>=3) cannot run before 2026-12-21T22:00:00Z. Next distinct investigation: at/after gate epoch 1797890400 in a new session, re-run `scripts/pre_gate_check.sh` to confirm `GATE_REACHABLE=1`, then run `scripts/post_gate_orchestrator.sh` per `NEXT_AGENT_TASK.md`.
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective Handoff — corrective invocation 1 (2026-12-21T07:30Z, this cycle)
+
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+The previous invocation (per /home/runner/work/_temp/kilo-session-11.log) ran the full narrow verification suite against the clean worktree (pre_gate_check.sh GATE_REACHABLE=0, drift 493/9/9/0.5, ruff clean, pytest green) but produced no durable tracked-file change — `.kilo-runtime/worker-disposition.json` is runtime/gitignored and `git status --porcelain` was empty. The mutating post-gate cycle (extend 493→494) cannot run because the gate at 2026-12-21T22:00:00Z is temporally unreachable (T-51822s > remaining budget ~9175s; controller heartbeat cutoff 2026-12-21T10:09:13Z). No code defect; baseline clean and green at HEAD 0eef8a1.
+
+## Correction (smallest justified, test-only)
+
+Added first regression tests for `research/riskparity_001_evaluation.py` (Cycle 930, pre-registered inverse-volatility risk-balancing evaluation), which had zero test coverage despite its own docstring referencing `tests/test_riskparity_001_evaluation.py`. New file `tests/test_riskparity_001_evaluation.py` (16 synthetic tests, no state read, no writes, no `data/raw`, no network; no source change required — pure functions already importable):
+
+- Pinned constants: UNIVERSE (7 ETFs), LOOKBACKS (21/63/126), CAPS (0.25/0.3/0.4), BASELINE (63, 0.3), N_CONFIGS=9, gates (0.9/0.5/100), EVAL_START=2005-11-10.
+- `capped_normalise` closed form (normalise to 1.0, iterative cap, stated iterations/residual) and fail-closed on non-finite / zero-sum input.
+- `lagged_volatility` trailing-std-with-shift semantics (estimate at t never contains return of t; NaN warm-up).
+- `backtest_sharpe` closed form (CAGR - rf) / annualised vol, NaN for len<2, 0.0 for zero vol.
+- `pooled_test_returns` concatenation of walk-forward OOS slices; empty on no splits.
+- `correlation` closed form (+1.0 / -1.0) and degenerate-input NaN.
+- `fmt` None/NaN -> "n/a" and digit rounding.
+
+## Verification commands and outputs (all passed, 2026-12-21T07:30Z)
+
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_riskparity_001_evaluation.py` → 16 passed, PYTEST_EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_riskparity_001_evaluation.py` → 109 passed, PYTEST_EXIT=0, 29.86s.
+- `/tmp/kilo-venv/bin/ruff check tests/test_riskparity_001_evaluation.py src scripts` → All checks passed, RUFF_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0.
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, GATE_REACHABLE=0 (T-51822s > budget ~9175s; cutoff 2026-12-21T10:09:13Z precedes gate), PRE_GATE_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd unchanged; `git status --porcelain -- data/raw` → empty.
+- `git status --porcelain` → shows only `tests/test_riskparity_001_evaluation.py` new (durable tracked change).
+
+No source/state/data/workflow/threshold/gate/cost/universe/clock-gate changes made. No mutating extend attempted (gate unreachable). No manual commit (controller checkpoints).
+
+## Unresolved blocker (unchanged, temporal)
+
+The mutating post-gate cycle (extend 493→494, `provider_digest_20261221.json`, coverage attested>=3) cannot run before 2026-12-21T22:00:00Z. Next distinct investigation: at/after gate epoch 1797890400 in a new session, re-run `scripts/pre_gate_check.sh` to confirm `GATE_REACHABLE=1`, then run `scripts/post_gate_orchestrator.sh` per `NEXT_AGENT_TASK.md`.
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
+
 # Corrective Handoff — current cycle (corrective invocation 5)
 
 Date: 2026-12-09T06:41:06Z (corrective invocation 5, this cycle)
