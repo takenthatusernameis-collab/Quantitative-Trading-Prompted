@@ -7552,3 +7552,36 @@ CORRECTIVE_VERIFICATION=PASS
 - **Unresolved/limits:** the real Monday 494 extend/digest/OK handoff/attested>=3 are NOT claimed verified — pending a post-gate session at/after 22:00Z. No code defect; baseline clean at HEAD `edf6d94` with the additive test coverage. No additional bounded mutating task available this session.
 - No manual commit (controller checkpoints).
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective Handoff — corrective invocation 164 (2026-12-21T11:13Z, this cycle)
+
+Date: 2026-12-21T11:13:27Z (corrective invocation 164, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+Previous corrective invocation (164) exited with status 1 and made no durable project change. Diagnostic record at /home/runner/work/_temp/kilo-session-4-recovery-163.log: external model-provider signup wall ("Sign up for free to continue and explore 500 other models"). The failed approach depended on an external provider that requires sign-up; per the runbook ("if a provider quota/signup error appears, restore provider quota rather than editing the repo"), this cannot be resolved by editing the repo and the provider quota cannot be restored from within the session. Gate at 2026-12-21T22:00:00Z is temporally unreachable (T-38793s > remaining budget ~17466s; controller heartbeat cutoff 2026-12-21T16:04:33Z). No code defect; baseline clean and green at HEAD 2cbbdb2.
+
+## Correction (smallest justified, materially different from prior failed approach)
+
+Materially different: abandoned the external-provider dependency entirely and ran pure read-only, in-repo verification with no network and no mutating changes. No new tracked-file changes (all source modules already have test coverage; no genuine gap identified). No source/state/data/raw/config/threshold/gate/cost/universe/workflow change; no mutating extend attempted (gate unreachable); no bridge; no manual commit (controller checkpoints).
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `git status --porcelain` → empty (worktree clean, no whitespace issues)
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, now=1797851607 (2026-12-21T11:13:27Z), T-38793s to gate 2026-12-21T22:00:00Z, `GATE_REACHABLE=0` (controller heartbeat cutoff 2026-12-21T16:04:33Z; remaining budget 17466s << T-to-gate 38793s), PRE_GATE_EXIT=0; state sha matches baseline; data/raw clean; STOP — do not re-run the cycle.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → 93 passed in 28.91s, PYTEST_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` unchanged; `git status --porcelain -- data/raw` → empty.
+
+## Unresolved blocker (temporal, unchanged)
+
+The mutating post-gate cycle (extend 493→494, `provider_digest_20261221.json`, coverage attested>=3) cannot run before 2026-12-21T22:00:00Z. Session cutoff 2026-12-21T16:04:33Z precedes the gate by ~10.8h. Next distinct investigation: at/after gate epoch 1797890400 in a new session, re-run `pre_gate_check.sh` to confirm `GATE_REACHABLE=1`, then check for existing bridge/OK handoff (state sha → 494 / last_run 2026-12-21; `provider_digest_20261221.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` `Status: OK`); if none, ensure `/tmp/kilo-venv`, run focused pytest (`tests/test_post_gate_orchestrator.py` plus `tests/test_candidate_shortlist_934.py`), then one full `scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1797890400` and no `--read-only`/`--force`/second bridge, then apply the current-cycle acceptance criteria.
+
+Focused verification: PASSED (all check commands EXIT=0; baseline clean and green; no tracked-file change; read-only only).
+
+CORRECTIVE_VERIFICATION=PASS
