@@ -7346,3 +7346,41 @@ Files changed: `tests/test_eval_cryptofunding_001.py` (+15 synthetic tests vs `r
 Focused verification: PASSED (all check commands EXIT=0; baseline clean and green).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+# Corrective Handoff — corrective invocation 235 (2026-12-21T08:40Z, this cycle)
+
+Date: 2026-12-21T08:40:09Z (corrective invocation 235, session 13 invocation 1)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+Previous corrective invocation (234) added tests/test_evaluation_risk.py and verified the clean baseline, but made no progress toward the mutating post-gate cycle. The mutating post-gate cycle (extend 493→494) cannot run because the gate at 2026-12-21T22:00:00Z is temporally unreachable (T-47826s > remaining budget ~5179s; controller heartbeat cutoff 2026-12-21T10:09:13Z). No code defect; baseline clean and green at HEAD 2b04536.
+
+## Correction (smallest justified, bounded test-only)
+
+Added first dedicated regression tests for `src/evaluation/walkforward.py`, which had zero direct test coverage despite being used by the riskparity_001/candidate-shortlist evaluations. New file `tests/test_walkforward.py` (11 synthetic unit tests, no state read, no writes, no `data/raw`, no network; no source change required — pure functions already importable):
+
+- `generate_walkforward_splits` chronological train/test ordering, purge gap, step advance, empty-range fail-closed, determinism, parameter effect on windows;
+- `summarize_walkforward` aggregation (incl. NaN-drop), fold counts and trade sums.
+
+No source/state/data/workflow/threshold/gate/cost/universe/clock-gate change; no mutating extend attempted (gate unreachable); no manual commit (controller checkpoints).
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `git diff --check` → exit 0 (no whitespace issues)
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, GATE_REACHABLE=0 (T-47826s to gate 2026-12-21T22:00:00Z, remaining budget 5179s, controller heartbeat cutoff 2026-12-21T10:09:13Z), PRE_GATE_EXIT=0; state sha matches baseline; data/raw clean; STOP — do not re-run the cycle.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_walkforward.py` → 11 passed, PYTEST_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_walkforward.py tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → 104 passed, PYTEST_EXIT=0, 29.13s
+- `/tmp/kilo-venv/bin/ruff check tests/test_walkforward.py src scripts` → All checks passed, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd unchanged; `git status --porcelain -- data/raw` → empty.
+- `git status --porcelain` → shows `?? tests/test_walkforward.py` new (durable tracked change).
+
+## Unresolved blocker (temporal, unchanged)
+
+The mutating post-gate cycle (extend 493→494, `provider_digest_20261221.json`, coverage attested>=3) cannot run before 2026-12-21T22:00:00Z. Next distinct investigation: at/after gate epoch 1797890400 in a new session, re-run `scripts/pre_gate_check.sh` to confirm `GATE_REACHABLE=1`, then run `scripts/post_gate_orchestrator.sh` per `NEXT_AGENT_TASK.md`.
+
+CORRECTIVE_VERIFICATION=PASS
