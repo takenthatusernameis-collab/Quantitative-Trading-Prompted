@@ -7,6 +7,37 @@ Prior-cycle blocker: Gate at 2026-12-08T22:00:00Z (T-30841s ≈ 8.6h) NOT releas
 
 ---
 
+# Corrective Handoff — corrective invocation 235 (2026-12-21T10:13Z, this cycle)
+
+Date: 2026-12-21T10:13:05Z (corrective invocation 235, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z)
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18)
+
+## Problem
+
+This cycle's mutating post-gate cycle (extend 493→494) cannot run because the gate at 2026-12-21T22:00:00Z is temporally unreachable (~11.8h beyond session cutoff ~2026-12-21T16:04:33Z). No code defect; baseline clean and green at HEAD cfcdd93. Supervisor recommendation 50762852554-attempt-1-review-0003-a8d89eb765ce raised a concern about pre_gate_check.sh exit code contract — verified resolved below.
+
+## Correction (smallest justified, read-only only)
+
+Pure read-only verification, no tracked-file changes, no mutating extend, no bridge, no manual commit.
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, GATE_REACHABLE=0 (T-~42300s to gate, budget ~21270s), PRE_GATE_EXIT=0; state sha matches baseline; data/raw clean; STOP — do not re-run the cycle.
+- Exit-code contract verified: `SESSION_BUDGET_SECONDS=10` → EXIT=0 `PRE-GATE OK`, `GATE_REACHABLE=0`, stop-handoff printed. Exit 0 = cheap path applies (STOP/no cycle), NOT cycle success. Exit 3 = precondition failed. Exit 2 = usage error. Contract confirmed; GATE_REACHABLE is informational only and never changes exit code. Supervisor rec 50762852554-attempt-1-review-0003-a8d89eb765ce dispositioned `verified`.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → 93 passed in 28.90s, PYTEST_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd unchanged; `git status --porcelain` empty; `git status --porcelain -- data/raw` → empty.
+
+## Unresolved blocker (temporal, unchanged)
+
+The mutating post-gate cycle (extend 493→494, `provider_digest_20261221.json`, coverage attested>=3) cannot run before 2026-12-21T22:00:00Z. Next distinct investigation: at/after gate epoch 1797890400 in a new session, re-run `scripts/pre_gate_check.sh` to confirm `GATE_REACHABLE=1`, then run `scripts/post_gate_orchestrator.sh` per `NEXT_AGENT_TASK.md`.
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
+
 # Corrective Handoff — corrective invocation 234 (2026-12-21T08:20Z, this cycle)
 
 Date: 2026-12-21T08:20:09Z (corrective invocation 234, this cycle)
