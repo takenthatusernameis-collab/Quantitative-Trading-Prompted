@@ -308,7 +308,7 @@ def test_released_record_is_not_treated_as_pre_gate() -> None:
 _VERIFY_TOKENS = (
     "1 date",
     "3 drift",
-    "5 6-module pytest",
+    "5 7-module pytest",
     "6 git status",
     "7 data-cost inventory + tests",
     "8 ruff",
@@ -440,7 +440,7 @@ def test_false_extend_claim_is_rejected_when_gate_unreleased() -> None:
     record that misrepresents the cycle.
     """
     false_claim = (
-        "1 date, 2 extend, 3 drift, 4 idempotent re-extend, 5 6-module pytest, "
+        "1 date, 2 extend, 3 drift, 4 idempotent re-extend, 5 7-module pytest, "
         "6 git status, 7 data-cost inventory + tests, 8 ruff, 9 state fingerprint"
     )
     with pytest.raises(AssertionError):
@@ -455,7 +455,7 @@ def test_false_extend_claim_is_rejected_when_gate_released() -> None:
     re-extend`` misrepresents a full cycle as a read-only one. Reject it.
     """
     false_claim = (
-        "1 date, 3 drift, 5 6-module pytest, 6 git status, "
+        "1 date, 3 drift, 5 7-module pytest, 6 git status, "
         "7 data-cost inventory + tests, 8 ruff, 9 state fingerprint"
     )
     with pytest.raises(AssertionError):
@@ -473,7 +473,7 @@ def test_read_only_steps_8bcd_must_be_recorded_when_gate_released() -> None:
     handoff that omits any of the three must now fail.
     """
     released = (
-        "1 date, 2 extend, 3 drift, 4 idempotent re-extend, 5 6-module pytest, "
+        "1 date, 2 extend, 3 drift, 4 idempotent re-extend, 5 7-module pytest, "
         "6 git status, 7 data-cost inventory + tests, 8 ruff, "
         "8b drift invariant, 8c coverage audit, 8d artifact reconciliation, "
         "9 state fingerprint"
@@ -500,7 +500,7 @@ def test_read_only_steps_8bcd_must_be_recorded_when_gate_unreleased() -> None:
     was withheld.
     """
     pre_gate = (
-        "1 date, 3 drift, 5 6-module pytest, 6 git status, "
+        "1 date, 3 drift, 5 7-module pytest, 6 git status, "
         "7 data-cost inventory + tests, 8 ruff, "
         "8b drift invariant, 8c coverage audit, 8d artifact reconciliation, "
         "9 state fingerprint"
