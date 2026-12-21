@@ -624,3 +624,72 @@ def test_main_extend_before_valid_digest_returns_0(tmp_path, capsys):
     assert "attested=1" in captured.out
     assert "OVERALL: PASS" in captured.out
     assert f"extended `{DATES[-1]}` and required digest is valid" in report.read_text()
+
+
+# --- Committed-baseline provenance guard -------------------------------------
+#
+# data/raw ends 2026-11-10. The six record sessions 2026-11-11..2026-11-18 are
+# the documented unattested prefix: they are not re-derivable from data/raw and
+# carry no provider digest. From 2026-11-19 onward every record session is
+# digest-attested. These tests pin the forward-looking invariant that matters
+# for the Monday extension: no record session after 2026-11-18 may be
+# unattested, and the current record tip must be attested.
+
+DOCUMENTED_RAW_COVERAGE_END = "2026-11-10"
+DOCUMENTED_UNATTESTED_CUTOFF = "2026-11-18"
+DOCUMENTED_UNATTESTED = [
+    "2026-11-11",
+    "2026-11-12",
+    "2026-11-13",
+    "2026-11-16",
+    "2026-11-17",
+    "2026-11-18",
+]
+
+
+def _committed_coverage_result():
+    return audit_mod.audit(
+        REPO / "data" / "processed" / "paper_trading_state.yaml",
+        REPO / "config" / "simulation_candidate_001.yaml",
+        REPO / "data" / "raw",
+        REPO / "data" / "processed" / "paper_trading",
+    )
+
+
+def _committed_unattested(result) -> set[str]:
+    return set(result["unverified_sessions"]) - set(result["attested_sessions"])
+
+
+def test_no_unattested_committed_session_after_documented_cutoff():
+    """Forward guard: a new extension must not add an unattested session.
+
+    A Monday extension writes a provider digest for the new session. If that
+    attestation is missing or malformed, the audit could still report
+    "OVERALL: PASS" for the historical gap while silently extending it. This
+    test fails closed instead, so the gap cannot grow past 2026-11-18.
+    """
+    result = _committed_coverage_result()
+    unattested = _committed_unattested(result)
+    late = sorted(d for d in unattested if d > DOCUMENTED_UNATTESTED_CUTOFF)
+    assert late == [], f"unattested sessions after {DOCUMENTED_UNATTESTED_CUTOFF}: {late}"
+    assert result["record_end"] in result["attested_sessions"], (
+        f"current record tip {result['record_end']} lacks a valid provider digest"
+    )
+
+
+def test_documented_historical_gap_is_exact_at_baseline():
+    """Pin the committed baseline shape of the documented unattested window.
+
+    At the baseline raw coverage end (2026-11-10) the unattested set must be
+    exactly the six documented sessions 2026-11-11..2026-11-18. If data/raw has
+    since been refreshed, the historical gap is resolved by raw coverage; this
+    test then only requires the unattested set to stay inside the documented
+    window, while the forward guard above still forbids anything after the
+    cutoff.
+    """
+    result = _committed_coverage_result()
+    unattested = _committed_unattested(result)
+    if result["coverage_end"] == DOCUMENTED_RAW_COVERAGE_END:
+        assert sorted(unattested) == DOCUMENTED_UNATTESTED
+    elif result["coverage_end"] <= DOCUMENTED_UNATTESTED_CUTOFF:
+        assert unattested <= set(DOCUMENTED_UNATTESTED)
