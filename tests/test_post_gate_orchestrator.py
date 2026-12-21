@@ -486,7 +486,7 @@ def test_mixed_pass_fail_marks_handoff_failed_and_exit_nonzero(tmp_path: Path) -
     assert "**Status:** FAILED" in text, text
     assert "STEP FAILED (rc=1): cmd8 ruff" in proc.stdout, proc.stdout
     # Only cmd8 must be flagged; the passing steps must not be reported as failures.
-    assert "cmd5 6-module pytest" not in proc.stdout
+    assert "cmd5 7-module pytest" not in proc.stdout
     assert "cmd7c inventory pytest" not in proc.stdout
 
 

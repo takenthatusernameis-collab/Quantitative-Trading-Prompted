@@ -7110,3 +7110,42 @@ Files changed: `tests/test_post_gate_handoff_consistency.py` (4 consistency fixe
 Focused verification: PASSED (all check commands EXIT=0; baseline clean and green).
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+# Corrective invocation 266 (this session) — stale cmd5 label fix + fresh verification
+
+Date: 2026-12-21T06:27:35Z (corrective invocation 266, this cycle)
+Gate epoch: 1797890400 (2026-12-21T22:00:00Z) — NOT RELEASED
+State sha256: 0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd (493 sessions, last_run 2026-12-18, NAV 131189.64902767597)
+
+## Problem
+
+Prior corrective invocation (session-7) ran read-only verification only and touched no tracked files, producing no durable project change. Separately, invocation 265 fixed `tests/test_post_gate_handoff_consistency.py` (`_VERIFY_TOKENS` + 4 hardcoded strings: "5 6-module pytest" → "5 7-module pytest") to match the orchestrator's `mark_run "5 7-module pytest"` at `scripts/post_gate_orchestrator.sh:469`, but missed `tests/test_post_gate_orchestrator.py:489`, which still asserts against the stale `"cmd5 6-module pytest"` label. That assertion is weak: if cmd5 were reported as failed, the orchestrator would emit "cmd5 7-module pytest", so the stale "6-module" check would not catch the regression it is meant to prevent.
+
+## Correction (smallest justified, materially different from prior failed approaches)
+
+Did not repeat the read-only-only no-durable-change approach. Fixed the stale test assertion: `tests/test_post_gate_orchestrator.py:489` `"cmd5 6-module pytest"` → `"cmd5 7-module pytest"`, aligning it with the orchestrator and the handoff consistency test. One-line tracked-file change; no source/state/data/workflow/threshold/gate/cost/universe/clock-gate change; no mutating extend attempted (gate unreachable); no manual commit (controller checkpoints); `data/raw` untouched.
+
+## Verification commands and outputs (all executed this invocation)
+
+- `date -u +%s` → 1797834455 (2026-12-21T06:27:35Z); T-to-gate = 1797890400 − 1797834455 = 55945s (~15.5h).
+- `GATE_EPOCH=1797890400 STATE_SHA256=0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd bash scripts/pre_gate_check.sh` → PRE-GATE OK, `GATE_REACHABLE=0` (controller heartbeat cutoff 2026-12-21T10:09:13Z precedes gate 2026-12-21T22:00:00Z; remaining budget ~13298s), PRE_GATE_EXIT=0; state sha matches `0ea58e40…`; `data/raw` clean; STOP — do not re-run the cycle.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_post_gate_handoff_consistency.py tests/test_pre_gate_check.py tests/test_drift_persistence.py tests/test_drift_invariant_check.py` → **169 passed, PYTEST_EXIT=0**.
+- `/tmp/kilo-venv/bin/ruff check tests/test_post_gate_orchestrator.py tests/test_post_gate_handoff_consistency.py src scripts` → All checks passed!, RUFF_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → OK ×3, `sessions=493 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `0ea58e40b811d6d0c774e8f679cc6fef3de366da2f1c5cfc742908d5729d47dd` (matches baseline); `git status --porcelain -- data/raw` → empty.
+- `git diff --stat` → `tests/test_post_gate_orchestrator.py` modified (1 line: "cmd5 6-module pytest" → "cmd5 7-module pytest").
+
+## Unresolved blocker (temporal, neither fixable in-session)
+
+Temporal: mutating gate 2026-12-21T22:00:00Z is unreachable — controller heartbeat cutoff 2026-12-21T10:09:13Z precedes it (T-55945s >> remaining budget). Extending 493→494, `provider_digest_20261221.json`, and coverage audit n_attested>=3 must wait for a session at/after the gate. No code defect; state verified clean; narrow verification suite passed.
+
+## Next distinct investigation
+
+At/after 2026-12-21T22:00:00Z in a new session, run `pre_gate_check.sh` (expects exit 3 once the gate is released), then bridge `scripts/post_gate_orchestrator.sh` in background to a log and poll (~8–12 min; cmd4c tsmomentum diagnostics are slow). Do not run a mutating extend before the gate, do not touch `data/raw/`, do not commit manually. Before extending, probe whether the 2026-12-21 provider bar is finalized; `extend_paper_trading_state` returns 0 honestly if not.
+
+Files changed: `tests/test_post_gate_orchestrator.py` (1 consistency fix), `CORRECTIVE_HANDOFF_CURRENT.md` (this section). No source/state/config/threshold/gate/cost/universe/workflow/data/raw change beyond the test fix; no mutating extend attempted; no bridge; no manual commit.
+
+Focused verification: PASSED (all check commands EXIT=0; baseline clean and green).
+
+CORRECTIVE_VERIFICATION=PASS
