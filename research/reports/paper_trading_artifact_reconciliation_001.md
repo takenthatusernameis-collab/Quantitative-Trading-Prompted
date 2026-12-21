@@ -11,8 +11,8 @@ per-session parquet.
 | quantity | value |
 |---|---|
 | universe checked | `SPY`, `QQQ`, `IWM`, `TLT`, `GLD`, `EFA`, `EEM` |
-| record window | `2025-01-02` .. `2026-12-18` |
-| record sessions | `493` |
+| record window | `2025-01-02` .. `2026-12-21` |
+| record sessions | `494` |
 | sessions with a mismatch | `0` |
 | mismatches attested (known defects) | `0` |
 | mismatches unattested | `0` |
