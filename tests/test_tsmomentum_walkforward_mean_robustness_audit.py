@@ -22,6 +22,9 @@ import pytest  # noqa: E402
 from research.tsmomentum_walkforward_mean_robustness_audit import (  # noqa: E402
     GATE_WF_MEAN_MIN,
     PUBLISHED_WF_MEAN,
+    _fmt,
+    _fold_table,
+    _gate_lines,
     fingerprint,
     resolve_published_record,
     run_audit,
@@ -248,3 +251,103 @@ def test_fails_closed_on_missing_experiments_dir(tmp_path):
     )
     assert result.returncode != 0
     assert "ERROR" in result.stderr
+
+
+def _sample_rows() -> list[dict]:
+    return [
+        {
+            "fold": 1,
+            "train_start": "2000-01-01",
+            "train_end": "2001-01-01",
+            "test_start": "2001-01-02",
+            "test_end": "2002-01-01",
+            "train_sharpe": 1.234567,
+            "test_sharpe": 0.9473,
+            "test_ann_return": 0.05,
+            "test_max_dd": -0.1,
+            "test_trades": 100,
+        },
+        {
+            "fold": 2,
+            "train_start": "2001-01-02",
+            "train_end": "2002-01-01",
+            "test_start": "2002-01-02",
+            "test_end": "2003-01-01",
+            "train_sharpe": 0.5,
+            "test_sharpe": -0.1234567,
+            "test_ann_return": -0.02,
+            "test_max_dd": -0.2,
+            "test_trades": 3,
+        },
+    ]
+
+
+def test_fmt_none_and_nan_render_n_a():
+    assert _fmt(None) == "N/A"
+    assert _fmt(float("nan")) == "N/A"
+
+
+def test_fmt_default_six_decimals():
+    assert _fmt(1.5) == "1.500000"
+    assert _fmt(-0.123456789) == "-0.123457"
+    assert _fmt(0) == "0.000000"
+
+
+def test_fmt_custom_digits():
+    assert _fmt(2.5, 2) == "2.50"
+    assert _fmt(1 / 3, 4) == "0.3333"
+    assert _fmt(-1.0, 3) == "-1.000"
+
+
+def test_fold_table_round_trip_and_header():
+    lines = _fold_table(_sample_rows())
+    assert lines[0] == (
+        "| Fold | Train Start | Train End | Test Start | Test End | Train Sharpe | "
+        "Test Sharpe | Test Ann. Ret. | Test Max DD | Test Trades |"
+    )
+    assert lines[1] == "|---|---|---|---|---|---|---|---|---|---|"
+    assert (
+        "| 1 | 2000-01-01 | 2001-01-01 | 2001-01-02 | 2002-01-01 | 1.2346 | 0.9473 | "
+        "0.0500 | -0.1000 | 100 |"
+    ) in lines[2]
+    assert (
+        "| 2 | 2001-01-02 | 2002-01-01 | 2002-01-02 | 2003-01-01 | 0.5000 | -0.1235 | "
+        "-0.0200 | -0.2000 | 3 |"
+    ) in lines[3]
+    assert len(lines) == 4
+
+
+def test_fold_table_empty_rows_returns_header_only():
+    assert _fold_table([]) == [
+        (
+            "| Fold | Train Start | Train End | Test Start | Test End | Train Sharpe | "
+            "Test Sharpe | Test Ann. Ret. | Test Max DD | Test Trades |"
+        ),
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+
+
+def test_gate_lines_empty_returns_not_formed():
+    assert _gate_lines([]) == ["- Gate table not formed (insufficient folds)."]
+
+
+def test_gate_lines_formats_each_gate():
+    gates = [
+        {"gate": "Gate 1", "threshold": 0.9, "observed": 0.9473, "margin": 0.0473, "status": "PASS"},
+        {"gate": "Gate 2", "threshold": 0.5, "observed": 0.4, "margin": -0.1, "status": "FAIL"},
+    ]
+    lines = _gate_lines(gates)
+    assert len(lines) == 2
+    assert (
+        lines[0]
+        == "- Gate 1: threshold 0.9, observed 0.947300, margin 0.047300, status PASS"
+    )
+    assert (
+        lines[1]
+        == "- Gate 2: threshold 0.5, observed 0.400000, margin -0.100000, status FAIL"
+    )
+
+
+def test_gate_lines_non_float_observed_passthrough():
+    gates = [{"gate": "G", "threshold": 1, "observed": "n/a", "margin": 0.0, "status": "SKIP"}]
+    assert _gate_lines(gates) == ["- G: threshold 1, observed n/a, margin 0.000000, status SKIP"]
