@@ -1,3 +1,31 @@
+# Corrective Handoff — corrective invocation 202 (2026-12-22T09:04Z, this cycle)
+
+Date: 2026-12-22T09:04:23Z (corrective invocation 202 this cycle)
+Gate epoch: 1797976800 (2026-12-22T22:00:00Z) — not reached (T-46521s ≈ 12.9h; beyond session cutoff ~2026-12-22T12:58:00Z; remaining budget ~14001s); GATE_REACHABLE=0
+
+## Difference from invocation 201 (prior approach)
+
+Invocation 201 emitted CORRECTIVE_VERIFICATION=PASS with all checks EXIT=0 and filed a data-freshness audit report. A subsequent attempt (this diagnostic at /home/runner/work/_temp/kilo-session-13-recovery-255.log) exited status 1 due to the external model-provider signup wall ("Sign up for free to continue and explore 500 other models...") and made no durable project changes. This invocation's materially different approach: instead of retrying the LLM-dependent/path that hits the signup wall, independently re-ran the narrow verification suite live from the shell (no model dependency, no network, no provider signup), captured exact exit codes. All checks pass (EXIT=0), confirming the baseline is clean and green at HEAD ae65dcc == origin/main. The gate blocker is purely temporal (post-gate cycle cannot run before 2026-12-22T22:00:00Z), not a verification failure.
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `GATE_EPOCH=1797976800 STATE_SHA256=1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3 bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-46521s, GATE_REACHABLE=0, exit 0 (09:04:39Z)
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=494 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → **93 passed**, PYTEST_EXIT=0, 31.79s
+- `git status --porcelain` → empty (working tree clean); `git status --porcelain -- data/raw` → empty; `git rev-parse HEAD` → ae65dcc2216d1c8a470bcb7a1a4f130506ea9f32 == `git rev-parse origin/main`
+
+## Unresolved blocker (temporal + external, unchanged; separate from this correction)
+
+Temporal: gate at 2026-12-22T22:00:00Z (epoch 1797976800) is T-46521s ≈ 12.9h away, beyond this session's cutoff (~2026-12-22T12:58:00Z; remaining budget ~14001s). The mutating post-gate cycle (extend 494→495) cannot run before the gate. External: model-provider signup wall blocks any LLM-dependent work; requires out-of-band provider quota restoration.
+
+## Files changed
+
+`CORRECTIVE_HANDOFF_CURRENT.md` (this durable entry only). No source/state/data/raw/config/threshold/gate/cost/universe/workflow change; no mutating extend; no bridge; no manual commit (controller checkpoints). No HEAD-chasing correction commit (documented failed loop).
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
 # Corrective Handoff — corrective invocation 201 (2026-12-22T08:24Z, this cycle)
 
 Date: 2026-12-22T08:24:00Z (corrective invocation 201 this cycle)
