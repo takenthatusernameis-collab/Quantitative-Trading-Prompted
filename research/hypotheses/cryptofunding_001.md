@@ -491,3 +491,7 @@ advantage is **leverage**, not a better carry (Cycle 896 measured the same gross
 return per unit of capital for the fixed-coin and the constant-notional books), and
 the margin and funding cost of that leverage gap are still unpriced. That is the
 next bounded step, not a promotion.
+
+## References
+
+-- Cycle 945 correction of record: `research/experiments/cryptofunding_001_evaluation_erratum_001.md`

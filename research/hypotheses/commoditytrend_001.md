@@ -340,3 +340,7 @@ git status --porcelain data/ config/
 
 The frozen configuration is `config/commoditytrend_001.yaml`. The evaluation
 must publish the hash of that file with its result.
+
+## References
+
+-- Cycle 950 evaluation: `research/experiments/commoditytrend_001_evaluation.md`

@@ -1,5 +1,9 @@
 # Experiment: `pairs_001` failure analysis (pairs_001_failure_analysis)
 
+## Hypothesis reference
+
+- Hypothesis: `research/hypotheses/pairs_001.md` (cointegrated-pairs relative value; Rejected/Failed)
+
 **Cycle 937.** Read-only deterministic analysis of why `pairs_001` failed, using only the frozen hypothesis/config and committed evaluation artifacts. No re-tuning, no changes under `data/` or `config/`, no modifications to frozen artifacts.
 
 ## Inputs (read-only)

@@ -1,5 +1,9 @@
 # Erratum 001 -- `cryptofunding_001` evaluation (Cycle 945)
 
+## Hypothesis reference
+
+- Hypothesis: `research/hypotheses/cryptofunding_001.md` (crypto perpetual funding-rate carry; exploratory signal, not promoted)
+
 **Published:** Cycle 945, after the Cycle 944 commit `dd55de5` (the Cycle 944
 generator, its two published artifacts and the two tests).
 **Type:** implementation defect in the published evaluation (a **defect repair of
