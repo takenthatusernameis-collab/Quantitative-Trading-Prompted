@@ -386,6 +386,7 @@ Results will be labeled as exactly one of:
 - Cycle 13 experiment record (C3 rejection; direct prior evidence): `research/experiments/csmomentum_baseline_wf_001.md`
 - Cycle 12 pre-registration (C3): `research/hypotheses/csmomentum_001.md`, `config/csmomentum_candidate_001.yaml`
 - Cycle 6 Walk-Forward Design: `research/experiments/tsmomentum_regime_filter_wf_001.md`
+- Walk-forward embargo sensitivity: `research/experiments/sectorrotation_walkforward_embargo_001.md`
 - Ranking Machinery: `src/features/momentum.py` (`compute_momentum`, `rank_assets`, `select_top_decile`, `build_weights`)
 - Backtest engine: `src/backtest/engine.py`
 - Evaluation stats: `src/evaluation/statistics.py` (`compute_dsr`, `compute_psr`, `compute_pbo`; seeded bootstrap, seed=42 convention)
