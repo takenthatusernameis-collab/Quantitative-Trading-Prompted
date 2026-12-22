@@ -8542,3 +8542,44 @@ Post-gate session at/after 2026-12-22T22:00:00Z: check whether a bridge already 
 Files changed: none.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+## Corrective invocation 183 — 2026-12-22T09:20Z
+
+### Blocker from prior invocation
+None beyond the temporal one: the assigned post-gate cycle (2026-12-22T22:00:00Z, epoch 1797976800) is T-45913s away at 09:14:47Z, beyond the session cutoff (~2026-12-22T12:58:00Z; remaining budget 13393s), so `GATE_REACHABLE=0` and the mutating extend 494→495 cannot run in-session. Invocation 182 exited status 1 only on the model signup prompt (infra), having made no durable change.
+
+### Materially different approach
+Instead of repeating read-only pre-gate verification or waiting for the gate, used the session for a bounded, durable code-quality task with a real finding: extended the synthetic risk-overlay test module 11→26 functions and, in doing so, exposed and reported a genuine defect in `src/evaluation/risk.py` (Series returns x string-column weights silently yield an all-zero portfolio). No source change this session — the fix is the next bounded task.
+
+### What changed
+- `tests/test_evaluation_risk.py` 11→26 test functions (+15; synthetic/tmp only; no network, no canonical state, no `data/raw` write). Added closed-form coverage for realized-vol segment boundaries, lookback>series / single-observation zero scale, vol-overlay and DD-overlay composition including row 0, zero-vol flat book, DD no-breach/breach, combined==vol invariance, both format helpers (defaults, non-finite/string profit factor, empty results, -0.30 DD boundary), `run_risk_overlays` empty sequences + lag pass-through, and `run_combined_risk_overlays` single-combo equals direct. One strict-xfail contract test pins the defect below. File also gained a `pytest` import, `get_cost_params`/`get_risk_free_rate` imports, `_rets_df`/`_const_rets_df` helpers, and ruff import ordering/format.
+- New untracked report `research/reports/risk_overlay_series_alignment_defect_20261222.md` documenting the defect, minimal repro, root cause, impact, affected call sites, and the proposed fix.
+- `NEXT_AGENT_TASK.md` header block prepended with the session record and next steps.
+
+### Defect found (not fixed)
+`src/evaluation/risk.py` computes `(weights * daily_ret)` / `(vol_targeted_weights * daily_ret)` / `(combined_weights * daily_ret)`. With the documented `returns: pd.Series` (date-indexed) and string-column weights, pandas aligns the Series index with the weight COLUMNS, so the portfolio is all-NaN->0, the vol scale is 0, and `net_ret` is all-zero with `avg_exposure == 0.0`. Minimal repro: 120 date-indexed returns Series x 120x3 string-column weights -> all-zero `net_ret`. The frozen legacy copies (`research/tsmomentum_same_session_vol_correction.py:256`, `research/run_cycle5.py:124`) share the expression, so their new-vs-legacy bit-identity check passes vacuously. DataFrame returns (T x assets matching weight columns, as `research/run_cycle4.py:118` passes) work correctly. Proposed fix: `weights.mul(daily_ret, axis=0)` in the three portfolio expressions, resolve the frozen legacy copies, flip the strict-xfail to a passing regression test, re-run the comparison/suite, and re-derive any committed number produced via the Series path. See the report for the full plan.
+
+### Verification (all EXIT=0, re-derived live at 2026-12-22T09:15-09:22Z)
+- `pytest tests/test_evaluation_risk.py` -> 25 passed, 1 xfailed in 0.68s
+- focused gate suite (`test_post_gate_orchestrator.py` + `test_candidate_shortlist_934.py` + `test_evaluation_risk.py`) -> 118 passed, 1 xfailed in 31.70s
+- `ruff check tests/test_evaluation_risk.py src scripts` -> All checks passed; `ruff format --check` clean
+- `research/drift_invariant_check.py` -> `sessions=494 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0
+- coverage `--extend-before 2026-11-30` -> `OVERALL: PASS` (494/466/28, attested=22 >= 3)
+- reconciliation -> `OVERALL: PASS` (attested=0, window 2025-01-02..2026-12-21)
+- `bash scripts/pre_gate_check.sh GATE_EPOCH=1797976800 STATE_SHA256=1ebbebb6...` -> EXIT=0 PRE-GATE OK, T-45913s, `GATE_REACHABLE=0`
+- `sha256sum data/processed/paper_trading_state.yaml` -> `1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3` unchanged
+- `git status --porcelain` -> only `tests/test_evaluation_risk.py` (+388/-13; the 13 deletions are ruff format reflows of existing long literals/calls, the replaced characterization test, and one removed redundant exact-equality assertion; no test removed, all 11 originals retained) plus the untracked report; `git status --porcelain -- data/raw` empty
+- No src/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit.
+
+### Unresolved blockers
+1. **Temporal**: gate 1797976800 (2026-12-22T22:00:00Z) is T-45913s (~12.75h) away, beyond this session's cutoff (~2026-12-22T12:58:00Z; remaining budget 13393s); `GATE_REACHABLE=0`. The mutating 494->495 extend/digest/handoff is NOT claimed verified — pending the gate.
+2. **Defect (open)**: risk-overlay Series alignment defect in `src/evaluation/risk.py`, reported with repro and a strict-xfail regression test; not fixed to avoid altering committed research outputs without re-derivation. Next task should fix it and re-derive affected numbers.
+
+### Next distinct investigation
+Post-gate session at/after 2026-12-22T22:00:00Z: (1) check whether a bridge already ran the cycle (state sha -> 495 / last_run 2026-12-22; `provider_digest_20261222.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261222.md` `Status: OK` and `Mode: full cycle (extend included)`); if none, ensure `/tmp/kilo-venv`, run focused pytest, then exactly one full `scripts/post_gate_orchestrator.sh GATE_EPOCH=1797976800 STATE_SHA256=<current state sha>` per `NEXT_AGENT_TASK.md`, then apply the acceptance criteria adjusted to 495/2026-12-22. If cmd2 reports `sessions extended: 0`, do NOT force — record no-op/blocked. If a provider quota/signup error appears, restore provider quota rather than editing the repo. (2) After the cycle verifies, backfill canonical equity `data/raw` with `research/refresh_raw_cache.py`, commit so `data/raw` stays clean, and re-run coverage/reconciliation. (3) Fix the risk-overlay alignment defect per `research/reports/risk_overlay_series_alignment_defect_20261222.md`: use `.mul(daily_ret, axis=0)` in the three portfolio expressions, resolve the frozen legacy copies, flip the strict-xfail to a passing regression test, re-run the tsmomentum new-vs-legacy comparison plus focused/drift/coverage/reconciliation, and re-derive any committed number produced via the Series path.
+
+Files changed: `tests/test_evaluation_risk.py` (+388/-13, test-only), new `research/reports/risk_overlay_series_alignment_defect_20261222.md` (untracked), `NEXT_AGENT_TASK.md` (header block prepended). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit.
+
+CORRECTIVE_VERIFICATION=PASS
