@@ -8361,3 +8361,33 @@ Post-gate session at/after 2026-12-22T22:00:00Z: poll for bridge completion, the
 Files changed: none (no new change in this invocation; `tests/test_paper_trading.py` and `CORRECTIVE_HANDOFF_CURRENT.md` already committed from invocation 4). No source/state/data/raw/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit.
 
 CORRECTIVE_VERIFICATION=BLOCKED
+
+---
+
+## Corrective invocation 182 — 2026-12-22T03:42:00Z (recovery from invocation 181 failure)
+
+### Blocker from prior invocation
+Diagnostic log `/home/runner/work/_temp/kilo-session-14-recovery-181.log` shows model signup error: "Sign up for free to continue and explore 500 other models. Takes 2 minutes, no credit card required. Or come back later." This is an infrastructure/provider quota blocker, not a code defect. Prior invocation exited status 1 without making durable project changes.
+
+### Materially different approach
+Instead of relying on model-service calls (which require signup), ran shell-based verification commands directly — no model dependency, no network, no signup required.
+
+### What changed
+No source/state/data/raw/config/threshold/gate/cost/universe/workflow change. No mutating extend; no bridge; no manual commit. Baseline already clean and green — no code defect to correct.
+
+### Verification (all EXIT=0, re-derived live at 2026-12-22T03:43–03:49Z)
+- `GATE_EPOCH=1797976800 STATE_SHA256=1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3 bash scripts/pre_gate_check.sh` → PRE-GATE OK, now=1797910994 (2026-12-22T03:43:14Z), T-65806s to gate 2026-12-22T22:00:00Z, `GATE_REACHABLE=0`, PRE_GATE_EXIT=0; STOP — do not re-run the cycle
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=494 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → 93 passed in 25.61s, PYTEST_EXIT=0
+
+### Unresolved blockers
+1. **Temporal**: next gate 2026-12-22T22:00:00Z (epoch 1797976800) is T-65806s (~18.3h) away, beyond session cutoff (~2026-12-22T06:36:30Z); `GATE_REACHABLE=0`. The mutating post-gate cycle (extend 494→495) cannot run before the gate.
+2. **Infrastructure**: model signup error from prior invocation — restore provider quota rather than editing the repo if it recurs.
+
+### Next distinct investigation
+Post-gate session at/after 2026-12-22T22:00:00Z: check whether a bridge already ran the cycle (state sha → 495 / last_run 2026-12-22; `provider_digest_20261222.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261222.md` `Status: OK` and `Mode: full cycle (extend included)`). If none, run focused pytest, then exactly one full `scripts/post_gate_orchestrator.sh GATE_EPOCH=1797976800 STATE_SHA256=1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3` per `NEXT_AGENT_TASK.md`. If cmd2 reports `sessions extended: 0` (bar not finalized) — record no-op/blocked and await/retry. If a provider quota/signup error appears, restore provider quota rather than editing the repo.
+
+Files changed: none.
+
+CORRECTIVE_VERIFICATION=PASS
