@@ -315,3 +315,36 @@ def test_parameter_perturbation_shape_and_baseline() -> None:
         "baseline", "lookback_low", "lookback_high", "skip_low", "skip_high",
         "topfrac_low", "topfrac_high", "joint",
     }
+
+
+# --- degenerate / zero-standard-error branches ---
+
+
+def test_compute_psr_zero_se_branch() -> None:
+    # Degenerate (constant) series -> sharpe_se == 0 -> psr_normal falls back
+    # to 1.0 if observed > target else 0.0.
+    const = pd.Series(np.ones(300))
+    res_high = st.compute_psr(const, sr_target=-1.0, n_bootstrap=40, seed=1)
+    assert res_high["sharpe_se"] == 0.0
+    assert res_high["psr_normal"] == 1.0
+    res_low = st.compute_psr(const, sr_target=1.0, n_bootstrap=40, seed=1)
+    assert res_low["sharpe_se"] == 0.0
+    assert res_low["psr_normal"] == 0.0
+
+
+def test_compute_dsr_zero_se_branch() -> None:
+    const = pd.Series(np.ones(300))
+    res = st.compute_dsr(const, n_configs=10, seed=1)
+    assert res["sharpe_se"] == 0.0
+    assert res["dsr"] == 0.0
+    assert res["dsr_probability"] == pytest.approx(0.5)
+
+
+def test_block_bootstrap_sharpe_small_n_pads_to_n_samples() -> None:
+    # n < block_size -> effective_block = max(1, n // 10) >= 1; output still
+    # has exactly n_samples finite entries (padded with the full-sample sharpe
+    # when too few resamples are estimable).
+    rets = pd.Series(np.random.default_rng(0).normal(0.0, 0.01, 5))
+    out = st.block_bootstrap_sharpe(rets, n_samples=50, block_size=22, seed=2)
+    assert out.shape == (50,)
+    assert np.all(np.isfinite(out))
