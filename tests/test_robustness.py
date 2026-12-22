@@ -254,3 +254,111 @@ def test_build_heatmap_missing_value_column_raises_keyerror():
     df = _sensitivity_df({(252, 21, 0.5): 0.5})
     with pytest.raises(KeyError):
         build_heatmap(df, value_col="missing")
+
+
+def _sensitivity_fakes(monkeypatch, fail_on_attempt=None):
+    from src.evaluation import robustness
+
+    dates = pd.date_range("2020-01-01", periods=3, freq="D")
+    weights = pd.DataFrame({"w": [0.5, 0.5, 0.5]}, index=dates)
+    attempts = {"n": 0}
+
+    def fake_run_backtest(symbols, start_date, end_date, lookback, skip, top_fraction):
+        attempts["n"] += 1
+        if fail_on_attempt is not None and attempts["n"] == fail_on_attempt:
+            raise RuntimeError("simulated config failure")
+        return pd.Series([0.01, 0.02, 0.03], index=dates), weights, None
+
+    def fake_split_by_periods(returns, weights_):
+        return {
+            "train": {"returns": returns.iloc[:1], "weights": weights_.iloc[:1]},
+            "validation": {"returns": returns.iloc[1:2], "weights": weights_.iloc[1:2]},
+            "test": {"returns": returns.iloc[2:], "weights": weights_.iloc[2:]},
+        }
+
+    def fake_period_metrics(returns, weights_):
+        mean = float(returns.mean())
+        return {
+            "sharpe_ratio": mean * 100.0,
+            "annualized_return": mean * 10.0,
+            "max_drawdown": -mean * 100.0,
+            "trade_count": len(returns),
+            "annualized_turnover": float(returns.sum()),
+            "profit_factor": 1.0 + mean,
+        }
+
+    monkeypatch.setattr(robustness, "run_backtest_for_config", fake_run_backtest)
+    monkeypatch.setattr(robustness, "split_by_periods", fake_split_by_periods)
+    monkeypatch.setattr(robustness, "period_metrics", fake_period_metrics)
+    return attempts
+
+
+def test_run_parameter_sensitivity_builds_grid_and_maps_period_metrics(monkeypatch, tmp_path):
+    from src.evaluation import robustness
+
+    attempts = _sensitivity_fakes(monkeypatch)
+    out = tmp_path / "sensitivity.csv"
+
+    df = robustness.run_parameter_sensitivity(
+        ["AAA"],
+        "2020-01-01",
+        "2021-01-01",
+        lookbacks=[10, 20],
+        skips=[5],
+        top_fractions=[0.5, 1.0],
+        output_path=out,
+    )
+
+    assert attempts["n"] == 4
+    assert df.index.names == ["lookback", "skip", "top_fraction"]
+    assert df.index.tolist() == [(10, 5, 0.5), (10, 5, 1.0), (20, 5, 0.5), (20, 5, 1.0)]
+    assert list(df.columns) == [
+        "train_sharpe",
+        "val_sharpe",
+        "test_sharpe",
+        "test_ann_return",
+        "test_max_dd",
+        "test_trades",
+        "test_turnover",
+        "test_profit_factor",
+    ]
+    assert (df["train_sharpe"] == 1.0).all()
+    assert (df["val_sharpe"] == 2.0).all()
+    assert (df["test_sharpe"] == 3.0).all()
+    assert (df["test_ann_return"] == 0.3).all()
+    assert (df["test_max_dd"] == -3.0).all()
+    assert (df["test_trades"] == 1).all()
+    assert df["test_turnover"].tolist() == pytest.approx([0.03] * 4)
+    assert df["test_profit_factor"].tolist() == pytest.approx([1.03] * 4)
+
+    written = pd.read_csv(out, index_col=[0, 1, 2])
+    assert written.index.names == ["lookback", "skip", "top_fraction"]
+    pd.testing.assert_frame_equal(written, df)
+
+
+def test_run_parameter_sensitivity_continues_after_per_config_failure(monkeypatch):
+    from src.evaluation import robustness
+
+    attempts = _sensitivity_fakes(monkeypatch, fail_on_attempt=2)
+
+    df = robustness.run_parameter_sensitivity(
+        ["AAA"],
+        "2020-01-01",
+        "2021-01-01",
+        lookbacks=[10, 20],
+        skips=[5],
+        top_fractions=[0.5],
+    )
+
+    assert attempts["n"] == 2
+    assert len(df) == 2
+    assert df.loc[(10, 5, 0.5), "test_sharpe"] == 3.0
+    failed = df.loc[(20, 5, 0.5)]
+    assert failed["train_sharpe"] != failed["train_sharpe"]
+    assert failed["val_sharpe"] != failed["val_sharpe"]
+    assert failed["test_sharpe"] != failed["test_sharpe"]
+    assert failed["test_ann_return"] != failed["test_ann_return"]
+    assert failed["test_max_dd"] != failed["test_max_dd"]
+    assert failed["test_trades"] != failed["test_trades"]
+    assert failed["test_turnover"] != failed["test_turnover"]
+    assert failed["test_profit_factor"] != failed["test_profit_factor"]
