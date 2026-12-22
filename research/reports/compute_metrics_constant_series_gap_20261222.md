@@ -2,12 +2,15 @@
 
 ## Status
 
-OPEN (not fixed). Test-only regression contract added in
-`tests/test_backtest_engine_periods.py::test_compute_metrics_constant_positive_returns_fail_closed_zero_sharpe`
-(strict-xfail). No source change this session: fixing `compute_metrics` would
-alter computed overlay/backtest metrics and could change committed report
-numbers, so the fix is a separate bounded task with its own re-derivation
-check.
+FIXED in this change (2026-12-22). The strict-xfail contract was flipped to a
+passing regression test and a second constant-negative/Sortino regression was
+added. The fix is the smallest exact guard that mirrors the existing
+`src/evaluation/sharpe.py` convention: `ptp == 0.0` forces the volatility to
+zero, which closes the Sharpe and Sortino divisions by failing closed. It is
+bit-identical for every non-constant series, so no committed artifact number
+produced from a real (non-constant) return path changes.
+
+## Fix applied
 
 ## Evidence
 
@@ -42,43 +45,54 @@ convention.
 - `sortino` is similarly affected through `downside_vol` when all returns are
   constant-negative (downside std also ~1e-17).
 
-## Proposed fix (next bounded task)
+## Fix applied
 
-Mirror the `sharpe.py` guard exactly (no invented epsilon):
+`src/backtest/engine.py::compute_metrics` now forces `ann_vol = 0.0` when
+`n_days > 1` and `np.ptp(returns.to_numpy()) == 0.0`, and forces
+`downside_vol = 0.0` when the downside subset has `ptp == 0.0`. (`Series.ptp`
+is unavailable on the repo's pandas 3.1.2, so the numpy peak-to-peak is used,
+matching `src/evaluation/sharpe.py`.) This only changes exactly-constant
+series (`ptp == 0.0`), leaving all non-constant paths bit-identical.
 
-- after `ann_vol = returns.std() * sqrt(ppy) if n_days > 1 else 0.0`, add
-  `if returns.ptp() == 0.0: ann_vol = 0.0`
-- for the downside branch, after
-  `downside_vol = downside.std() * sqrt(ppy) if len(downside) > 1 else 0.0`,
-  add `if len(downside) > 1 and downside.ptp() == 0.0: downside_vol = 0.0`
+## Verification (re-derived live 2026-12-22T11:40Z)
 
-This only changes exactly-constant series (`ptp == 0.0`), leaving all
-non-constant paths bit-identical.
-
-## Verification plan for the fix
-
-1. Flip the strict-xfail to a passing regression test (asserts
-   `annualized_volatility == 0.0` and `sharpe_ratio == 0.0` for constant
-   positive returns; also constant-negative for sortino).
-2. Run `pytest -q tests/test_backtest_engine_periods.py` → all pass, 0 xfail.
-3. Re-run the focused gate suite
+1. `pytest -q tests/test_backtest_engine_periods.py` -> **25 passed**, 0 xfailed.
+2. Focused gate + consumer suite
    (`test_post_gate_orchestrator.py`, `test_candidate_shortlist_934.py`,
-   `test_evaluation_risk.py`) and the compute_metrics consumers
-   (`test_eval_cryptofunding.py`, `test_paper_trading_drawdown.py`).
-4. Re-run `research/drift_invariant_check.py`,
-   `paper_record_raw_coverage_audit.py`, and
-   `paper_trading_artifact_reconciliation_audit.py`; confirm the state sha and
-   `data/raw` are untouched.
-5. Re-derive any committed number produced through `compute_metrics` on a
-   constant-return period (grep the experiment/report corpus for such inputs).
-   If a committed figure changes, file an erratum-style correction rather than
-   silently editing the record.
-6. `ruff check` clean; diff limited to `src/backtest/engine.py`, the test file,
-   and the report.
+   `test_evaluation_risk.py`, `test_eval_cryptofunding.py`,
+   `test_paper_trading_drawdown.py`) -> **197 passed**, PYTEST_EXIT=0.
+3. Remaining `compute_metrics` consumers
+   (`test_month_end_candidate_reaudit.py`, `test_eval_cryptofunding_001.py`) ->
+   **44 passed**; synthetic-constant callers
+   (`test_tsmomentum_fold_regime_attribution.py`,
+   `test_regime_lag_record_counterfactual_001.py`, `test_drift.py`) -> **99 passed**.
+4. `ruff check src scripts` -> All checks passed. (`ruff format --check` reports
+   pre-existing reflows elsewhere in `engine.py`/this test file, none on the
+   added lines; not reformatted to keep the diff minimal.)
+5. Direct repro: constant positive -> `annualized_volatility=0.0`,
+   `sharpe_ratio=0.0`, `sortino_ratio=0.0`; constant negative -> vol 0.0,
+   sortino 0.0. A non-constant series matches the pre-fix closed form exactly
+   (`vol 0.2922519461013049`, `sharpe 1.5046386624224064`, `sortino
+   2.498526564865526`).
+6. `research/drift_invariant_check.py` -> `sessions=494 regime_transitions=9
+   high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+7. `paper_record_raw_coverage_audit.py --extend-before 2026-11-30` ->
+   `OVERALL: PASS` (494/466/28, attested=22).
+8. `paper_trading_artifact_reconciliation_audit.py --no-report` ->
+   `OVERALL: PASS` (attested=0, window 2025-01-02..2026-12-21).
+9. `sha256sum data/processed/paper_trading_state.yaml` unchanged
+   (`1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3`);
+   `git status --porcelain -- data/raw` empty.
+10. No committed report number was produced from a constant-return period: the
+    only constant inputs are the synthetic tests above, and the real-data
+    `compute_metrics` callers are non-constant. No erratum required.
 
 ## Scope boundaries
 
-- Test-only this session; no source, config, threshold, gate, cost, universe,
-  workflow, state, or `data/raw` change.
-- Does not affect the post-gate extend (which does not call `compute_metrics`
-  on the paper state path) and does not change any committed artifact by itself.
+- Source (`src/backtest/engine.py`) plus regression tests and this record; no
+  config, threshold, gate, cost, universe, workflow, state, or `data/raw`
+  change.
+- Only exactly-constant series change (all non-constant paths bit-identical),
+  so no committed real-data artifact number is altered. Does not affect the
+  post-gate extend, which does not call `compute_metrics` on the paper state
+  path.

@@ -16,9 +16,8 @@ tests pin, on synthetic data only:
 - ``compute_metrics`` closed forms for empty input, non-positive
   ``periods_per_year``, exact zero volatility, single observation, all-negative
   and mixed returns, the trade-count threshold, average exposure, the
-  ``periods_per_year`` scaling, and input non-mutation; a strict-xfail contract
-  pins the constant-series numerical gap (floating-point std instead of the
-  fail-closed zero).
+  ``periods_per_year`` scaling, input non-mutation, and the exact-constant-series
+  fail-closed guard (zero volatility and zero Sharpe/Sortino).
 
 The tests never read the canonical state, never write anything, never touch
 data/raw, and never use the network.
@@ -476,15 +475,6 @@ def test_compute_metrics_does_not_mutate_inputs():
     pd.testing.assert_frame_equal(weights, weights_before)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "compute_metrics lacks the exact-constant-series guard present in "
-        "src/evaluation/sharpe.py: a perfectly constant positive return series "
-        "has std ~1e-17 from floating-point summation, so ann_vol is ~2.9e-17 "
-        "instead of 0.0 and sharpe is ~3.9e17 instead of the fail-closed 0.0"
-    ),
-)
 def test_compute_metrics_constant_positive_returns_fail_closed_zero_sharpe():
     returns, weights = _metric_inputs([0.01] * 10, [[1.0, 0.0]] * 10)
 
@@ -492,3 +482,12 @@ def test_compute_metrics_constant_positive_returns_fail_closed_zero_sharpe():
 
     assert metrics["annualized_volatility"] == 0.0
     assert metrics["sharpe_ratio"] == 0.0
+
+
+def test_compute_metrics_constant_negative_returns_fail_closed_zero_sortino():
+    returns, weights = _metric_inputs([-0.01] * 10, [[1.0, 0.0]] * 10)
+
+    metrics = compute_metrics(returns, weights, 1e-4, 2e-4, 0.0)
+
+    assert metrics["annualized_volatility"] == 0.0
+    assert metrics["sortino_ratio"] == 0.0

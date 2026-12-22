@@ -83,6 +83,10 @@ def compute_metrics(
 
     # Annualized volatility
     ann_vol = returns.std() * np.sqrt(ppy) if n_days > 1 else 0.0
+    # Fail closed on an exactly-constant series: floating-point summation can
+    # leave a ~1e-17 residual std, which would otherwise yield a huge Sharpe.
+    if n_days > 1 and float(np.ptp(returns.to_numpy())) == 0.0:
+        ann_vol = 0.0
 
     # Sharpe ratio (using provided risk-free rate)
     sharpe = (ann_return - rf_annual) / ann_vol if ann_vol > 0 else 0.0
@@ -90,6 +94,8 @@ def compute_metrics(
     # Sortino ratio (downside deviation)
     downside = returns[returns < 0]
     downside_vol = downside.std() * np.sqrt(ppy) if len(downside) > 1 else 0.0
+    if len(downside) > 1 and float(np.ptp(downside.to_numpy())) == 0.0:
+        downside_vol = 0.0
     sortino = (ann_return - rf_annual) / downside_vol if downside_vol > 0 else 0.0
 
     # Max drawdown
