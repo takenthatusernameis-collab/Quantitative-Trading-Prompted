@@ -97,13 +97,23 @@ def test_determinism_two_runs():
     assert p1["cost_breakdown"] == p2["cost_breakdown"]
 
 
-def test_files_created_by_tool():
-    # ensure expected files exist after running tool
-    res = subprocess.run([sys.executable, "research/pairs_001_failure_analysis.py"], check=False, cwd=REPO_ROOT, stdout=subprocess.PIPE)
+def test_cli_smoke_does_not_modify_committed_artifacts():
+    # The committed experiment contains a manual pre-registration section
+    # ("## Hypothesis reference") that the tool does not render, so a default
+    # CLI run would overwrite it and destroy the pre-registration. Run the CLI
+    # in --no-report mode and assert the committed artifacts stay byte-identical;
+    # the actual write path is covered in-process by
+    # test_main_writes_reports_to_tmp_paths.
+    report = REPO_ROOT / "research/reports/pairs_001_failure_analysis.md"
+    experiment = REPO_ROOT / "research/experiments/pairs_001_failure_analysis.md"
+    before = (report.read_bytes(), experiment.read_bytes())
+    res = subprocess.run(
+        [sys.executable, "research/pairs_001_failure_analysis.py", "--no-report"],
+        check=False, cwd=REPO_ROOT, stdout=subprocess.PIPE,
+    )
     assert res.returncode == 0
-    assert (REPO_ROOT / "research/experiments/pairs_001_failure_analysis.md").exists()
-    assert (REPO_ROOT / "research/reports/pairs_001_failure_analysis.md").exists()
     assert b"OVERALL: PASS" in res.stdout
+    assert (report.read_bytes(), experiment.read_bytes()) == before
 
 
 def _synthetic_payload(**overrides):
