@@ -207,6 +207,164 @@ def test_render_report_and_experiment_strings() -> None:
     assert "WF SMA-200 mean Sharpe: 1.2500 (folds 48)" in experiment
 
 
+def test_sha256_file_empty_file(tmp_path: Path) -> None:
+    path = tmp_path / "empty.bin"
+    path.write_bytes(b"")
+    assert audit.sha256_file(path) == hashlib.sha256(b"").hexdigest()
+
+
+def test_sha256_file_multichunk_forces_multiple_reads(tmp_path: Path) -> None:
+    path = tmp_path / "big.bin"
+    content = b"x" * (2 * 1024 * 1024 + 13)  # exceeds the 1 MiB read chunk
+    path.write_bytes(content)
+    assert audit.sha256_file(path) == hashlib.sha256(content).hexdigest()
+
+
+def test_sha256_file_directory_fail_closed(tmp_path: Path) -> None:
+    dir_path = tmp_path / "subdir"
+    dir_path.mkdir()
+    with pytest.raises(IsADirectoryError):
+        audit.sha256_file(dir_path)
+
+
+def test_sha256_file_missing_file_fail_closed(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        audit.sha256_file(tmp_path / "does_not_exist.bin")
+
+
+def test_fingerprint_empty_dir(tmp_path: Path) -> None:
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert audit.fingerprint(empty) == {}
+
+
+def test_fingerprint_file_input_yields_empty(tmp_path: Path) -> None:
+    file_only = tmp_path / "just_a_file.bin"
+    file_only.write_bytes(b"x")
+    assert audit.fingerprint(file_only) == {}
+
+
+def test_fingerprint_outside_root_is_skipped(tmp_path: Path) -> None:
+    outside = tmp_path / "outside_repo"
+    outside.mkdir()
+    (outside / "file.bin").write_bytes(b"x")
+    assert audit.fingerprint(outside) == {}
+
+
+def test_tracked_artifact_hashes_match_sha256_file() -> None:
+    hashes = audit.tracked_artifact_hashes()
+    assert hashes, "tracked trees should contain at least one tracked file"
+    for rel, digest in hashes.items():
+        assert len(digest) == 64 and all(c in "0123456789abcdef" for c in digest)
+        assert digest == audit.sha256_file(REPO_ROOT / rel)
+
+
+def test_fmt_negative_zero_int_digits_and_inf() -> None:
+    assert audit.fmt(-1.25) == "-1.250000"
+    assert audit.fmt(0.0) == "0.000000"
+    assert audit.fmt(7) == "7.000000"
+    assert audit.fmt(0, 0) == "0"
+    assert audit.fmt(2.5, 2) == "2.50"
+    assert audit.fmt(float("inf")) == "inf"
+
+
+def test_load_close_from_cache_empty_frame_fail_closed(tmp_path: Path) -> None:
+    pd.DataFrame({"Close": []}).to_parquet(tmp_path / "SPY.parquet")
+    with pytest.raises(audit.AuditError, match="empty calendar"):
+        audit.load_close_from_cache(["SPY"], tmp_path)
+
+
+def test_load_close_from_cache_missing_close_column(tmp_path: Path) -> None:
+    pd.DataFrame({"NotClose": [1.0, 2.0]}).to_parquet(tmp_path / "SPY.parquet")
+    with pytest.raises(KeyError):
+        audit.load_close_from_cache(["SPY"], tmp_path)
+
+
+def test_load_close_from_cache_unsorted_index_is_sorted(tmp_path: Path) -> None:
+    idx = pd.to_datetime(["2024-01-03", "2024-01-01", "2024-01-02"])
+    pd.DataFrame({"Close": [103.0, 101.0, 102.0]}, index=idx).to_parquet(
+        tmp_path / "SPY.parquet"
+    )
+    out = audit.load_close_from_cache(["SPY"], tmp_path)
+    assert out.index.is_monotonic_increasing
+    assert out["SPY"].tolist() == [101.0, 102.0, 103.0]
+
+
+def test_run_plateau_exactly_two_passes_is_robust(monkeypatch) -> None:
+    sharpes = {150: 0.5, 175: 0.9, 200: 1.0, 226: 0.4, 250: 0.3, 277: 0.2}
+    monkeypatch.setattr(
+        audit,
+        "eval_candidate_test_period",
+        lambda close, spy_sma_window: _plateau_metrics(sharpes[spy_sma_window]),
+    )
+    result = audit.run_plateau_for_sma(close=pd.DataFrame())
+    assert result["n_pass"] == 2
+    assert result["is_robust"] is True
+
+
+def test_run_plateau_all_six_pass(monkeypatch) -> None:
+    monkeypatch.setattr(
+        audit,
+        "eval_candidate_test_period",
+        lambda close, spy_sma_window: _plateau_metrics(1.0),
+    )
+    result = audit.run_plateau_for_sma(close=pd.DataFrame())
+    assert result["n_pass"] == 6
+    assert result["is_robust"] is True
+
+
+def _payload_all_pass() -> dict:
+    return {
+        "candidate_id": audit.CANDIDATE_ID,
+        "cycle": audit.CYCLE,
+        "sma_baseline": audit.SMA_BASELINE,
+        "sma_new": audit.SMA_NEW,
+        "run_cycle6_sma_still_baseline": True,
+        "walkforward_sma200": {"summary": {"mean_test_sharpe": 1.25, "n_folds": 48}},
+        "walkforward_sma175": {"summary": {"mean_test_sharpe": 0.9, "n_folds": 48}},
+        "plateau": {"n_pass": 6, "is_robust": True},
+        "checks": [{"name": "cache_loaded", "pass": True}],
+        "read_only": {
+            "data_unchanged": True,
+            "config_unchanged": True,
+            "committed_artifacts_unchanged": True,
+        },
+    }
+
+
+def test_main_writes_report_and_experiment_and_passes(
+    monkeypatch, tmp_path: Path
+) -> None:
+    report_path = tmp_path / "report.md"
+    exp_path = tmp_path / "experiment.md"
+    monkeypatch.setattr(audit, "run_audit", lambda: _payload_all_pass())
+    monkeypatch.setattr(audit, "OUT_REPORT", report_path)
+    monkeypatch.setattr(audit, "OUT_EXP", exp_path)
+    assert audit.main() == 0
+    assert report_path.exists() and exp_path.exists()
+    report = report_path.read_text()
+    assert "# TSMomentum SMA-175 Validation" in report
+    assert "Change validated: SPY SMA window 200 -> 175 days" in report
+    assert "- [cache_loaded]: PASS" in report
+    experiment = exp_path.read_text()
+    assert "# Experiment: SMA-175 validation for tsmomentum_spytrend_001" in experiment
+
+
+def test_main_fails_when_any_check_fails_and_returns_one(
+    monkeypatch, tmp_path: Path
+) -> None:
+    report_path = tmp_path / "report.md"
+    exp_path = tmp_path / "experiment.md"
+    payload = _payload_all_pass()
+    payload["checks"] = [{"name": "cache_loaded", "pass": False}]
+    monkeypatch.setattr(audit, "run_audit", lambda: payload)
+    monkeypatch.setattr(audit, "OUT_REPORT", report_path)
+    monkeypatch.setattr(audit, "OUT_EXP", exp_path)
+    assert audit.main() == 1
+    assert report_path.exists() and exp_path.exists()
+    assert "[cache_loaded]: FAIL" in report_path.read_text()
+
+
 # --- Pre-existing report-existence guards (retained; check=False added for lint) ---
 
 
