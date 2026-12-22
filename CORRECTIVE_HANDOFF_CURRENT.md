@@ -1,3 +1,32 @@
+# Corrective Handoff — corrective invocation 201 (2026-12-22T08:24Z, this cycle)
+
+Date: 2026-12-22T08:24:00Z (corrective invocation 201 this cycle)
+Gate epoch: 1797976800 (2026-12-22T22:00:00Z) — not reached (T-49013s ≈ 13.6h; beyond session cutoff ~2026-12-22T12:58:00Z; remaining budget ~16493s); GATE_REACHABLE=0
+
+## Difference from invocation 200 (prior approach)
+
+Invocation 200 re-derived the green baseline with no durable change. This invocation (201) took a materially different, evidence-producing path: it investigated the prior open data-freshness finding instead of repeating pre-gate verification, proved the paper extend is immune to the stale canonical cache via its scratch+force wiring and pinning test, cross-checked all 494 sessions (zero returns ≡ regime_exposure 0), and quantified the canonical backfill gap with a `--dry-run` (232 rows). The only durable artifact is a new read-only report; no source/state/data/raw/workflow change and no cycle run (gate unreachable).
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `GATE_EPOCH=1797976800 STATE_SHA256=1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3 bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-49013s, GATE_REACHABLE=0, exit 0 (08:23:07Z)
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=494 regime_transitions=9 high_turnover_sessions=9 threshold=0.5, exit 0
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, exit 0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_paper_trading_extend.py` → 120 passed in 31.69s, exit 0
+- `git status --porcelain` → only the new untracked `research/reports/data_freshness_audit_20261222.md` (plus this/handoff edits); `git status --porcelain -- data/raw` → empty (0 lines)
+- `research/refresh_raw_cache.py --dry-run` → 8 symbols × 29 sessions (2026-11-11…12-21) = 232 rows, canonical untouched
+- Full 494-session cross-check: 70 zero daily returns, ALL with regime_exposure 0.0; 0 zero-return sessions with exposure 1.0; 75 exposure-0 sessions (70 zero + 5 transition-day nonzero)
+
+## Files changed
+
+New untracked `research/reports/data_freshness_audit_20261222.md` (this audit). This handoff entry. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
+
+Unresolved blocker (temporal, unchanged): gate 2026-12-22T22:00:00Z is T-49013s, beyond the session cutoff; the post-gate extend 494→495 and the post-cycle data/raw backfill (232 rows) await a post-gate session. No bridge launched.
+
+Next task: post-gate runbook — run the cycle once with `data/raw` clean at 11-10 and verify acceptance; only then backfill+commit the 232-row canonical equity cache and re-verify; optionally backfill crypto separately. See `research/reports/data_freshness_audit_20261222.md` and the top entry of NEXT_AGENT_TASK.md.
+
 # Corrective Handoff — corrective invocation 200 (2026-12-22T08:12Z, this cycle)
 
 Date: 2026-12-22T08:12:00Z (corrective invocation 200 this cycle)
