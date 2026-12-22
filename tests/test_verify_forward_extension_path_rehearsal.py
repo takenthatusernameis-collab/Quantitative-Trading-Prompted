@@ -110,3 +110,43 @@ class TestRawHashes:
         empty.mkdir()
         monkeypatch.setattr(fwd, "ROOT", tmp_path)
         assert fwd._raw_hashes() == {}
+
+class TestWithSyntheticBar:
+    """Unit tests for the ``_with_synthetic_bar`` pure helper."""
+
+    def test_returns_dataframe(self) -> None:
+        import pandas as pd
+        idx = pd.to_datetime(["2026-01-02", "2026-01-05"], utc=True)
+        frame = pd.DataFrame({"Close": [100.0, 101.0]}, index=idx)
+        out = fwd._with_synthetic_bar(frame, "2026-01-06", 0.01)
+        assert isinstance(out, pd.DataFrame)
+
+    def test_appends_one_row(self) -> None:
+        import pandas as pd
+        idx = pd.to_datetime(["2026-01-02", "2026-01-05"], utc=True)
+        frame = pd.DataFrame({"Close": [100.0, 101.0]}, index=idx)
+        out = fwd._with_synthetic_bar(frame, "2026-01-06", 0.01)
+        assert len(out) == len(frame) + 1
+
+    def test_target_date_present_in_index(self) -> None:
+        import pandas as pd
+        idx = pd.to_datetime(["2026-01-02", "2026-01-05"], utc=True)
+        frame = pd.DataFrame({"Close": [100.0, 101.0]}, index=idx)
+        out = fwd._with_synthetic_bar(frame, "2026-01-06", 0.01)
+        assert pd.Timestamp("2026-01-06", tz="UTC") in out.index
+
+    def test_does_not_mutate_input(self) -> None:
+        import pandas as pd
+        idx = pd.to_datetime(["2026-01-02", "2026-01-05"], utc=True)
+        frame = pd.DataFrame({"Close": [100.0, 101.0]}, index=idx)
+        n = len(frame)
+        fwd._with_synthetic_bar(frame, "2026-01-06", 0.01)
+        assert len(frame) == n
+
+    def test_move_zero_keeps_close(self) -> None:
+        import pandas as pd
+        idx = pd.to_datetime(["2026-01-02", "2026-01-05"], utc=True)
+        frame = pd.DataFrame({"Close": [100.0, 101.0]}, index=idx)
+        out = fwd._with_synthetic_bar(frame, "2026-01-06", 1.0)
+        last_close = float(out["Close"].iloc[-1])
+        assert abs(last_close - 101.0) < 1e-9
