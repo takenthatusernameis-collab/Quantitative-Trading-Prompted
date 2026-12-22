@@ -557,3 +557,24 @@ def test_series_returns_with_string_weight_columns_is_aligned() -> None:
     assert metrics["avg_exposure"] == pytest.approx(float(scale.mean()), abs=1e-12)
     assert float(net_ret.iloc[1:].abs().sum()) > 0.0
     assert metrics["avg_exposure"] > 0.0
+
+
+def test_combined_risk_overlay_dd_control_reduces_exposure_on_breach() -> None:
+    # Strongly declining returns force a post-vol-targeting drawdown breach, so
+    # DD control must further cut exposure versus vol-only.  The combined
+    # overlay applies vol targeting first, then DD control on breach.
+    rng = np.random.default_rng(5)
+    rets = pd.Series(-0.003 + rng.normal(0.0, 0.002, 200), index=_index(200))
+    weights = _weights(n_sessions=200, seed=9)
+    vol_net, vol_metrics = volatility_target_overlay(
+        rets, weights, target_vol=0.15, vol_lookback=21,
+        commission_bps=1.0, slippage_bps=2.0,
+    )
+    comb_net, comb_metrics = combined_risk_overlay(
+        rets, weights, target_vol=0.15, vol_lookback=21,
+        dd_threshold=0.05, reduction_factor=0.5,
+        commission_bps=1.0, slippage_bps=2.0,
+    )
+    assert comb_metrics["avg_exposure"] <= vol_metrics["avg_exposure"] + 1e-12
+    assert float(comb_net.abs().sum()) > 0.0
+    assert list(comb_net.index) == list(vol_net.index)

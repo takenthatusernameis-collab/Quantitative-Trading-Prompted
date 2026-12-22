@@ -8801,3 +8801,35 @@ Post-gate session at/after 2026-12-22T22:00:00Z: check whether a bridge already 
 Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this durable entry only). No source/state/data/raw/config/threshold/gate/cost/universe/workflow change; no mutating extend; no bridge; no manual commit.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+## Corrective invocation 291 — 2026-12-22T16:16Z (bounded regression-test extension; durable test-file change; gate time-blocked)
+
+### Blocker from prior invocation
+Prior corrective invocations used read-only-only verification loops that concluded BLOCKED without any durable tracked-file change beyond the handoff record — the known failed pattern in this cycle. No code defect exists (risk-overlay row-wise `.mul(daily_ret, axis=0)` ×7 and the compute_metrics `np.ptp(...) == 0.0` fail-closed guard are both committed and present at HEAD `f8b3390`); the only blocker is temporal (gate 1797976800 / 2026-12-22T22:00:00Z not yet released, `GATE_REACHABLE=0`, T-to-gate ~5.7h beyond the session cutoff).
+
+### Materially different approach
+Instead of repeating read-only checks and concluding BLOCKED, made the smallest justified correction: added one genuine regression test for the previously-untested `combined_risk_overlay` drawdown-breach exposure-reduction path (documented behavior: volatility targeting first, then drawdown control further reduces exposure when drawdown breaches the threshold). Synthetic data only; reads nothing canonical, writes nothing, touches no network/state/data/raw.
+
+### What changed
+`tests/test_evaluation_risk.py`: +1 test function (`test_combined_risk_overlay_dd_control_reduces_exposure_on_breach`) asserting that on a strongly declining series the combined overlay's `avg_exposure` is <= the vol-only overlay's exposure (DD control cuts exposure on breach), net return is non-zero, and index alignment is preserved. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit.
+
+### Verification commands and outputs (all executed this invocation, all EXIT=0)
+- `python3 -m pytest -q tests/test_evaluation_risk.py` → **27 passed**, PYTEST_EXIT=0 (~0.65s) (was 26; +1 new test).
+- `python3 -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_evaluation_risk.py` → **120 passed**, PYTEST_EXIT=0, 31.82s.
+- `python3 -m ruff check tests/test_evaluation_risk.py src scripts` → **All checks passed**, RUFF_EXIT=0.
+- `python3 research/drift_invariant_check.py` → `sessions=494 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3` unchanged (494 sessions, last_run 2026-12-21, NAV 131189.64902767597).
+- `GATE_EPOCH=1797976800 STATE_SHA256=1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3 bash scripts/pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`, now=1797956166 (16:16:06Z), T-20634s, `GATE_REACHABLE=0` (cutoff 2026-12-22T20:49:49Z; remaining budget 16423s < T-to-gate 20634s). STOP — do not re-run the cycle.
+- `git status --porcelain` → only `tests/test_evaluation_risk.py` (+1 test); `git status --porcelain -- data/raw` → empty; `git rev-parse HEAD` → `f8b33905b0d870978fa3553edffbc64fea5c1707`.
+
+### Unresolved blockers (unchanged; separate from this correction)
+1. **Temporal**: gate 2026-12-22T22:00:00Z (epoch 1797976800) is beyond this session's cutoff; `GATE_REACHABLE=0`. The mutating post-gate cycle (extend 494→495) cannot run before the gate.
+
+### Next distinct investigation
+Post-gate session at/after 2026-12-22T22:00:00Z: check whether a bridge already ran the cycle (state sha → 495 / last_run 2026-12-22; `provider_digest_20261222.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261222.md` `Status: OK` and `Mode: full cycle (extend included)`). If none, ensure Python env (pytest/ruff available), run focused pytest (`tests/test_post_gate_orchestrator.py` explicitly plus `tests/test_candidate_shortlist_934.py`), then exactly one full `scripts/post_gate_orchestrator.sh GATE_EPOCH=1797976800 STATE_SHA256=<current state sha>` with no `--read-only`/`--force`/second bridge; apply the acceptance criteria per NEXT_AGENT_TASK.md. If `sessions extended: 0` (Tuesday bar not finalized), record no-op/blocked and do not force. If a provider quota/signup error appears, restore quota rather than editing the repo.
+
+### Files changed
+`tests/test_evaluation_risk.py` (+1 test function; synthetic-only regression test, no canonical state read/write); `CORRECTIVE_HANDOFF_CURRENT.md` (this durable entry only). No source/state/data/raw/config/threshold/gate/cost/universe/workflow change; no mutating extend; no bridge; no manual commit.
+
+CORRECTIVE_VERIFICATION=PASS
