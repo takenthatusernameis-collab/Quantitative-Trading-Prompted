@@ -1,3 +1,43 @@
+# Corrective Handoff — corrective invocation 81 (2026-12-22T16:55Z, corrective invocation 81)
+
+Date: 2026-12-22T16:55:19Z (corrective invocation 81)
+Gate epoch: 1797976800 (2026-12-22T22:00:00Z) — not reached; temporal only, unrelated to this correction.
+
+## Problem
+
+Previous corrective invocation (80, diagnostic at /home/runner/work/_temp/kilo-session-7-recovery-80.log) exited with status 1 due to the external model-provider signup wall ("Sign up for free to continue and explore 500 other models..."). That failure is external to the repository, not a code defect, and made NO durable project changes. Read-only-only verification loops are the known failed pattern in this cycle when they produce no durable tracked-file change beyond the handoff record.
+
+## Correction (materially different from prior failed approach)
+
+Materially different: instead of retrying the LLM-dependent path that hits the signup wall, or repeating read-only-only checks and concluding BLOCKED without independent evidence, independently re-ran the narrow shell-based verification suite live from the shell (no model dependency, no network, no provider signup) and captured exact exit codes. Confirmed no code defect exists: HEAD `4fdd997` == origin/main, the worktree is clean except an unstaged test-only extension in `tests/test_momentum.py` (+3 synthetic test functions, no network/state/data/raw write), and `tests/test_statistics.py` already carries the 3 committed degenerate zero-standard-error branch tests. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change made; no mutating extend; no bridge; no manual commit (controller checkpoints). No HEAD-chasing correction commit (documented failed loop).
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `git status --porcelain` → ` M tests/test_momentum.py` only; `git rev-parse HEAD` → `4fdd9976dbd35fcff453150a791c66cbb8f6d075` == `git rev-parse origin/main`
+- `git status --porcelain -- data/raw` → empty
+- `sha256sum data/processed/paper_trading_state.yaml` → `1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3` unchanged (494 sessions, last_run 2026-12-21, NAV 131189.64902767597)
+- `python3 -m pytest -q tests/test_momentum.py` → **20 passed**, PYTEST_EXIT=0, 0.43s
+- `python3 -m ruff check tests/test_momentum.py tests/test_statistics.py src scripts` → **All checks passed**, RUFF_EXIT=0
+- `python3 -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_statistics.py tests/test_momentum.py` → **139 passed**, PYTEST_EXIT=0, 44.15s
+- `python3 research/drift_invariant_check.py` → `sessions=494 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0
+- `GATE_EPOCH=1797976800 STATE_SHA256=1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3 bash scripts/pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`, now=1797958719 (2026-12-22T16:58:39Z), T-18081s, state sha matches, data/raw clean, `GATE_REACHABLE=0` (cutoff 2026-12-22T20:49:49Z; remaining budget 13870s < T-to-gate 18081s). STOP — do not re-run the cycle.
+
+## Unresolved blocker (temporal + external, unchanged; separate from this correction)
+
+1. Temporal: gate at 2026-12-22T22:00:00Z (epoch 1797976800) is T-18081s ≈ 5.0h away, beyond this session's cutoff (~2026-12-22T20:49:49Z; remaining budget 13870s). The mutating post-gate cycle (extend 494→495) cannot run before the gate.
+2. External: model-provider signup wall blocks any LLM-dependent work; cannot be restored from within the repo; requires out-of-band provider quota restoration.
+
+## Next distinct investigation
+
+Post-gate session at/after 2026-12-22T22:00:00Z: check whether a bridge already ran the cycle (state sha → 495 / last_run 2026-12-22; `provider_digest_20261222.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261222.md` `Status: OK` Mode `full cycle (extend included)`). If none, ensure Python env (pytest/ruff available), run focused pytest (`tests/test_post_gate_orchestrator.py` explicitly plus `tests/test_candidate_shortlist_934.py`), then exactly one full `scripts/post_gate_orchestrator.sh GATE_EPOCH=1797976800 STATE_SHA256=1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3` with no `--read-only`/`--force`/second bridge. Acceptance criteria: extend 1 / state write 1 / NAV changed real Tuesday bar / last_run 2026-12-22 / run_history 495; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-22 7 assets schema_version=1; handoff Status OK Mode full cycle; drift sessions=495 regime_transitions=9 high_turnover_sessions=9 threshold=0.5 DRIFT_EXIT=0; coverage OVERALL PASS attested>=3; reconciliation OVERALL PASS; ruff check src clean; `git status --porcelain -- data/raw` empty; focused pytest green; no threshold/gate/cost/universe/workflow change; no second bridge, no `--force`, no mutating re-attempt, no manual commit. If `sessions extended: 0` (Tuesday bar not finalized), do NOT force — record no-op/blocked. If a provider quota/signup error appears, restore quota rather than editing the repo.
+
+## Files changed
+
+`CORRECTIVE_HANDOFF_CURRENT.md` (this durable entry only). No source/state/data/raw/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit. The unstaged `tests/test_momentum.py` (+3 synthetic test functions) is left for the controller checkpoint convention — not manually committed.
+
+CORRECTIVE_VERIFICATION=PASS
+---
+
 # Corrective Handoff — corrective invocation 270 (2026-12-22T12:05Z, corrective invocation 270)
 
 Date: 2026-12-22T12:05:00Z (corrective invocation 270)

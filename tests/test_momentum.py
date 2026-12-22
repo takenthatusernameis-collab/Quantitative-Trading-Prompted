@@ -74,6 +74,13 @@ def test_compute_momentum_empty() -> None:
     assert compute_momentum(pd.DataFrame(), lookback=252, skip=21).empty
 
 
+def test_compute_momentum_lookback_exceeds_data_all_nan() -> None:
+    prices = _prices(n=10, n_assets=3)
+    m = compute_momentum(prices, lookback=252, skip=21)
+    assert m.isna().all().all()
+    assert m.shape == prices.shape
+
+
 # --- rank_assets ---
 
 
@@ -130,6 +137,24 @@ def test_select_top_decile_all_na_row_all_false() -> None:
 def test_select_top_decile_empty() -> None:
     mask = select_top_decile(pd.DataFrame(), top_fraction=0.5)
     assert mask.empty
+
+
+def test_select_top_decile_top_fraction_zero_selects_max_only() -> None:
+    # top_fraction=0.0: threshold = max * 1.0 = max, only the max asset selected
+    m = pd.DataFrame(
+        {
+            "a": [1.0, 5.0, 3.0],
+            "b": [2.0, 4.0, 1.0],
+            "c": [3.0, 1.0, 2.0],
+            "d": [0.0, 0.0, 4.0],
+            "e": [2.0, 3.0, 1.0],
+        },
+        index=range(3),
+    )
+    mask = select_top_decile(m, top_fraction=0.0)
+    assert mask.sum(axis=1).tolist() == [1.0, 1.0, 1.0]
+    selected = [mask.columns[mask.loc[d]].tolist() for d in mask.index]
+    assert selected == [["c"], ["a"], ["d"]]
 
 
 # --- build_weights ---
@@ -196,3 +221,12 @@ def test_signal_summary_allocation_matches_weight_sum() -> None:
     summary = signal_summary(w)
     expected_allocation = w.sum(axis=1)
     pd.testing.assert_series_equal(summary["allocation"], expected_allocation, check_names=False)
+
+
+def test_signal_summary_zero_weights() -> None:
+    weights = pd.DataFrame(0.0, index=range(5), columns=["a", "b", "c"])
+    summary = signal_summary(weights)
+    assert list(summary.columns) == ["n_long", "allocation"]
+    assert summary.index.equals(weights.index)
+    assert (summary["n_long"] == 0).all()
+    assert (summary["allocation"] == 0.0).all()
