@@ -9029,3 +9029,23 @@ Post-gate session at/after 2026-12-22T22:00:00Z (epoch 1797976800): check whethe
 `tests/test_pairs_001_failure_analysis.py` (test-only: CLI smoke with `--no-report` + committed-artifact byte-identity guard; write path still covered in-process), `CORRECTIVE_HANDOFF_CURRENT.md` (this durable entry), and restored `research/experiments/pairs_001_failure_analysis.md` to HEAD (content unchanged vs HEAD). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit.
 
 CORRECTIVE_VERIFICATION=PASS
+
+## Corrective invocation 2 — 2026-12-22T20:25Z (full focused verification run; previous invocation ran only pre_gate_check and lacked verified-success evidence; gate temporally unreachable; no code defect; worktree clean)
+
+- Entry: HEAD `695c8f7bb976841a54a33d37e6a5f85225ed01af` == origin/main; worktree clean (`git status --porcelain` empty, including `data/raw`); state sha `1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3` unchanged (494 sessions, last_run 2026-12-21, NAV 131189.64902767597); `data/raw` clean; `provider_digest_20261221.json` present (session=2026-12-21, 7 assets, schema_version=1); `CORRECTIVE_HANDOFF_POSTGATE_20261221.md` Status: OK Mode: full cycle; no bridge/orchestrator processes; `/tmp/kilo-venv` functional (python 3.14.4, pytest 9.2.0, ruff 0.17.8).
+- Assigned task (post-gate runbook, extend 494 → 495, gate 2026-12-22T22:00:00Z epoch 1797976800): time-blocked, not a code defect. `GATE_REACHABLE=0` (gate T-5675s > controller cutoff ~2026-12-22T20:49:49Z). Mutating extend 494→495, bridge, `--force`, and manual commit refused by pre-gate contract — cannot run before the gate.
+- Materially different approach: previous invocation ran only `pre_gate_check.sh` (no pytest/ruff/drift), so it lacked verified-success evidence. This invocation ran the complete focused verification end-to-end with live output captured.
+- No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+- Verification commands and outputs (all executed this invocation, all EXIT=0):
+  - `GATE_EPOCH=1797976800 STATE_SHA256=1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3 bash scripts/pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`, now=1797971125 (2026-12-22T20:25:25Z) < gate 1797976800 (2026-12-22T22:00:00Z); T-5675s remaining; state sha matches; data/raw clean; `GATE_REACHABLE=0` (T-5675s > controller heartbeat cutoff 2026-12-22T20:49:49Z; remaining budget 1464s).
+  - `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → **93 passed** in 32.61s, PYTEST_EXIT=0.
+  - `/tmp/kilo-venv/bin/python -m ruff check src scripts` → **All checks passed**, RUFF_EXIT=0.
+  - `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → `OK high turnover implies regime transition` / `OK stored flags reproduce from state` / `OK recorded exposure matches artifact` / SUMMARY `sessions=494 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- After all checks: `git status --porcelain` empty; `git status --porcelain -- data/raw` empty; state sha unchanged; no gate artifacts; no mutating extend; no bridge; no manual commit. Baseline clean and green at HEAD `695c8f7`.
+- Unresolved blocker: gate 2026-12-22T22:00:00Z (epoch 1797976800) is ~1.6h away, beyond this session's cutoff (~2026-12-22T20:49:49Z); `GATE_REACHABLE=0`. The mutating post-gate cycle (extend 494→495) cannot run before the gate and awaits a post-gate session at/after 22:00Z.
+- Next distinct step (post-gate runbook, at/after 2026-12-22T22:00:00Z): check whether a bridge already ran the cycle (state sha → 495 / last_run 2026-12-22; `provider_digest_20261222.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261222.md` Status OK Mode full cycle). If none, ensure Python env, run focused pytest (`tests/test_post_gate_orchestrator.py` + `tests/test_candidate_shortlist_934.py`), then exactly one full `scripts/post_gate_orchestrator.sh GATE_EPOCH=1797976800 STATE_SHA256=<current state sha>` with no `--read-only`/`--force`/second bridge; apply acceptance criteria per NEXT_AGENT_TASK.md.
+
+### Files changed
+None (worktree clean; verification was read-only only; no source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit).
+
+CORRECTIVE_VERIFICATION=PASS
