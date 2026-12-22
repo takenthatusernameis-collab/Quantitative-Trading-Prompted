@@ -1,5 +1,9 @@
 # Cycle 18: Calendar/Rebalancing Effects Evaluation (calendar_effects_001)
 
+## Hypothesis reference
+
+- Hypothesis: `research/hypotheses/calendar_effects_001.md` (calendar_effects_001)
+
 **Generated:** 2026-10-13  |  **Code revision:** a95433b
 **Config SHA-256[:12]:** ea4e13ef7c34
 **History:** 2000-05-26 → 2026-10-09 (8,482 trading days)

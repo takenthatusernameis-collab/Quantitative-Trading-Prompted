@@ -1,5 +1,9 @@
 # Experiment: SMA-175 full promotion gate eval (tsmomentum_sma175_candidate, Cycle 920)
 
+## Hypothesis reference
+
+- Hypothesis: `research/hypotheses/tsmomentum_004.md` (tsmomentum_004)
+
 Read-only evaluation of SMA-175 candidate against full promotion gate suite from config/promotion_gates.yaml.
 
 - Decision: NO-GO

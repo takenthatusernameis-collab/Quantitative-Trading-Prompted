@@ -1,5 +1,9 @@
 # Experiment: SMA-175 promoted candidate (Cycle 917)
 
+## Hypothesis reference
+
+- Hypothesis: `research/hypotheses/tsmomentum_004.md` (tsmomentum_004)
+
 Promotes the SMA-175 variant of `tsmomentum_spytrend_001` (SPY SMA window = 175) as a separate tracked candidate. Incumbent baseline unchanged.
 
 - Report: research/reports/tsmomentum_sma175_promoted_candidate_001.md

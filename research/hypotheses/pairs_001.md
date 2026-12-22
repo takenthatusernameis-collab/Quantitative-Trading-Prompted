@@ -254,3 +254,7 @@ pre-registration commit hash is published with the result record.
 ```bash
 python -m pytest -q tests/test_pairs_001_evaluation.py
 ```
+
+## References
+
+-- Cycle 937 failure analysis: `research/experiments/pairs_001_failure_analysis.md`

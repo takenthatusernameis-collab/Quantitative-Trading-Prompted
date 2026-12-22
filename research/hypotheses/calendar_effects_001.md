@@ -445,6 +445,7 @@ Results will be labeled as exactly one of:
   bootstrap, seed=42 convention)
 - Walk-forward splits: `src/evaluation/walkforward.py`
   (`generate_walkforward_splits`)
+- Cycle 18 baseline walk-forward: `research/experiments/calendar_effects_baseline_wf_001.md`
 - AGENTS.md: Research Documentation Standards; "Baseline
   before complexity"; "Hypothesis first"; "Independent
   evaluation"; "Multiple-testing control"

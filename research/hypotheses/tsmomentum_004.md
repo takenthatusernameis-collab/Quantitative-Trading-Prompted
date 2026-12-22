@@ -134,6 +134,10 @@ Same as tsmomentum_002/003, plus:
 - Cycle 5 universe test: `research/experiments/tsmomentum_universe_001.md`
 - Cycle 4 combined risk overlay: `research/experiments/tsmomentum_combined_risk_001.md`
 - Cycle 916 SMA-175 phase stability audit (read-only variant sensitivity): `research/experiments/tsmomentum_sma175_phase_stability_001.md`
+- Cycle 914 SMA-175 validation (read-only): `research/experiments/tsmomentum_sma175_validation_001.md`
+- Cycle 915 SMA-175 promotion decision (read-only): `research/experiments/tsmomentum_sma175_decision_001.md`
+- Cycle 917 SMA-175 promoted candidate (read-only): `research/experiments/tsmomentum_sma175_promoted_candidate_001.md`
+- Cycle 920 SMA-175 full promotion gate eval (read-only): `research/experiments/tsmomentum_sma175_promotion_gate_eval_001.md`
 
 ---
 
