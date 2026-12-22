@@ -8763,3 +8763,41 @@ Post-gate session at/after 2026-12-22T22:00:00Z: (1) check whether a bridge alre
 Files changed: `tests/test_evaluation_risk.py` (+388/-13, test-only), new `research/reports/risk_overlay_series_alignment_defect_20261222.md` (untracked), `NEXT_AGENT_TASK.md` (header block prepended). No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+## Corrective invocation 271 — 2026-12-22T15:05Z (baseline verified green; no code defect; Kilo platform error external; gate time-blocked)
+
+### Blocker from prior invocation
+Prior corrective invocation exited due to a non-transient Kilo platform error (`bunfs`/drizzle `workspace` table migration query failure in `/home/runner/work/_temp/kilo-session-1.log`). That failure is external to the repository, made NO durable project changes, and is not a code defect. It cannot be corrected from within this repo.
+
+### Materially different approach
+Instead of retrying the failing platform path or repeating read-only checks without execution, independently re-derived the baseline from the live shell: installed the missing test tooling (numpy, pandas, pytest, pyarrow, ruff, yfinance — user-site only, no repo/requirements.txt change), ran the focused verification suite, and statically confirmed every previously-claimed fix is present in this snapshot.
+
+### What changed
+No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change. The worktree was already clean at HEAD `1fe7270` (single commit == origin/main). All claimed fixes verified already present:
+- `src/evaluation/risk.py` uses row-wise `weights.mul(daily_ret, axis=0)` at all portfolio-computation sites.
+- `src/evaluation/sharpe.py` (lines 84,112) and `src/backtest/engine.py` (lines 88,97) use `float(np.ptp(...)) == 0.0` constant-series fail-closed.
+- `tests/test_evaluation_risk.py::test_series_returns_with_string_weight_columns_is_aligned` is a passing regression test (not xfail), asserting non-zero net returns and `avg_exposure > 0`.
+
+No new defect found; nothing to implement. The durable output of this invocation is the verification record below.
+
+### Verification commands and outputs (all executed this invocation, all EXIT=0)
+- `python3 -m pip install numpy pandas pytest pyarrow ruff yfinance` → installed to user site; no repository files modified.
+- `python3 -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_evaluation_risk.py` → **119 passed**, PYTEST_EXIT=0, 31.91s.
+- `python3 research/drift_invariant_check.py` → `sessions=494 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `python3 -m ruff check src scripts` → **All checks passed**, RUFF_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3` (matches expected state sha; 494 sessions, last_run 2026-12-21).
+- `GATE_EPOCH=1797976800 STATE_SHA256=1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3 bash scripts/pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`, now=1797951690 (15:01:30Z), T-25110s, `GATE_REACHABLE=0` (cutoff 2026-12-22T20:49:49Z; remaining budget 20899s < T-to-gate 25110s). STOP — do not re-run the cycle.
+- `git status --porcelain` → empty; `git status --porcelain -- data/raw` → empty; `git rev-parse HEAD` → `1fe727029adcfb7a95d2c8d2bc54da30f7743b12` == origin/main.
+
+### Unresolved blockers (unchanged; separate from this correction)
+1. **External (Kilo platform)**: `bunfs`/drizzle migration query failure in kilo-session-1.log — cannot be resolved from the repo; requires Kilo platform recovery.
+2. **Temporal**: gate 2026-12-22T22:00:00Z (epoch 1797976800) is beyond this session's cutoff; `GATE_REACHABLE=0`. The mutating post-gate cycle (extend 494→495) cannot run before the gate.
+
+### Next distinct investigation
+Post-gate session at/after 2026-12-22T22:00:00Z: check whether a bridge already ran the cycle (state sha → 495 / last_run 2026-12-22; `provider_digest_20261222.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261222.md` `Status: OK` and `Mode: full cycle (extend included)`). If none, run focused pytest (`tests/test_post_gate_orchestrator.py` + `tests/test_candidate_shortlist_934.py`), then exactly one full `scripts/post_gate_orchestrator.sh GATE_EPOCH=1797976800 STATE_SHA256=1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3` with no `--read-only`/`--force`/second bridge, then apply the acceptance criteria per NEXT_AGENT_TASK.md. If `sessions extended: 0` (bar not finalized), record no-op/blocked and await/retry.
+
+Files changed: `CORRECTIVE_HANDOFF_CURRENT.md` (this durable entry only). No source/state/data/raw/config/threshold/gate/cost/universe/workflow change; no mutating extend; no bridge; no manual commit.
+
+CORRECTIVE_VERIFICATION=PASS
