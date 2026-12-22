@@ -233,3 +233,75 @@ def test_riskparity_path_delegates_to_builder(monkeypatch):
     assert calls == [(63, 0.3)]
     assert len(net_ret) == 4
     assert weights.iloc[-1].tolist() == [0.75, 0.25]
+
+
+def test_aggregate_canonical_mean_tracked_separately():
+    rows = [
+        {"fold": 1, "test_sharpe": 1.0, "test_sharpe_canonical": 2.0, "test_trades": 4},
+        {"fold": 2, "test_sharpe": 3.0, "test_sharpe_canonical": 1.0, "test_trades": 6},
+    ]
+    out = mod.aggregate(rows, "x")
+    assert out["label"] == "x"
+    assert out["n_folds"] == 2
+    assert out["folds"] == [1, 2]
+    assert out["mean_test_sharpe"] == pytest.approx(2.0)
+    assert out["mean_test_sharpe_canonical"] == pytest.approx(1.5)
+    assert out["total_test_trades"] == 10
+    assert out["pct_positive_sharpe"] == pytest.approx(1.0)
+
+
+def test_disjoint_annual_subset_all_overlap_keeps_earliest_only():
+    rows = [
+        {"fold": 1, "test_start": "2020-01-01", "test_end": "2020-06-30"},
+        {"fold": 2, "test_start": "2020-03-01", "test_end": "2020-08-31"},
+        {"fold": 3, "test_start": "2020-05-01", "test_end": "2020-10-31"},
+    ]
+    kept, info = mod.disjoint_annual_subset(rows)
+    assert [r["fold"] for r in kept] == [1]
+    assert info["n_kept"] == 1
+    assert info["folds"] == [1]
+    assert info["years"] == [2020]
+
+
+def test_disjoint_annual_subset_unsorted_across_years():
+    rows = [
+        {"fold": 5, "test_start": "2022-01-01", "test_end": "2022-12-31"},
+        {"fold": 1, "test_start": "2020-01-01", "test_end": "2020-12-31"},
+        {"fold": 3, "test_start": "2021-01-01", "test_end": "2021-12-31"},
+    ]
+    kept, info = mod.disjoint_annual_subset(rows)
+    assert [r["fold"] for r in kept] == [1, 3, 5]
+    assert info["n_kept"] == 3
+    assert info["years"] == [2020, 2021, 2022]
+
+
+def test_excess_bootstrap_zero_diffs_ci_collapses():
+    out = mod.excess_bootstrap([1.0, 1.0, 1.0], [1.0, 1.0, 1.0], 3)
+    assert out["excess"] == 0.0
+    assert out["fold_diffs"] == [0.0, 0.0, 0.0]
+    assert out["block"] == 2
+    assert out["seed"] == 20240101
+    assert out["n_obs"] == 3
+    assert out["primary_draws"] == 2000
+    assert out["ci_low"] == 0.0
+    assert out["ci_high"] == 0.0
+    assert set(out["ci"]) == {"2000", "1000"}
+    assert out["excludes_zero"] is False
+    assert out["positive"] is False
+
+
+def test_correlation_nan_heavy_series_returns_nan():
+    idx = pd.date_range("2020-01-01", periods=3, tz="UTC")
+    a = pd.Series([np.nan, np.nan, 1.0], index=idx)
+    b = pd.Series([1.0, np.nan, np.nan], index=idx)
+    assert np.isnan(mod.correlation(a, b))
+
+
+def test_pooled_oos_returns_folds_outside_range_empty():
+    idx = pd.date_range("2020-01-01", periods=4, tz="UTC", freq="D")
+    sr = pd.Series([0.01, 0.02, 0.03, 0.04], index=idx)
+    rows = [
+        {"test_start": "2021-01-01", "test_end": "2021-12-31"},
+        {"test_start": "2019-01-01", "test_end": "2019-12-31"},
+    ]
+    assert mod.pooled_oos_returns(sr, rows).empty
