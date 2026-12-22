@@ -185,3 +185,20 @@ def test_with_synthetic_bar_single_row_frame():
     out = mod._with_synthetic_bar(frame, "2026-12-10", 1.005)
     assert len(out) == 2
     assert out.index[-1] == pd.Timestamp("2026-12-10 00:00:00+00:00")
+
+
+def test_with_synthetic_bar_empty_frame_raises_index_error():
+    empty = _synthetic_frame().iloc[:0]
+    with pytest.raises(IndexError):
+        mod._with_synthetic_bar(empty, "2026-12-10", 1.005)
+
+
+def test_with_synthetic_bar_move_zero_zeroes_ohlc():
+    frame = _synthetic_frame()
+    out = mod._with_synthetic_bar(frame, "2026-12-10", 0.0)
+    fwd = out.iloc[-1]
+    assert fwd["Open"] == 0.0
+    assert fwd["High"] == 0.0
+    assert fwd["Low"] == 0.0
+    assert fwd["Close"] == 0.0
+    assert fwd["Volume"] == frame.iloc[-1]["Volume"]
