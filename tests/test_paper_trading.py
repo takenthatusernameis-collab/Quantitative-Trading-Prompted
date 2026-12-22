@@ -25,6 +25,7 @@ import sys
 from datetime import UTC
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -225,6 +226,38 @@ def test_state_from_yaml_missing_file_returns_defaults(tmp_path) -> None:
     assert state.cumulative_returns == []
 
 
+def test_state_from_yaml_partial_returns_defaults(tmp_path) -> None:
+    path = tmp_path / "partial.yaml"
+    path.write_text("last_run_date: '2026-01-15'\ncurrent_nav: 100500.0\n")
+    state = PaperTradingState.from_yaml(path)
+    assert state.last_run_date == "2026-01-15"
+    assert state.current_nav == pytest.approx(100500.0)
+    assert state.current_positions == {}
+    assert state.cumulative_returns == []
+    assert state.cumulative_pnl == []
+    assert state.cumulative_dates == []
+    assert state.peak_nav == 100000.0
+    assert state.max_drawdown == 0.0
+    assert state.drift_flags == {}
+    assert state.run_history == []
+    assert state.previous_regime_exposure is None
+
+
+def test_state_to_yaml_numpy_types_round_trip(tmp_path) -> None:
+    state = PaperTradingState(
+        last_run_date="2026-01-15",
+        current_nav=np.float64(100500.0),
+        peak_nav=np.int64(100100),
+        max_drawdown=np.float64(-0.05),
+    )
+    path = tmp_path / "state.yaml"
+    state.to_yaml(path)
+    loaded = PaperTradingState.from_yaml(path)
+    assert loaded.current_nav == pytest.approx(100500.0)
+    assert loaded.peak_nav == pytest.approx(100100.0)
+    assert loaded.max_drawdown == pytest.approx(-0.05)
+
+
 def test_state_to_yaml_atomic_write(tmp_path) -> None:
     state = PaperTradingState(last_run_date="2026-01-15", current_nav=100500.0)
     path = tmp_path / "nested" / "state.yaml"
@@ -287,6 +320,32 @@ def test_daily_update_idempotent_same_date(tmp_path, monkeypatch) -> None:
     assert artifacts == {}
     assert new_state.current_nav == before
     assert new_state.last_run_date == "2026-01-15"
+
+
+def test_daily_update_nan_net_return_keeps_nav(tmp_path, monkeypatch) -> None:
+    """A NaN net return coerces daily_pnl to 0.0 and leaves NAV unchanged."""
+    cfg = PaperTradingConfig()
+    cfg.output_dir = str(tmp_path / "out")
+    cfg.report_path = str(tmp_path / "report.md")
+    state = PaperTradingState(
+        last_run_date="2026-01-14",
+        cumulative_returns=[0.001] * 10,
+        cumulative_dates=["2026-01-0" + str(i) for i in range(1, 11)],
+        current_nav=100100.0,
+        peak_nav=100100.0,
+    )
+    nan_daily = _stub_daily("2026-01-15", float("nan"), cfg.universe)
+    monkeypatch.setattr(
+        "src.simulation.paper_trading.run_simulation",
+        lambda *a, **k: _StubSimulation(nan_daily),
+    )
+    new_state, artifacts = run_daily_paper_update(
+        cfg, state, market_data=nan_daily
+    )
+    assert new_state.last_run_date == "2026-01-15"
+    assert new_state.current_nav == pytest.approx(100100.0)
+    assert 0.0 in new_state.cumulative_returns
+    assert artifacts["daily_return"] == 0.0
 
 
 def test_daily_update_advances_state(tmp_path, monkeypatch) -> None:
