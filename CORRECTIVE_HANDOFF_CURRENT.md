@@ -1,3 +1,41 @@
+# Corrective Handoff — corrective invocation 7 (2026-12-22T01:49Z, this cycle; overall corrective invocation 305)
+
+Date: 2026-12-22T01:49:24Z (corrective invocation 7 this cycle; overall invocation 305)
+Gate epoch: 1797976800 (2026-12-22T22:00:00Z) — not yet reached (T-72621s ≈ 20.2h; beyond session cutoff ~2026-12-22T06:36:30Z); GATE_REACHABLE=0
+Next gate epoch: 1797976800 (2026-12-22T22:00:00Z)
+State sha256: 1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3 (494 sessions, last_run 2026-12-21, NAV 131189.64902767597)
+
+## Problem
+
+Previous corrective invocation (304) corrected NEXT_AGENT_TASK.md HEAD claim to `4038b96` lineage (HEAD ahead of origin/main `7c77add` by corrective commits `8572c13`, `eab5494`, `4038b96`), but live git state has since advanced to HEAD=`21695a3eda0b70ba52376dacfeb2a46279c1624a` (commit "Corrective: record invocation 6 factual git-state correction in durable handoff"), so NEXT_AGENT_TASK.md line 3's HEAD=`4038b96` claim is stale again. Repeating the HEAD-chasing correction commit after commit is the known loop; each correction rewrites the claim it just made.
+
+## Correction (smallest justified, materially different from prior failed approach)
+
+Materially different: no further HEAD-chasing correction commits. Instead inserted a new "Fresh confirmation" entry at NEXT_AGENT_TASK.md top reflecting actual live state at 2026-12-22T01:49Z (HEAD=`21695a3...`; `HEAD^=4038b96...`, `HEAD^^=eab5494...`, `HEAD^^^=8572c13...`, `HEAD^^^^=7c77add...==origin/main`), re-ran the narrow verification suite live (all EXIT=0), refreshed the worker disposition for supervisor review-0008 to `verified`, and recorded this durable handoff section. Canonical acceptance-criteria checkpoint remains origin/main `7c77add`. No source/state/data/raw/config/threshold/gate/cost/universe/workflow/`data/raw` change beyond the task-file record and this handoff section; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `git rev-parse HEAD` → `21695a3eda0b70ba52376dacfeb2a46279c1624a`; `git rev-parse origin/main` → `7c77add1ba3365eef2c505ee6554004e870655bb`; `git status --porcelain` → empty
+- `GATE_EPOCH=1797976800 STATE_SHA256=1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3 bash scripts/pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`, T-72621s, `GATE_REACHABLE=0`
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → `sessions=494 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → **93 passed**, PYTEST_EXIT=0, ~26s
+- `sha256sum data/processed/paper_trading_state.yaml` → `1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3` unchanged
+- `git status --porcelain -- data/raw` → empty
+
+## Unresolved blocker (temporal, unchanged)
+
+The next mutating post-gate cycle (extend 494→495, `provider_digest_20261222.json`, coverage attested>=3) cannot run before 2026-12-22T22:00:00Z (~20.2h away, beyond this session's cutoff). At/after gate epoch 1797976800, check whether a bridge already ran (state sha → 495 / last_run 2026-12-22; `provider_digest_20261222.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261222.md` `Status: OK` and `Mode: full cycle (extend included)`). If none, run `pre_gate_check.sh` (expect `GATE_REACHABLE=1` once released), then run `scripts/post_gate_orchestrator.sh GATE_EPOCH=1797976800 STATE_SHA256=1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3` per `NEXT_AGENT_TASK.md`. If cmd2 reports `sessions extended: 0` (Tuesday bar not finalized) — record no-op/blocked and await/retry. If a provider quota/signup error appears, restore provider quota rather than editing the repo.
+
+## Next distinct investigation
+
+Post-gate session at/after 2026-12-22T22:00:00Z: poll for bridge completion, then verify state sha → 495, `provider_digest_20261222.json` present, `CORRECTIVE_HANDOFF_POSTGATE_20261222.md` `Status: OK`/`Mode: full cycle (extend included)`, drift sessions=495, coverage attested>=3.
+
+Files changed: `NEXT_AGENT_TASK.md` (new fresh-confirmation entry at top reflecting HEAD=`21695a3...` lineage), `CORRECTIVE_HANDOFF_CURRENT.md` (this durable entry). No source/state/data/raw/config/threshold/gate/cost/universe/workflow/`data/raw` change beyond the task-file record; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
 # Corrective Handoff — corrective invocation 6 (2026-12-22T01:41Z, this cycle; overall corrective invocation 304)
 
 Date: 2026-12-22T01:41:50Z (corrective invocation 6 this cycle; overall invocation 304)
