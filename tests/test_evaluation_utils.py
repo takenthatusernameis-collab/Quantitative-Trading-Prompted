@@ -124,3 +124,19 @@ def test_split_by_periods_returns_and_weights_aligned() -> None:
     result = split_by_periods(rets, wts, train_end="2008-01-31", val_end="2008-02-29")
     for key in ("train", "validation", "test"):
         assert result[key]["returns"].index.equals(result[key]["weights"].index)
+
+
+def test_annualize_return_all_zeros_is_zero() -> None:
+    rets = pd.Series([0.0] * 252, index=_index(252))
+    assert annualize_return(rets, periods=252) == 0.0
+
+
+def test_max_drawdown_single_element_is_zero() -> None:
+    rets = pd.Series([0.05], index=_index(1))
+    assert max_drawdown(rets) == 0.0
+
+
+def test_compute_running_drawdown_unchanged_peak() -> None:
+    peak, dd = compute_running_drawdown(120.0, 120.0, -0.05)
+    assert peak == 120.0
+    assert dd == -0.05
