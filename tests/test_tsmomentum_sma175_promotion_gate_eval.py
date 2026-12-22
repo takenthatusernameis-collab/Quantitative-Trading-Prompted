@@ -37,6 +37,8 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
+import numpy as np
+import pandas as pd
 import pytest
 import yaml
 
@@ -46,11 +48,15 @@ from research.tsmomentum_sma175_promotion_gate_eval import (
     OUT_REPORT,
     PSR_TARGET_BACKTEST_SCALE,
     _eval_full_period,
+    count_regime_flips_from_exposure,
     evaluate,
+    fmt,
     load_close_from_cache,
+    load_gates,
     render_experiment,
     render_report,
 )
+from src.evaluation.sharpe import SHARPE_CONVENTION_ID
 from src.evaluation.statistics import compute_psr
 
 TOOL = "research/tsmomentum_sma175_promotion_gate_eval.py"
@@ -205,6 +211,7 @@ def test_data_config_unchanged():
     result = subprocess.run(
         ["git", "status", "--porcelain", "data/", "config/"],
         cwd=REPO,
+        check=False,
         capture_output=True,
         text=True,
     )
@@ -215,6 +222,7 @@ def test_run_cycle6_unchanged():
     result = subprocess.run(
         ["git", "diff", "--name-only"],
         cwd=REPO,
+        check=False,
         capture_output=True,
         text=True,
     )
@@ -223,11 +231,92 @@ def test_run_cycle6_unchanged():
     assert "config/promotion_gates.yaml" not in changed
 
 
+def _synthetic_close(n: int = 400, seed: int = 7) -> pd.DataFrame:
+    """Deterministic 400-session synthetic panel with the cache's Close schema."""
+    rng = np.random.default_rng(seed)
+    dates = pd.bdate_range("2000-01-03", periods=n)
+    rets = rng.normal(0.0004, 0.01, size=(n, 3))
+    prices = 100.0 * np.exp(np.cumsum(rets, axis=0))
+    return pd.DataFrame(prices, index=dates, columns=["SPY", "QQQ", "IWM"])
+
+
+def test_count_regime_flips_from_exposure_alternating_window2():
+    """window=2 on 1/2/1/2/1/2: NaN warm-up is cash, then five toggles."""
+    idx = pd.date_range("2020-01-01", periods=6, freq="B")
+    close = pd.DataFrame({"SPY": [1.0, 2.0, 1.0, 2.0, 1.0, 2.0]}, index=idx)
+    assert count_regime_flips_from_exposure(close, spy_sma_window=2) == 5
+
+
+def test_count_regime_flips_from_exposure_monotonic_and_constant():
+    """One NaN warm-up transition each; no regime flip after warm-up."""
+    idx = pd.date_range("2020-01-01", periods=6, freq="B")
+    increasing = pd.DataFrame({"SPY": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]}, index=idx)
+    constant = pd.DataFrame({"SPY": [7.0] * 6}, index=idx)
+    assert count_regime_flips_from_exposure(increasing, spy_sma_window=2) == 1
+    assert count_regime_flips_from_exposure(constant, spy_sma_window=2) == 1
+
+
+def test_fmt_none_nan_and_precision():
+    assert fmt(None) == "N/A"
+    assert fmt(float("nan")) == "N/A"
+    assert fmt(0.0) == "0.000000"
+    assert fmt(1.23456789, 2) == "1.23"
+    assert fmt(-1.5, 3) == "-1.500"
+
+
+def test_load_gates_reads_committed_gate_table():
+    gates = load_gates()
+    assert isinstance(gates.get("gates"), list) and gates["gates"]
+    assert any(gate.get("name") == "psr" for gate in gates["gates"])
+    assert gates["sharpe_convention"]["id"] == SHARPE_CONVENTION_ID
+
+
+def test_load_gates_empty_and_missing_fail_closed(tmp_path, monkeypatch):
+    empty = tmp_path / "empty.yaml"
+    empty.write_text("")
+    monkeypatch.setattr(
+        "research.tsmomentum_sma175_promotion_gate_eval.CONFIG_GATES", empty
+    )
+    assert load_gates() == {}
+
+    missing = tmp_path / "missing.yaml"
+    monkeypatch.setattr(
+        "research.tsmomentum_sma175_promotion_gate_eval.CONFIG_GATES", missing
+    )
+    with pytest.raises(FileNotFoundError):
+        load_gates()
+
+
+def test_eval_full_period_alignment_and_finiteness():
+    close = _synthetic_close()
+    net_ret, weights = _eval_full_period(close, spy_sma_window=175)
+    assert isinstance(net_ret, pd.Series)
+    assert net_ret.index.equals(close.index)
+    assert len(net_ret) == len(close)
+    assert net_ret.notna().all()
+    assert np.isfinite(net_ret.to_numpy()).all()
+    assert weights.shape == (len(close), len(close.columns))
+
+
+def test_eval_full_period_flat_prices_produce_zero_returns():
+    close = _synthetic_close()
+    flat = pd.DataFrame(100.0, index=close.index, columns=close.columns)
+    net_ret, _ = _eval_full_period(flat, spy_sma_window=175)
+    assert np.abs(net_ret.to_numpy()).max() == 0.0
+
+
+def test_eval_full_period_long_regime_window_is_cash():
+    close = _synthetic_close()
+    net_ret, _ = _eval_full_period(close, spy_sma_window=10**6)
+    assert np.abs(net_ret.to_numpy()).max() == 0.0
+
+
 def test_promotion_gates_are_unmodified():
     """The gate table is the single source of truth and must not be edited."""
     result = subprocess.run(
         ["git", "diff", "--name-only", "HEAD", "--", "config/promotion_gates.yaml"],
         cwd=REPO,
+        check=False,
         capture_output=True,
         text=True,
     )
