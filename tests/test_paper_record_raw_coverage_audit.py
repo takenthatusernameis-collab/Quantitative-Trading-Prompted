@@ -273,7 +273,12 @@ def test_module_constants_and_paths_pinned():
 
 
 def test_normalize_index_tz_aware_converts_and_strips_time():
-    idx = pd.DatetimeIndex(["2026-01-01 20:00"], tz="US/Eastern")
+    import datetime as dt
+
+    idx = pd.DatetimeIndex(
+        ["2026-01-01 20:00"],
+        tz=dt.timezone(dt.timedelta(hours=-5), "US/Eastern"),
+    )
     out = audit_mod._normalize_index(idx)
     # 20:00 EST == 01:00 UTC next day, then time is stripped.
     assert list(out.strftime("%Y-%m-%d")) == ["2026-01-02"]

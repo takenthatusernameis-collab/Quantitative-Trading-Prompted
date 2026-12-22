@@ -624,4 +624,4 @@ def test_save_evaluation_report_writes_to_tmp_path(tmp_path):
     assert out_path.exists()
     text = out_path.read_text()
     assert "# Go/No-Go Evaluation Report" in text
-    assert "Candidate: test" in text
+    assert "**Candidate:** test" in text

@@ -167,5 +167,5 @@ git status --porcelain data/                    # empty
   after the run).
 - Source files that define the schedule (SHA-256):
   - `src/backtest/rebalance.py`: `f5d8dfe222aeec4169874b42c98d2c06b7ee9d9e19927350ccb8f8d9c889b6e9`
-  - `src/backtest/engine.py`: `824f7f45d7ae352d91183f279f615de5717fa3492cac31969bf61dcbe46930d6`
+  - `src/backtest/engine.py`: `13d37cab31bcef8fb12621531ff9d4b3272be3eb40d61df7d40787d5a0ebc5d1`
 - Gate thresholds, candidate configurations, cost model and Sharpe convention: unchanged.
