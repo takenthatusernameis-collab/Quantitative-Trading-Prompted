@@ -152,3 +152,23 @@ def test_nav_positive_and_returns_finite():
     for entry in _load_run_history():
         assert float(entry["nav"]) > 0.0, entry
         assert math.isfinite(float(entry["daily_return"])), entry
+
+
+def test_turnover_non_negative():
+    """turnover is never negative."""
+    for entry in _load_run_history():
+        assert float(entry["turnover"]) >= 0.0, entry
+
+
+def test_vol_scale_in_unit_interval():
+    """vol_scale is always a fraction of gross exposure in [0, 1]."""
+    for entry in _load_run_history():
+        vs = float(entry["vol_scale"])
+        assert 0.0 <= vs <= 1.0, entry
+
+
+def test_dd_scale_in_unit_interval():
+    """dd_scale is always a fraction of gross exposure in [0, 1]."""
+    for entry in _load_run_history():
+        ds = float(entry["dd_scale"])
+        assert 0.0 <= ds <= 1.0, entry
