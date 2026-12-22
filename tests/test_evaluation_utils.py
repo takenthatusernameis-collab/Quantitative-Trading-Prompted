@@ -23,15 +23,20 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from src.backtest.engine import compute_metrics, get_cost_params, get_risk_free_rate
+from src.evaluation import utils as utils_mod
 from src.evaluation.utils import (
     annualize_return,
     compute_running_drawdown,
+    load_settings,
     max_drawdown,
+    period_metrics,
     split_by_periods,
 )
 
@@ -140,3 +145,60 @@ def test_compute_running_drawdown_unchanged_peak() -> None:
     peak, dd = compute_running_drawdown(120.0, 120.0, -0.05)
     assert peak == 120.0
     assert dd == -0.05
+
+
+def test_period_metrics_matches_compute_metrics_closed_form() -> None:
+    rets = pd.Series([0.01, -0.02, 0.03, -0.01, 0.02], index=_index(5))
+    wts = pd.DataFrame({"SPY": [0.5, 0.5, 1.0, 0.0, 0.5]}, index=rets.index)
+    result = period_metrics(rets, wts)
+    commission, slippage = get_cost_params()
+    rf = get_risk_free_rate()
+    expected = compute_metrics(rets, wts, commission, slippage, rf)
+    assert set(result) == set(expected)
+    for key in expected:
+        assert result[key] == expected[key], key
+
+
+def test_period_metrics_empty_returns_fail_closed_empty_dict() -> None:
+    assert period_metrics(pd.Series(dtype=float), pd.DataFrame()) == {}
+
+
+def test_period_metrics_flat_series_zero_vol_and_sharpe() -> None:
+    rets = pd.Series([0.0] * 5, index=_index(5))
+    wts = pd.DataFrame({"SPY": [0.5] * 5}, index=rets.index)
+    result = period_metrics(rets, wts)
+    assert result["annualized_volatility"] == 0.0
+    assert result["sharpe_ratio"] == 0.0
+    assert result["sortino_ratio"] == 0.0
+    assert result["max_drawdown"] == 0.0
+    assert result["total_return"] == 0.0
+
+
+def test_load_settings_reads_committed_defaults() -> None:
+    settings = load_settings()
+    assert isinstance(settings, dict)
+    assert settings["backtest"]["default_commission_bps"] == 1.0
+    assert settings["backtest"]["default_slippage_bps"] == 2.0
+    assert settings["evaluation"]["risk_free_rate_annual"] == 0.02
+
+
+def test_load_settings_missing_config_raises(tmp_path, monkeypatch) -> None:
+    empty_root = tmp_path / "empty_repo"
+    empty_root.mkdir()
+    monkeypatch.setattr(utils_mod, "_project_root", lambda: empty_root)
+    with pytest.raises(FileNotFoundError):
+        utils_mod.load_settings()
+
+
+def test_annualize_return_negative_returns_closed_form() -> None:
+    rets = pd.Series([-0.01] * 252, index=_index(252))
+    assert abs(annualize_return(rets, periods=252) - ((0.99 ** 252) - 1.0)) < 1e-12
+
+
+def test_max_drawdown_measured_from_all_time_peak_after_recovery() -> None:
+    rets = pd.Series([0.10, -0.05, 0.20, -0.30], index=_index(4))
+    dd = max_drawdown(rets)
+    peak = 1.10 * 0.95 * 1.20
+    trough = peak * 0.70
+    expected = trough / peak - 1.0
+    assert abs(dd - expected) < 1e-12
