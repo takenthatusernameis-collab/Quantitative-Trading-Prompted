@@ -425,6 +425,44 @@ def test_build_synthetic_frame_sorts_unsorted_input(tmp_path, monkeypatch):
     assert synth.iloc[-2][("Close", "AAA")] == pytest.approx(101.5)
 
 
+def test_build_synthetic_frame_empty_raw_dir_fail_closed(tmp_path, monkeypatch):
+    (tmp_path / "data" / "raw").mkdir(parents=True)
+    monkeypatch.setattr(mod, "ROOT", tmp_path)
+    monkeypatch.setattr(mod, "TARGET_DATE", "2026-12-11")
+    with pytest.raises(ValueError, match="No objects to concatenate"):
+        mod.build_synthetic_frame()
+
+
+def test_build_synthetic_frame_single_row_scales_forward_bar(tmp_path, monkeypatch):
+    raw_dir = tmp_path / "data" / "raw"
+    raw_dir.mkdir(parents=True)
+    single = pd.DataFrame(
+        {
+            "Open": [100.0],
+            "High": [102.0],
+            "Low": [99.0],
+            "Close": [101.0],
+            "Volume": [1000.0],
+        },
+        index=pd.DatetimeIndex(["2026-12-10 00:00:00+00:00"]),
+    )
+    single.to_parquet(raw_dir / "AAA.parquet")
+    monkeypatch.setattr(mod, "ROOT", tmp_path)
+    monkeypatch.setattr(mod, "TARGET_DATE", "2026-12-11")
+
+    synth = mod.build_synthetic_frame()
+
+    assert synth.shape == (2, 5)
+    assert list(synth.index) == [
+        pd.Timestamp("2026-12-10 00:00:00+00:00"),
+        pd.Timestamp("2026-12-11 00:00:00+00:00"),
+    ]
+    fwd = synth.iloc[-1]
+    committed = synth.iloc[-2]
+    pd.testing.assert_series_equal(fwd, committed * 1.005, check_names=False)
+    assert fwd[("Close", "AAA")] == pytest.approx(101.0 * 1.005)
+
+
 def test_sandboxed_config_empty_yaml_yields_only_overrides(tmp_path, monkeypatch):
     cfg_dir = tmp_path / "config"
     cfg_dir.mkdir(parents=True)
