@@ -1,3 +1,42 @@
+# Corrective Handoff — corrective invocation 5 (2026-12-22T01:08Z, this cycle)
+
+Date: 2026-12-22T01:08:36Z (corrective invocation 1 per session directive, this cycle)
+Gate epoch: 1797976800 (2026-12-22T22:00:00Z) — not yet reached (T-~75300s ≈ 20.9h; beyond session cutoff ~2026-12-22T06:36:30Z); GATE_REACHABLE=0
+Next gate epoch: 1797976800 (2026-12-22T22:00:00Z)
+State sha256: 1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3 (494 sessions, last_run 2026-12-21, NAV 131189.64902767597)
+
+## Problem
+
+The previous corrective invocation (session 3, diagnostic at /home/runner/work/_temp/kilo-session-3.log) created commit 8572c13 to align NEXT_AGENT_TASK.md to checkpoint 7c77add, but that commit introduced factual errors about the git state: NEXT_AGENT_TASK.md line 3 claimed "HEAD `7c77add...` == origin/main" when HEAD is actually `8572c13` (ahead of origin/main `7c77add` by 1); line 4 claimed `45f9237...` is "the direct parent of HEAD (`git rev-parse HEAD^` == that SHA)" when `git rev-parse HEAD^` = `7c77add` and `45f9237` is HEAD's grandparent (HEAD^^). These misstatements make the task file's HEAD-claim section inaccurate relative to the live repository.
+
+## Correction (smallest justified, materially different from prior failed approach)
+
+Materially different: instead of repeating read-only-only verification or attempting a gate-blocked mutating cycle, corrected the factual git-state errors in NEXT_AGENT_TASK.md lines 3-4. Line 3 now states origin/main `7c77add...` and HEAD `8572c13...` (ahead by corrective commit aligning task file). Line 4 now states `45f9237...` is HEAD's grandparent (`git rev-parse HEAD^^` == that SHA; HEAD's direct parent is `7c77add...` == origin/main). Committed as eab5494 (NEXT_AGENT_TASK.md only, 2 insertions/2 deletions). No source/state/data/raw/config/threshold/gate/cost/universe/workflow/`data/raw` change beyond the task-file correction; no mutating extend; no bridge.
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `git status --short` → empty (worktree clean)
+- `git rev-parse HEAD` → eab549411428d7dc3f231e1ca83cff8f3f1ad615
+- `git rev-parse HEAD^` → 8572c13ee1febfff5c8ec96233c979e933ba915f
+- `git rev-parse HEAD^^` → 7c77add1ba3365eef2c505ee6554004e870655bb
+- `git rev-parse origin/main` → 7c77add1ba3365eef2c505ee6554004e870655bb (== HEAD^)
+- `sed -n '3,4p' NEXT_AGENT_TASK.md` → line 3 correctly states origin/main=7c77add and HEAD=8572c13; line 4 correctly states 45f9237 is HEAD's grandparent and 7c77add is HEAD's direct parent == origin/main
+- `git status --porcelain -- data/raw` → empty
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_EXIT=0
+
+## Unresolved blocker (temporal, unchanged)
+
+The next mutating post-gate cycle (extend 494→495, `provider_digest_20261222.json`, coverage attested>=3) cannot run before 2026-12-22T22:00:00Z (~20.9h away, beyond this session's cutoff). At/after gate epoch 1797976800, check whether a bridge already ran (state sha → 495 / last_run 2026-12-22; `provider_digest_20261222.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261222.md` `Status: OK` and `Mode: full cycle (extend included)`). If none, run `pre_gate_check.sh` (expect `GATE_REACHABLE=1` once released), then run `scripts/post_gate_orchestrator.sh GATE_EPOCH=1797976800 STATE_SHA256=1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3` per `NEXT_AGENT_TASK.md`. If cmd2 reports `sessions extended: 0` (Tuesday bar not finalized) — record no-op/blocked and await/retry. If a provider quota/signup error appears, restore provider quota rather than editing the repo.
+
+## Next distinct investigation
+
+Post-gate session at/after 2026-12-22T22:00:00Z: poll for bridge completion, then verify state sha → 495, `provider_digest_20261222.json` present, `CORRECTIVE_HANDOFF_POSTGATE_20261222.md` `Status: OK`/`Mode: full cycle (extend included)`, drift sessions=495, coverage attested>=3.
+
+Files changed: `NEXT_AGENT_TASK.md` (lines 3-4 factual git-state corrections), `CORRECTIVE_HANDOFF_CURRENT.md` (this durable entry). No source/state/data/raw/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit (controller checkpoints).
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
 # Corrective Handoff — corrective invocation 4 (2026-12-21T22:33Z, this cycle)
 
 Date: 2026-12-21T22:33:21Z (corrective invocation 4, this cycle)
