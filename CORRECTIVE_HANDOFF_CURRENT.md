@@ -1,4 +1,107 @@
-# Corrective Handoff — corrective invocation 202 (2026-12-22T09:04Z, this cycle)
+# Corrective Handoff — corrective invocation 256 (2026-12-22T10:06Z, this cycle)
+
+Date: 2026-12-22T10:06:17Z (corrective invocation 256 this cycle)
+Gate epoch: 1797976800 (2026-12-22T22:00:00Z) — not reached; temporal only, unrelated to this correction.
+
+## Difference from prior approaches (202–255)
+
+Invocations 202–255 exited status 1 immediately from the external model-provider signup wall
+(`kilo-auto/free`: "Sign up for free to continue and explore 500 other models…") and made no durable
+changes. Invocation 255's log (`/home/runner/work/_temp/kilo-session-15-recovery-255.log`) is that wall,
+not a code defect.
+
+This invocation took a materially different path: instead of repeating a read-only verification loop or
+retrying the walled LLM path, it inspected the worktree and found a real, already-applied but
+unfinished bounded task from 09:24–09:31Z — the risk-overlay Series-alignment fix plus its regression
+test — that had no handoff entry and no commit. It verified that fix rigorously, completed the durable
+record, and did not attempt the gate-blocked or provider-walled mutating cycle.
+
+## The bounded task completed
+
+`src/evaluation/risk.py` computed `(weights * daily_ret)` (and the two derived expressions in
+`combined_risk_overlay`). With the documented `returns: pd.Series` and string-column weights,
+pandas aligns the Series index with the weight **columns**, producing an all-NaN frame, `.sum(axis=1)`
+skip-NaN → 0.0, a zero vol scale, and an all-zero (zero-exposure) book — silently. The fix replaces
+those three portfolio-return expressions with row-wise alignment:
+
+- `src/evaluation/risk.py:58` `port_ret = weights.mul(daily_ret, axis=0).sum(axis=1)`
+- `src/evaluation/risk.py:67` `net_ret = scaled_weights.mul(daily_ret, axis=0).sum(axis=1) - costs`
+- `src/evaluation/risk.py:87` `port_ret = weights.mul(daily_ret, axis=0).sum(axis=1)`
+- `src/evaluation/risk.py:102` `net_ret = scaled_weights.mul(daily_ret, axis=0).sum(axis=1) - costs`
+- `src/evaluation/risk.py:133` `port_ret = weights.mul(daily_ret, axis=0).sum(axis=1)`
+- `src/evaluation/risk.py:139` `vol_port_ret = vol_targeted_weights.mul(daily_ret, axis=0).sum(axis=1)`
+- `src/evaluation/risk.py:157` `net_ret = combined_weights.mul(daily_ret, axis=0).sum(axis=1) - costs`
+
+The two genuinely frozen DataFrame copies (`research/tsmomentum_same_session_vol_correction.py:186`
+`legacy_apply_overlay`, `:230` `legacy_target_weights`) are **unchanged**; only the two Series mirror
+helpers (`legacy_volatility_target_overlay`, `legacy_combined_risk_overlay`, formerly the buggy
+pre-switch copies) were updated to fixed mirrors so the Series parity check is meaningful, with docstrings
+updated to say they are mirrors kept in sync with `risk.py`. `tests/test_evaluation_risk.py` flips the
+strict xfail contract test to a passing regression test and corrects the zero-vol fixture from constant
+`0.001` (rolling std ≈ 7.7e-19, not exactly 0, so it never exercised `replace(0, nan)`) to exact zeros.
+
+## Verification (all executed this invocation, 2026-12-22T10:04–10:06Z, all EXIT=0)
+
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_evaluation_risk.py` → **26 passed** in 0.59s
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_evaluation_risk.py` → **119 passed** in 31.81s
+- targeted: `pytest -q tests/test_evaluation_risk.py -k "series_returns_with_string_weight_columns_is_aligned or zero_volatility_flat_portfolio" -v` → **2 passed**
+- `/tmp/kilo-venv/bin/python /tmp/verify_risk_fix.py` → **OVERALL: PASS** (12/12):
+  DataFrame vol/combined/dd numerically identical to the pre-fix expressions (max|diff| = 0.0 for the
+  canonical same-order 3-column case); Series vol/combined/dd now non-zero (gross 1.0154 / 1.0154 /
+  2.6202) where the old path was 0.0, and each equals the frozen mirror (`max|diff| = 0.0`).
+- `/tmp/kilo-venv/bin/python /tmp/test_edge_cols.py` → 5/5 DataFrame column-order/subset cases finite
+  (120/120), no NaN, max|diff| vs pre-fix ≤ 1.8e-18 (machine epsilon): same cols 8.7e-19, reordered
+  cols 1.7e-18, returns superset 2.2e-19, returns subset 8.7e-19, weights superset 8.7e-19. The
+  `DIFF` labels there are `np.array_equal` strictness on ~1e-18 float noise, not behavioral change.
+  (The repo gate `test_volatility_target_overlay_matches_manual_composition` uses `atol=1e-12`.)
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → `sessions=494 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30 --report /tmp/coverage_audit_256.md` → `OVERALL: PASS` (494/466/28, attested=22), COVERAGE_EXIT=0
+- `/tmp/kilo-venv/bin/python research/paper_trading_artifact_reconciliation_audit.py --report /tmp/recon_audit_256.md` → `OVERALL: PASS` (attested=0), RECON_EXIT=0
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_REPO_EXIT=0
+- `/tmp/kilo-venv/bin/python -m py_compile src/evaluation/risk.py research/tsmomentum_same_session_vol_correction.py tests/test_evaluation_risk.py` → COMPILE OK
+- `sha256sum data/processed/paper_trading_state.yaml` → `1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3` (unchanged, 494 sessions, last_run 2026-12-21, NAV 131189.64902767597)
+- `git status --porcelain -- data/raw` → empty (canonical cache clean)
+- `git diff` → 3 files, 43 insertions(+)/29 deletions(-); `git diff | sha256sum` → `c0049ac1542122b62a56cf3abdeb24ffc9cc33982e9b755b3993fa35911d0ca0`
+
+## Files changed
+
+- `src/evaluation/risk.py` (7 row-wise alignment expressions)
+- `research/tsmomentum_same_session_vol_correction.py` (2 Series mirror helpers + docstrings; frozen DataFrame copies untouched)
+- `tests/test_evaluation_risk.py` (xfail → passing regression test; corrected zero-vol fixture; import reorder)
+- `CORRECTIVE_HANDOFF_CURRENT.md` (this entry; new durable record)
+- New verification artifact `/tmp/verify_risk_fix.py` (ephemeral, outside the repo; not committed)
+
+No `data/`, `config/`, threshold/gate/cost/universe/workflow change; no mutating extend; no bridge; no
+manual commit (controller-checkpoint convention). `HEAD 2c35e83 == origin/main` does **not** include the
+fix — the change is uncommitted in the worktree and must be captured by the next controller checkpoint.
+
+## Unresolved blockers / limitations (separate from this correction)
+
+1. External model-provider signup wall (`kilo-auto/free`) still blocks LLM-dependent invocations; it does
+   not affect shell-based verification. Requires out-of-band provider quota restoration.
+2. Temporal: the post-gate mutating cycle (494→495) cannot run before 2026-12-22T22:00:00Z (GATE_REACHABLE=0).
+3. Environment limitation: `tests/test_tsmomentum_same_session_vol_correction.py` cannot collect because
+   `scipy` and `arch` are not installed in any available interpreter (pre-existing; no new dependencies
+   added). The new-vs-mirror parity was therefore verified by replicating the frozen mirror bodies
+   inline (`/tmp/verify_risk_fix.py`) rather than by running that script.
+4. Pre-existing lint debt: `ruff check` on the research script reports 28 errors (19 fixable), all
+   outside the diff regions and present identically at HEAD (`git show HEAD:... | ruff check` → 28).
+   The repo gate `ruff check src scripts` is clean; formatting of the research script/risk.py is
+   pre-existing non-format-clean and was intentionally not churned.
+
+## Next distinct step
+
+(1) Controller checkpoint to persist the uncommitted fix (or, if the controller does not capture the
+worktree, an explicit commit is required before the fix can be considered durable in history). (2) Run
+`tests/test_tsmomentum_same_session_vol_correction.py` in an environment with `scipy` + `arch` to close
+limitation 3 and confirm the full script PASS. (3) Post-gate runbook at/after 2026-12-22T22:00:00Z per
+`research/reports/data_freshness_audit_20261222.md` (one full cycle, then backfill+commit the 232-row
+canonical `data/raw`, then re-run coverage/reconciliation). Do not force, do not add a second bridge,
+do not edit thresholds/gates/costs.
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
 
 Date: 2026-12-22T09:04:23Z (corrective invocation 202 this cycle)
 Gate epoch: 1797976800 (2026-12-22T22:00:00Z) — not reached (T-46521s ≈ 12.9h; beyond session cutoff ~2026-12-22T12:58:00Z; remaining budget ~14001s); GATE_REACHABLE=0

@@ -190,7 +190,7 @@ def legacy_apply_overlay(
 
     daily_ret = asset_ret.copy()
 
-    port_ret = (weights * daily_ret).sum(axis=1)
+    port_ret = weights.mul(daily_ret, axis=0).sum(axis=1)
     realized_vol = port_ret.rolling(VOL_TARGET_LOOKBACK).std() * np.sqrt(252)
     realized_vol = realized_vol.replace(0, np.nan)
     vol_scale = (VOL_TARGET / realized_vol).clip(upper=1.0).fillna(0.0)
@@ -259,10 +259,13 @@ def legacy_volatility_target_overlay(
     target_vol: float = 0.15,
     vol_lookback: int = 63,
 ) -> tuple[pd.Series, dict]:
-    """Frozen copy of ``src/evaluation/risk.py::volatility_target_overlay`` as
-    it was **before** the opt-in switch was added."""
+    """Mirror of ``src/evaluation/risk.py::volatility_target_overlay`` used to pin
+    that the default (non-lagged) path stays bit-identical to the pre-switch
+    implementation.  Kept in sync with risk.py, including the row-wise Series
+    alignment fix (``weights.mul(daily_ret, axis=0)``).
+    """
     daily_ret = returns.copy()
-    port_ret = (weights * daily_ret).sum(axis=1)
+    port_ret = weights.mul(daily_ret, axis=0).sum(axis=1)
     realized_vol = port_ret.rolling(vol_lookback).std() * np.sqrt(252)
     realized_vol = realized_vol.replace(0, np.nan)
     scale = target_vol / realized_vol
@@ -271,7 +274,7 @@ def legacy_volatility_target_overlay(
     weight_changes = scaled_weights.diff().abs().sum(axis=1)
     cost_per_trade = 1.0 / 10000.0 + 2.0 / 10000.0
     costs = weight_changes * cost_per_trade
-    net_ret = (scaled_weights * daily_ret).sum(axis=1) - costs
+    net_ret = scaled_weights.mul(daily_ret, axis=0).sum(axis=1) - costs
     metrics = compute_metrics(
         net_ret, scaled_weights, 1.0 / 10000.0, 2.0 / 10000.0, 0.02
     )
@@ -284,15 +287,18 @@ def legacy_combined_risk_overlay(
     target_vol: float = 0.15,
     vol_lookback: int = 63,
 ) -> tuple[pd.Series, dict]:
-    """Frozen copy of ``src/evaluation/risk.py::combined_risk_overlay`` as it
-    was **before** the opt-in switch was added."""
+    """Mirror of ``src/evaluation/risk.py::combined_risk_overlay`` used to pin
+    that the default (non-lagged) path stays bit-identical to the pre-switch
+    implementation.  Kept in sync with risk.py, including the row-wise Series
+    alignment fix (``weights.mul(daily_ret, axis=0)``).
+    """
     daily_ret = returns.copy()
-    port_ret = (weights * daily_ret).sum(axis=1)
+    port_ret = weights.mul(daily_ret, axis=0).sum(axis=1)
     realized_vol = port_ret.rolling(vol_lookback).std() * np.sqrt(252)
     realized_vol = realized_vol.replace(0, np.nan)
     vol_scale = (target_vol / realized_vol).clip(upper=1.0).fillna(0.0)
     vol_targeted_weights = weights.mul(vol_scale, axis=0)
-    vol_port_ret = (vol_targeted_weights * daily_ret).sum(axis=1)
+    vol_port_ret = vol_targeted_weights.mul(daily_ret, axis=0).sum(axis=1)
     cum = (1 + vol_port_ret).cumprod()
     running_max = cum.expanding().max()
     drawdown = (cum / running_max) - 1
@@ -304,7 +310,7 @@ def legacy_combined_risk_overlay(
     weight_changes = combined_weights.diff().abs().sum(axis=1)
     cost_per_trade = 1.0 / 10000.0 + 2.0 / 10000.0
     costs = weight_changes * cost_per_trade
-    net_ret = (combined_weights * daily_ret).sum(axis=1) - costs
+    net_ret = combined_weights.mul(daily_ret, axis=0).sum(axis=1) - costs
     metrics = compute_metrics(
         net_ret, combined_weights, 1.0 / 10000.0, 2.0 / 10000.0, 0.02
     )

@@ -55,7 +55,7 @@ def volatility_target_overlay(
     committed behaviour) or the estimate lagged one session.
     """
     daily_ret = returns.copy()
-    port_ret = (weights * daily_ret).sum(axis=1)
+    port_ret = weights.mul(daily_ret, axis=0).sum(axis=1)
     scale = realized_vol_scale(port_ret, target_vol, vol_lookback, lag_vol_estimate)
 
     scaled_weights = weights.mul(scale, axis=0)
@@ -64,7 +64,7 @@ def volatility_target_overlay(
     cost_per_trade = commission_bps / 10000.0 + slippage_bps / 10000.0
     costs = weight_changes * cost_per_trade
 
-    net_ret = (scaled_weights * daily_ret).sum(axis=1) - costs
+    net_ret = scaled_weights.mul(daily_ret, axis=0).sum(axis=1) - costs
     metrics = compute_metrics(net_ret, scaled_weights, commission_bps / 10000.0, slippage_bps / 10000.0, rf_annual)
     return net_ret, metrics
 
@@ -84,7 +84,7 @@ def drawdown_control_overlay(
     scaled by `reduction_factor` until the drawdown recovers.
     """
     daily_ret = returns.copy()
-    port_ret = (weights * daily_ret).sum(axis=1)
+    port_ret = weights.mul(daily_ret, axis=0).sum(axis=1)
     cum = (1 + port_ret).cumprod()
     running_max = cum.expanding().max()
     drawdown = (cum / running_max) - 1
@@ -99,7 +99,7 @@ def drawdown_control_overlay(
     cost_per_trade = commission_bps / 10000.0 + slippage_bps / 10000.0
     costs = weight_changes * cost_per_trade
 
-    net_ret = (scaled_weights * daily_ret).sum(axis=1) - costs
+    net_ret = scaled_weights.mul(daily_ret, axis=0).sum(axis=1) - costs
     metrics = compute_metrics(net_ret, scaled_weights, commission_bps / 10000.0, slippage_bps / 10000.0, rf_annual)
     return net_ret, metrics
 
@@ -130,13 +130,13 @@ def combined_risk_overlay(
     daily_ret = returns.copy()
 
     # Step 1: Volatility targeting
-    port_ret = (weights * daily_ret).sum(axis=1)
+    port_ret = weights.mul(daily_ret, axis=0).sum(axis=1)
     vol_scale = realized_vol_scale(port_ret, target_vol, vol_lookback, lag_vol_estimate)
 
     vol_targeted_weights = weights.mul(vol_scale, axis=0)
 
     # Step 2: Drawdown control on vol-targeted portfolio
-    vol_port_ret = (vol_targeted_weights * daily_ret).sum(axis=1)
+    vol_port_ret = vol_targeted_weights.mul(daily_ret, axis=0).sum(axis=1)
     cum = (1 + vol_port_ret).cumprod()
     running_max = cum.expanding().max()
     drawdown = (cum / running_max) - 1
@@ -154,7 +154,7 @@ def combined_risk_overlay(
     cost_per_trade = commission_bps / 10000.0 + slippage_bps / 10000.0
     costs = weight_changes * cost_per_trade
 
-    net_ret = (combined_weights * daily_ret).sum(axis=1) - costs
+    net_ret = combined_weights.mul(daily_ret, axis=0).sum(axis=1) - costs
     metrics = compute_metrics(net_ret, combined_weights, commission_bps / 10000.0, slippage_bps / 10000.0, rf_annual)
     return net_ret, metrics
 

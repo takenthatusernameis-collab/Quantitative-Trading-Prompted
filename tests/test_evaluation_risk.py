@@ -292,7 +292,7 @@ def test_volatility_target_overlay_matches_manual_composition() -> None:
 
 
 def test_volatility_target_overlay_zero_volatility_flat_portfolio() -> None:
-    rets = pd.Series(np.full(60, 0.001), index=_index(60))
+    rets = pd.Series(np.zeros(60), index=_index(60))
     weights = _weights(n_sessions=60, seed=2)
     net_ret, metrics = volatility_target_overlay(
         rets,
@@ -526,17 +526,16 @@ def test_run_combined_risk_overlays_single_combo_equals_direct() -> None:
     assert results["combined_vol_0.15_dd_0.1"]["metrics"] == direct_metrics
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "src/evaluation/risk.py evaluates (weights * daily_ret); with a returns Series and "
-        "string-column weights pandas aligns the Series index with the weight columns, so the "
-        "portfolio is NaN->0 and the overlay returns an all-zero net-return series. The "
-        "documented Series input is therefore unsupported; this test encodes the correct "
-        "contract and must pass (and the marker be removed) once that is fixed."
-    ),
-)
-def test_series_returns_with_string_weight_columns_is_broken() -> None:
+def test_series_returns_with_string_weight_columns_is_aligned() -> None:
+    """Regression test for the Series-returns + string-column-weights alignment defect.
+
+    The documented input shape is a date-indexed ``pd.Series`` of returns with
+    string-column (asset-name) weights.  Previously ``weights * daily_ret``
+    aligned the Series index with the weight *columns*, yielding an all-NaN
+    frame whose row sum was 0.0, so the overlay silently returned a flat
+    zero-return book with zero exposure.  Row-wise alignment via
+    ``weights.mul(daily_ret, axis=0)`` makes the documented contract work.
+    """
     rets = _rets(n=80, seed=31)
     weights = _weights(n_sessions=80, seed=32)
     net_ret, metrics = volatility_target_overlay(
@@ -547,5 +546,14 @@ def test_series_returns_with_string_weight_columns_is_broken() -> None:
         commission_bps=1.0,
         slippage_bps=2.0,
     )
+    port = weights.mul(rets, axis=0).sum(axis=1)
+    scale = realized_vol_scale(port, 0.15, 21)
+    scaled = weights.mul(scale, axis=0)
+    changes = scaled.diff().abs().sum(axis=1)
+    expected = scaled.mul(rets, axis=0).sum(axis=1) - changes * 0.0003
+    pd.testing.assert_series_equal(
+        net_ret.iloc[1:], expected.iloc[1:], check_names=False, rtol=0, atol=1e-12
+    )
+    assert metrics["avg_exposure"] == pytest.approx(float(scale.mean()), abs=1e-12)
     assert float(net_ret.iloc[1:].abs().sum()) > 0.0
     assert metrics["avg_exposure"] > 0.0
