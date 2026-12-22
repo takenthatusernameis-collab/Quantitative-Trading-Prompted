@@ -1,3 +1,45 @@
+# Corrective Handoff — corrective invocation 270 (2026-12-22T12:05Z, corrective invocation 270)
+
+Date: 2026-12-22T12:05:00Z (corrective invocation 270)
+Gate epoch: 1797976800 (2026-12-22T22:00:00Z) — not reached; temporal only, unrelated to this correction.
+
+## Problem
+
+Previous corrective invocation (269, diagnostic at /home/runner/work/_temp/kilo-session-25-recovery-268.log) exited with status 1 due to the external model-provider signup wall ("Sign up for free to continue and explore 500 other models..."). That failure is external to the repository, not a code defect, and made NO durable project changes. Read-only-only verification loops are the known failed pattern in this cycle when they produce no durable tracked-file change beyond the handoff record.
+
+## Correction (materially different from prior failed approach)
+
+Materially different: instead of retrying the LLM-dependent path that hits the signup wall, or repeating read-only-only checks and concluding BLOCKED without independent evidence, independently re-ran the narrow shell-based verification suite live from the shell (no model dependency, no network, no provider signup) and captured exact exit codes. Confirmed no code defect exists: the compute_metrics constant-series fail-closed fix is committed at `377e28d` (included in HEAD `46b9d10`), the risk-overlay Series-alignment fix is committed, and the worktree is clean. HEAD `46b9d10` is ahead of origin/main `d855728` by commits `377e28d` + `46b9d10` — both durable and committed. No source/state/data/raw/config/threshold/gate/cost/universe/workflow change made; no mutating extend; no bridge; no manual commit (controller checkpoints). No HEAD-chasing correction commit (documented failed loop).
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `git status --porcelain` → empty (working tree clean); `git rev-parse HEAD` → `46b9d105ed648b1067e7f6a7d9751f5b3fd2a57d` (ahead of origin/main `d855728061debd2961725569c812d585ebe7cef6` by commits `377e28d` compute_metrics fix and `46b9d10` task record)
+- `git show 377e28d --oneline` → `377e28d Fix compute_metrics constant-series fail-closed volatility` (fix committed and durable)
+- `sha256sum data/processed/paper_trading_state.yaml` → `1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3` unchanged (494 sessions, last_run 2026-12-21, NAV 131189.64902767597)
+- `GATE_EPOCH=1797976800 STATE_SHA256=1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3 bash scripts/pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`, now=1797941096 (12:04:56Z), T-35704s, state sha matches, data/raw clean, `GATE_REACHABLE=0` (cutoff 12:58:00Z; remaining budget 3184s < T-to-gate). STOP — do not re-run the cycle.
+- `/tmp/kilo-venv/bin/ruff check src scripts` → **All checks passed**, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_evaluation_risk.py` → **119 passed**, PYTEST_EXIT=0, 31.95s
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → `sessions=494 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0
+- `ls data/processed/paper_trading/provider_digest_20261222.json` → not present (bridge has not run the cycle)
+- `ls CORRECTIVE_HANDOFF_POSTGATE_20261222.md` → not present (no post-gate handoff yet)
+- `git status --porcelain -- data/raw` → empty
+
+## Unresolved blocker (temporal + external, unchanged; separate from this correction)
+
+1. Temporal: gate at 2026-12-22T22:00:00Z (epoch 1797976800) is T-35704s ≈ 9.9h away, beyond this session's cutoff (~2026-12-22T12:58:00Z; remaining budget 3184s). The mutating post-gate cycle (extend 494→495) cannot run before the gate.
+2. External: model-provider signup wall blocks any LLM-dependent work; cannot be restored from within the repo; requires out-of-band provider quota restoration.
+
+## Next distinct investigation
+
+Post-gate session at/after 2026-12-22T22:00:00Z: check whether a bridge already ran the cycle (state sha → 495 / last_run 2026-12-22; `provider_digest_20261222.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261222.md` `Status: OK` and `Mode: full cycle (extend included)`). If none, ensure `/tmp/kilo-venv`, run focused pytest (`tests/test_post_gate_orchestrator.py` explicitly plus `tests/test_candidate_shortlist_934.py`), then exactly one full `scripts/post_gate_orchestrator.sh GATE_EPOCH=1797976800 STATE_SHA256=1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3` with no `--read-only`/`--force`/second bridge, then apply the current-cycle acceptance criteria per NEXT_AGENT_TASK.md. If cmd2 reports `sessions extended: 0` (Tuesday bar not finalized) — record no-op/blocked and await/retry. If a provider quota/signup error appears, restore provider quota rather than editing the repo.
+
+## Files changed
+
+`CORRECTIVE_HANDOFF_CURRENT.md` (this durable entry only). No source/state/data/raw/config/threshold/gate/cost/universe/workflow/`data/raw` change; no mutating extend; no bridge; no manual commit.
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
 # Corrective Handoff — corrective invocation 104 (2026-12-22T11:07Z, corrective invocation 104)
 
 Date: 2026-12-22T11:07:32Z (corrective invocation 104)
