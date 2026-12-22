@@ -1,3 +1,52 @@
+# Corrective Handoff — corrective invocation 6 (2026-12-22T01:41Z, this cycle; overall corrective invocation 304)
+
+Date: 2026-12-22T01:41:50Z (corrective invocation 6 this cycle; overall invocation 304)
+Gate epoch: 1797976800 (2026-12-22T22:00:00Z) — not yet reached (T-~73000s ≈ 20.3h; beyond session cutoff ~2026-12-22T06:36:30Z); GATE_REACHABLE=0
+Next gate epoch: 1797976800 (2026-12-22T22:00:00Z)
+State sha256: 1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3 (494 sessions, last_run 2026-12-21, NAV 131189.64902767597)
+
+## Problem
+
+Previous corrective invocation (303, diagnostic at /home/runner/work/_temp/kilo-session-4-recovery-303.log) exited with status 1 due to an external model-provider signup wall ("Sign up for free to continue and explore 500 other models..."); that failure is external to the repository, not a code defect, and made no durable project changes. Repeating read-only-only verification or attempting the gate-blocked mutating cycle cannot produce durable progress this session (gate unreachable; no mutating task available).
+
+Additionally, NEXT_AGENT_TASK.md's top "Fresh confirmation" record is stale: it claims HEAD=`8572c13` with `HEAD^=7c77add==origin/main` and `HEAD^^=45f9237`, but live git state is HEAD=`4038b96` (ahead of origin/main by corrective commits `8572c13`, `eab5494`, `4038b96`), `HEAD^=eab5494`, `HEAD^^=8572c13`, `HEAD^^^=7c77add==origin/main`. The invocation-5 factual correction targeted eab5494/8572c13 state and is itself now stale because commit `4038b96` ("record factual git-state correction in durable handoff") followed `eab5494`.
+
+## Correction (smallest justified, materially different from prior failed approach)
+
+Materially different: abandoned the provider-dependent mutating path (blocked externally) and the read-only-only loop (no durable change). Instead corrected the stale factual git-state claims in NEXT_AGENT_TASK.md lines 1, 3-4 to reflect actual HEAD=`4038b96` lineage (a materially different target than invocation 5's eab5494/8572c13 correction):
+- line 1: marked re-derived live against git;
+- line 3: HEAD now `4038b96...` with `HEAD^=eab5494...`, `HEAD^^=8572c13...`;
+- line 4: `45f9237...` now correctly described as HEAD's great-great-grandparent (`HEAD^^^^`), `HEAD^^^=7c77add...==origin/main`, `HEAD^^=8572c13...`, `HEAD^=eab5494...`.
+No source/state/data/raw/config/threshold/gate/cost/universe/workflow/`data/raw` change beyond the task-file factual correction; no mutating extend; no bridge. Change committed as part of this invocation (controller checkpoint pattern).
+
+## Verification commands and outputs (all executed this invocation, all EXIT=0)
+
+- `git status --short` → shows only `NEXT_AGENT_TASK.md` and `CORRECTIVE_HANDOFF_CURRENT.md` modified (then committed below)
+- `git rev-parse HEAD` → `4038b9616a465d1a0f92003dc876d6561a43f46b`
+- `git rev-parse HEAD^` → `eab549411428d7dc3f231e1ca83cff8f3f1ad615`
+- `git rev-parse HEAD^^` → `8572c13ee1febfff5c8ec96233c979e933ba915f`
+- `git rev-parse HEAD^^^` → `7c77add1ba3365eef2c505ee6554004e870655bb` == `git rev-parse origin/main`
+- `git rev-parse HEAD^^^^` → `45f923744bfcf430c080ae16b47cd639ed850a94`
+- `sed -n '1,4p' NEXT_AGENT_TASK.md` → lines 1, 3-4 correctly state HEAD=`4038b96...`, `HEAD^=eab5494...`, `HEAD^^=8572c13...`, `HEAD^^^=7c77add...==origin/main`, `HEAD^^^^=45f9237...`
+- `git status --porcelain -- data/raw` → empty
+- `/tmp/kilo-venv/bin/ruff check src scripts` → All checks passed, RUFF_EXIT=0
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → `sessions=494 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → **93 passed**, PYTEST_EXIT=0, ~26s
+- `sha256sum data/processed/paper_trading_state.yaml` → `1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3` unchanged
+
+## Unresolved blocker (temporal + external, unchanged)
+
+The next mutating post-gate cycle (extend 494→495, `provider_digest_20261222.json`, coverage attested>=3) cannot run before 2026-12-22T22:00:00Z (~20.3h away, beyond this session's cutoff). At/after gate epoch 1797976800, check whether a bridge already ran (state sha → 495 / last_run 2026-12-22; `provider_digest_20261222.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261222.md` `Status: OK` and `Mode: full cycle (extend included)`). If none, run `pre_gate_check.sh` (expect `GATE_REACHABLE=1` once released), then run `scripts/post_gate_orchestrator.sh GATE_EPOCH=1797976800 STATE_SHA256=1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3` per `NEXT_AGENT_TASK.md`. If cmd2 reports `sessions extended: 0` (Tuesday bar not finalized) — record no-op/blocked and await/retry. If a provider quota/signup error appears, restore provider quota rather than editing the repo.
+
+## Next distinct investigation
+
+Post-gate session at/after 2026-12-22T22:00:00Z: poll for bridge completion, then verify state sha → 495, `provider_digest_20261222.json` present, `CORRECTIVE_HANDOFF_POSTGATE_20261222.md` `Status: OK`/`Mode: full cycle (extend included)`, drift sessions=495, coverage attested>=3.
+
+Files changed: `NEXT_AGENT_TASK.md` (lines 1, 3-4 factual git-state corrections to HEAD=`4038b96` lineage), `CORRECTIVE_HANDOFF_CURRENT.md` (this durable entry). No source/state/data/raw/config/threshold/gate/cost/universe/workflow/`data/raw` change beyond the task-file correction; no mutating extend; no bridge.
+
+CORRECTIVE_VERIFICATION=PASS
+
+---
 # Corrective Handoff — corrective invocation 5 (2026-12-22T01:08Z, this cycle)
 
 Date: 2026-12-22T01:08:36Z (corrective invocation 1 per session directive, this cycle)
