@@ -1,9 +1,13 @@
 # Risk overlay alignment defect: Series returns + string-column weights silently produce an all-zero portfolio
 
 - Date: 2026-12-22T09:20Z
-- Status: OPEN (not fixed; behavioral change would alter committed research outputs, so it is the next bounded task)
-- Detected by: `tests/test_evaluation_risk.py::test_series_returns_with_string_weight_columns_is_broken` (strict xfail) added this session
-- Files: `src/evaluation/risk.py` (untouched), `research/tsmomentum_same_session_vol_correction.py`, `research/run_cycle5.py`, `research/run_cycle3.py`, `research/run_cycle4.py`
+- Status: FIXED 2026-12-22T10:07:54Z (commit 9c6f929). The historical defect, reproduction and impact are
+  retained below for audit; the applied fix and verification are in "Fix applied" and "Verification status".
+- Detected by: `tests/test_evaluation_risk.py::test_series_returns_with_string_weight_columns_is_broken`
+  (strict xfail, since flipped to the passing `..._is_aligned` regression test)
+- Files: `src/evaluation/risk.py` (fixed), `research/tsmomentum_same_session_vol_correction.py`
+  (Series mirror helpers updated; the two frozen DataFrame copies unchanged),
+  `research/run_cycle5.py`, `research/run_cycle3.py`, `research/run_cycle4.py`
 
 ## Symptom
 
@@ -72,9 +76,10 @@ which is the shape `research/run_cycle4.py:118` passes.
 - The DataFrame path (returns matrix aligned to weight columns) is correct and is what `run_cycle4` uses, so
   committed run_cycle4-style numbers are not affected by this defect.
 
-## Proposed fix (next task, smallest sufficient change)
+## Fix applied (2026-12-22T10:07:54Z, commit 9c6f929)
 
-Use explicit row-wise alignment in `src/evaluation/risk.py`:
+The proposed row-wise alignment is implemented in `src/evaluation/risk.py` at lines 58, 67, 87, 102,
+133, 139 and 157:
 
 ```python
 port_ret = weights.mul(daily_ret, axis=0).sum(axis=1)
@@ -82,22 +87,41 @@ port_ret = weights.mul(daily_ret, axis=0).sum(axis=1)
 net_ret = scaled_weights.mul(daily_ret, axis=0).sum(axis=1) - costs
 ```
 
-Apply to the three portfolio computations in `volatility_target_overlay`, `drawdown_control_overlay`, and
-`combined_risk_overlay` (and, if the frozen copies are meant to stay byte-identical, either update them in
-lockstep or keep them frozen and document that the legacy copies retain the defect). Then:
+This covers all three portfolio computations in `volatility_target_overlay`, `drawdown_control_overlay`
+and `combined_risk_overlay`. The two genuinely frozen DataFrame copies in
+`research/tsmomentum_same_session_vol_correction.py` (`legacy_apply_overlay`, `legacy_target_weights`)
+are intentionally unchanged; the two Series mirror helpers (`legacy_volatility_target_overlay`,
+`legacy_combined_risk_overlay`) were updated to fixed mirrors so the Series parity check is meaningful,
+with docstrings stating they are mirrors kept in sync with `risk.py`.
 
-1. flip `test_series_returns_with_string_weight_columns_is_broken` from xfail to a passing regression test
-   (assert non-zero net returns, `avg_exposure > 0`, and equality with a manual `.mul(axis=0)` composition);
-2. re-run `research/tsmomentum_same_session_vol_correction.py`'s new-vs-legacy comparison and inspect whether
-   the legacy copy must be updated or the check re-scoped;
-3. re-run the focused gate suite, drift, coverage, reconciliation, and confirm `data/processed/paper_trading_state.yaml`
-   sha and `data/raw` cleanliness are unchanged (this is a research-utility fix, not a state mutation);
-4. re-derive any committed report that quotes metrics from the Series path before/after, and record the delta.
+`tests/test_evaluation_risk.py::test_series_returns_with_string_weight_columns_is_aligned` is now a
+passing regression test (the former strict-xfail contract test was flipped), and the zero-volatility
+fixture uses exact zeros so `replace(0, nan)` is actually exercised. No gate, threshold, universe, cost
+model, Sharpe convention, parameter, hypothesis or drift flag was changed; `data/` and `config/` are
+byte-identical and the paper-trading state sha is unchanged.
 
-## Verification status of this report
+## Verification status (2026-12-22T10:04–10:07Z, all EXIT=0)
 
-- Repro and all numbers above re-derived live at 2026-12-22T09:15–09:20Z with `/tmp/kilo-venv/bin/python`
+- Repro and all original numbers re-derived live at 2026-12-22T09:15–09:20Z with `/tmp/kilo-venv/bin/python`
   (Python 3.14.4, pandas 3.1.2).
-- The xfail marker is `strict=True`, so the suite goes red if someone "fixes" it without flipping the marker
-  or if the defect is reintroduced.
-- No source, state, `data/raw`, config, threshold, gate, cost, universe, or workflow file was modified.
+- `pytest -q tests/test_evaluation_risk.py` → 26 passed in 0.59s.
+- `pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_evaluation_risk.py`
+  → 119 passed in 30.64s (re-run this session: 119 passed in 30.64s).
+- `/tmp/verify_risk_fix.py` → OVERALL: PASS (12/12): DataFrame results numerically identical to the pre-fix
+  expressions (max|diff| = 0.0 for the canonical case); Series results now non-zero (gross 1.0154 / 1.0154 /
+  2.6202) where the old path was 0.0, each equal to the frozen mirror (max|diff| = 0.0).
+- `/tmp/test_edge_cols.py` → 5/5 DataFrame column-order/subset cases finite (120/120), no NaN,
+  max|diff| vs pre-fix ≤ 1.8e-18 (machine epsilon); the `DIFF` labels are strict-equality noise on ~1e-18
+  floats, not behavioral change.
+- `research/drift_invariant_check.py` → sessions=494 regime_transitions=9 high_turnover_sessions=9
+  threshold=0.5, DRIFT_EXIT=0.
+- `research/paper_record_raw_coverage_audit.py` → OVERALL: PASS (494/466/28, attested=22), COVERAGE_EXIT=0.
+- `research/paper_trading_artifact_reconciliation_audit.py` → OVERALL: PASS (attested=0), RECON_EXIT=0.
+- `ruff check src scripts` → All checks passed, RUFF_REPO_EXIT=0.
+- `py_compile` on the changed files → COMPILE OK.
+- `sha256sum data/processed/paper_trading_state.yaml` → `1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3`
+  (unchanged; 494 sessions, last_run 2026-12-21, NAV 131189.64902767597).
+- `git status --porcelain -- data/raw` → empty (canonical cache clean).
+- The strict-xfail marker is gone; the suite goes red if the defect is reintroduced without the regression
+  test or if the marker is re-added.
+- No state, `data/raw`, config, threshold, gate, cost, universe, or workflow file was modified by the fix.
