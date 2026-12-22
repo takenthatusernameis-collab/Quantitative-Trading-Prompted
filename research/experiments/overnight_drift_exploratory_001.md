@@ -2,6 +2,8 @@
 
 **Status: EXPLORATORY DIAGNOSTIC ONLY — NO ALPHA CLAIMS**
 
+**Hypothesis reference:** `overnight_drift_001` (research/hypotheses/overnight_drift_001.md)
+
 This report characterizes the overnight/intraday return decomposition across
 the available ETF universe using daily OHLCV data. It does not claim a tradable
 edge. All results are subject to the limitations disclosed at the end of this report.
