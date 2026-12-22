@@ -23,7 +23,9 @@ touch ``data/raw`` or the network.
 
 from __future__ import annotations
 
+import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -246,3 +248,24 @@ def test_utc_returns_utc_timestamp() -> None:
     assert isinstance(ts, pd.Timestamp)
     assert ts.tz is not None
     assert str(ts.tz) == "UTC"
+
+
+# ---------------------------------------------------------------------------
+# _git_hash and _today helpers
+# ---------------------------------------------------------------------------
+
+
+def test_git_hash_returns_short_hash_or_unknown() -> None:
+    h = cycle6._git_hash()
+    assert h == "unknown" or re.fullmatch(r"[0-9a-f]{7,40}", h) is not None
+
+
+def test_today_returns_iso_date_string() -> None:
+    today = cycle6._today()
+    assert isinstance(today, str)
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", today) is not None
+    datetime.strptime(today, "%Y-%m-%d")
+
+
+def test_pinned_sma_windows() -> None:
+    assert cycle6.SMA_WINDOWS == [150, 175, 200, 226, 250, 277]
