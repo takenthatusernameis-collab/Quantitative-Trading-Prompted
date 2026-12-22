@@ -8914,3 +8914,40 @@ Post-gate session at/after 2026-12-22T22:00:00Z: check whether a bridge already 
 `tests/test_evaluation_risk.py` (+1 test function; synthetic-only regression test, no canonical state read/write); `CORRECTIVE_HANDOFF_CURRENT.md` (this durable entry only). No source/state/data/raw/config/threshold/gate/cost/universe/workflow change; no mutating extend; no bridge; no manual commit.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+## Corrective invocation 292 — 2026-12-22T18:08Z (no justified correction available; gate time-blocked; all pure modules covered — CORRECTIVE_VERIFICATION=BLOCKED)
+
+### Blocker from prior invocation
+Prior invocation (session 35 / corrective invocation 1) ran read-only verification only — `pre_gate_check.sh` EXIT=0 `PRE-GATE OK` GATE_REACHABLE=0, `drift_invariant_check.py` EXIT=0 (sessions=494), ruff clean, focused pytest 93 passed — and made NO durable tracked-file change beyond the handoff record. Worktree clean at HEAD `1022b85` == origin/main; state sha `1ebbebb6…` unchanged (494 sessions, last_run 2026-12-21, NAV 131189.64902767597); `data/raw` clean. `/tmp/kilo-venv` is absent; system Python 3.14.4 with pytest 9.2.0 / ruff 0.17.8 is available and was used for verification.
+
+### Materially different approach (and why no correction was possible)
+The materially different correction would be a smallest justified bounded change: a thin synthetic regression test for a genuinely untested pure helper (no source/state/data/raw/network write), verified green — OR, if the gate were open, the mutating extend 494→495. I surveyed every research module imported by tests and every `src/` module for a genuine, non-redundant coverage gap:
+- Every pure deterministic module is already covered: `riskparity_001_eval` is covered by `test_riskparity_001_evaluation.py` (16 tests); `tsmomentum_sma175_psr_reachability` (17) and `audit_state_aggregates` (17) are comprehensive (extended in prior sessions); all `src/evaluation/*`, `src/backtest/*`, `src/simulation/*`, `src/features/*`, `src/data/*` modules have test files (several extended in prior corrective invocations).
+- The research modules without test files (`run_cycle3/4/5/7/8/9/10/11/13/15/18/19`, `verify_live_extension_path`) are subprocess-heavy orchestration/live paths that the established convention explicitly avoids.
+- The thinnest remaining non-avoided pure-module test files were re-read and confirmed comprehensive; the recent corrective extensions (test_momentum.py, test_tsmomentum_sma175_promotion_gate_eval.py, test_tsmomentum_fold_sensitivity_audit.py, test_evaluation_risk.py) are all committed at HEAD 1022b85.
+- The gate is time-blocked, so the mutating extend 494→495 cannot run (`GATE_REACHABLE=0`).
+
+No genuine, non-redundant tracked-file change is supported. Forcing a test extension without a demonstrated gap would invent activity merely to create activity, which the correction rules forbid. Therefore no change was made this session.
+
+### What changed
+None. No source/state/config/threshold/gate/cost/universe/workflow/`data/raw` change; no test extension; no mutating extend 494→495; no bridge; no `--force`; no manual commit. (Verification and this handoff entry only.)
+
+### Verification commands and outputs (all executed this invocation, all EXIT=0)
+- `git status --porcelain` → empty; `git rev-parse HEAD` → `1022b854f0b3e67461dd4a96df42c965415421db` == `git rev-parse origin/main`; `sha256sum data/processed/paper_trading_state.yaml` → `1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3` unchanged (494 sessions, last_run 2026-12-21, NAV 131189.64902767597); `git status --porcelain -- data/raw` → empty.
+- `GATE_EPOCH=1797976800 STATE_SHA256=1ebbebb6052bfae3d22a2c93368bda2517af3e2b438d78b5bf1b693056d1e8e3 bash scripts/pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`, now=1797963511 (2026-12-22T18:18:31Z), T-13289s, state sha matches, data/raw clean, `GATE_REACHABLE=0` (cutoff 2026-12-22T20:49:49Z; remaining budget 9078s < T-to-gate 13289s). STOP — do not re-run the cycle.
+- `python3 research/drift_invariant_check.py` → `sessions=494 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`, DRIFT_EXIT=0.
+- `python3 -m ruff check src scripts` → **All checks passed**, RUFF_EXIT=0.
+- `python3 -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py` → **93 passed**, PYTEST_EXIT=0, 32.12s.
+
+### Unresolved blockers
+1. **Temporal (primary)**: gate 2026-12-22T22:00:00Z (epoch 1797976800) is T-13289s (~3.7h) away, beyond this session's cutoff (~2026-12-22T20:49:49Z; remaining budget 9078s < T-to-gate 13289s); `GATE_REACHABLE=0`. The mutating post-gate cycle (extend 494→495) cannot run before the gate.
+2. **No justified correction available this session**: gate time-blocked precludes the mutating extend; every pure module already has test coverage; the only untested research modules are subprocess-heavy paths the convention avoids. No safe, non-redundant tracked-file change is supported.
+
+### Next distinct investigation
+Post-gate session at/after 2026-12-22T22:00:00Z (epoch 1797976800): check whether a bridge already ran the cycle (state sha → 495 / last_run 2026-12-22; `provider_digest_20261222.json` present; `CORRECTIVE_HANDOFF_POSTGATE_20261222.md` `Status: OK` Mode `full cycle (extend included)`). If none, ensure Python env (pytest/ruff available via system Python 3.14.4), run focused pytest (`tests/test_post_gate_orchestrator.py` explicitly plus `tests/test_candidate_shortlist_934.py`), then exactly one full `scripts/post_gate_orchestrator.sh GATE_EPOCH=1797976800 STATE_SHA256=<current state sha>` with no `--read-only`/`--force`/second bridge; apply the acceptance criteria per NEXT_AGENT_TASK.md (extend 1 / state write 1 / NAV changed real Tuesday bar / last_run 2026-12-22 / run_history 495; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-22 7 assets schema_version=1; handoff Status OK Mode full cycle; drift sessions=495 regime_transitions=9 high_turnover_sessions=9 threshold=0.5 DRIFT_EXIT=0; coverage OVERALL PASS attested>=3; reconciliation OVERALL PASS; ruff check src clean; `git status --porcelain -- data/raw` empty; focused pytest green; no threshold/gate/cost/universe/workflow change; no second bridge, no `--force`, no mutating re-attempt, no manual commit). If `sessions extended: 0` (Tuesday bar not finalized), record no-op/blocked and await/retry; do not force. If a provider quota/signup error appears, restore quota rather than editing the repo.
+
+### Files changed
+`CORRECTIVE_HANDOFF_CURRENT.md` (this durable entry only). No source/state/data/raw/config/threshold/gate/cost/universe/workflow change; no test extension; no mutating extend; no bridge; no manual commit.
+
+CORRECTIVE_VERIFICATION=BLOCKED
