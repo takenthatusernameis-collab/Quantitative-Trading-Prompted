@@ -11,10 +11,23 @@ silent strategy freeze.
 
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 STATE_PATH = ROOT / "data" / "processed" / "paper_trading_state.yaml"
+
+REQUIRED_KEYS = {
+    "date",
+    "nav",
+    "daily_return",
+    "daily_pnl",
+    "turnover",
+    "vol_scale",
+    "dd_scale",
+    "regime_exposure",
+    "n_positions",
+}
 
 
 def _load_run_history() -> list[dict]:
@@ -24,6 +37,12 @@ def _load_run_history() -> list[dict]:
     run_history = state.get("run_history") or []
     assert run_history, "committed paper state has an empty run_history"
     return run_history
+
+
+def _load_state() -> dict:
+    assert STATE_PATH.exists(), f"missing committed paper state: {STATE_PATH}"
+    with open(STATE_PATH) as fh:
+        return yaml.safe_load(fh)
 
 
 def test_zero_position_sessions_are_regime_cash():
@@ -54,3 +73,82 @@ def test_zero_return_sessions_have_no_open_positions():
         "zero-return sessions with open positions would indicate flat prices "
         f"or a data gap; first offenders: {suspicious[:5]}"
     )
+
+
+def test_entry_has_all_required_keys():
+    """Every run_history entry carries the full required key set."""
+    for entry in _load_run_history():
+        missing = REQUIRED_KEYS - set(entry)
+        assert not missing, f"entry missing required keys: {missing}"
+
+
+def test_regime_exposure_is_binary():
+    """regime_exposure is always 0.0 (cash) or 1.0 (invested)."""
+    for entry in _load_run_history():
+        assert float(entry["regime_exposure"]) in (0.0, 1.0), entry
+
+
+def test_n_positions_non_negative():
+    """n_positions is never negative."""
+    for entry in _load_run_history():
+        assert int(entry["n_positions"]) >= 0, entry
+
+
+def test_dates_strictly_increasing():
+    """run_history dates are strictly increasing with no duplicates."""
+    dates = [str(e["date"]) for e in _load_run_history()]
+    assert dates == sorted(dates), "run_history dates are not sorted"
+    assert len(dates) == len(set(dates)), "run_history contains duplicate dates"
+
+
+def test_last_run_date_matches_final_entry():
+    """The committed last_run_date equals the final run_history entry's date."""
+    state = _load_state()
+    history = state.get("run_history") or []
+    assert history, "run_history is empty"
+    assert str(state["last_run_date"]) == str(history[-1]["date"]), (
+        f"last_run_date {state['last_run_date']} != final entry date "
+        f"{history[-1]['date']}"
+    )
+
+
+def test_daily_pnl_matches_return_and_nav():
+    """daily_pnl is consistent with nav and daily_return (prev_nav = nav / (1+r))."""
+    for entry in _load_run_history():
+        nav = float(entry["nav"])
+        ret = float(entry["daily_return"])
+        pnl = float(entry["daily_pnl"])
+        prev_nav = nav / (1.0 + ret)
+        assert pnl == pytest.approx(nav - prev_nav, rel=1e-6), entry
+
+
+def test_zero_return_implies_cash_regime():
+    """A zero daily return is always paired with zero regime exposure (cash)."""
+    for entry in _load_run_history():
+        if float(entry["daily_return"]) == 0.0:
+            assert float(entry["regime_exposure"]) == 0.0, entry
+
+
+def test_flat_tail_is_contiguous_suffix():
+    """Zero-return sessions, if any at the tail, form a contiguous suffix."""
+    returns = [float(e["daily_return"]) for e in _load_run_history()]
+    last_nonzero = None
+    for i in range(len(returns) - 1, -1, -1):
+        if returns[i] != 0.0:
+            last_nonzero = i
+            break
+    if last_nonzero is None:
+        return
+    tail = returns[last_nonzero + 1 :]
+    assert all(r == 0.0 for r in tail), (
+        f"non-zero return appears after the zero-return tail: {tail[:5]}"
+    )
+
+
+def test_nav_positive_and_returns_finite():
+    """nav is always positive and daily_return is always finite."""
+    import math
+
+    for entry in _load_run_history():
+        assert float(entry["nav"]) > 0.0, entry
+        assert math.isfinite(float(entry["daily_return"])), entry
