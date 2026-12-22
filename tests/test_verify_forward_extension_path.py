@@ -202,3 +202,38 @@ def test_with_synthetic_bar_move_zero_zeroes_ohlc():
     assert fwd["Low"] == 0.0
     assert fwd["Close"] == 0.0
     assert fwd["Volume"] == frame.iloc[-1]["Volume"]
+
+
+# --- Synthetic unit tests for _sha (tmp-path only) ---
+
+
+def test_sha_empty_file(tmp_path):
+    p = tmp_path / "empty.bin"
+    p.write_bytes(b"")
+    assert mod._sha(p) == hashlib.sha256(b"").hexdigest()
+
+
+def test_sha_known_content(tmp_path):
+    p = tmp_path / "known.bin"
+    p.write_bytes(b"hello world\n")
+    assert mod._sha(p) == hashlib.sha256(b"hello world\n").hexdigest()
+
+
+def test_sha_multichunk_file(tmp_path):
+    data = bytes(range(256)) * 200
+    p = tmp_path / "multi.bin"
+    p.write_bytes(data)
+    assert mod._sha(p) == hashlib.sha256(data).hexdigest()
+
+
+def test_sha_directory_fail_closed(tmp_path):
+    d = tmp_path / "adir"
+    d.mkdir()
+    with pytest.raises(IsADirectoryError):
+        mod._sha(d)
+
+
+def test_sha_missing_file_fail_closed(tmp_path):
+    p = tmp_path / "does_not_exist.bin"
+    with pytest.raises(FileNotFoundError):
+        mod._sha(p)
