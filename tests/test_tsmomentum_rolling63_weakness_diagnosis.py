@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
@@ -30,6 +31,8 @@ from research.tsmomentum_rolling63_weakness_diagnosis import (  # noqa: E402
     eta_squared,
     failing_runs,
     recovery_lags,
+    market_state_frame,
+    permutation_pvalue,
     render_experiment,
     render_report,
     rolling_sharpe_series,
