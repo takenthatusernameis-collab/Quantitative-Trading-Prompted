@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import numpy as np
 import pandas as pd
+import pytest
 
 import src.evaluation.statistics as stats_mod
 from src.evaluation.statistics import (
@@ -181,6 +182,57 @@ def test_format_plateau_markdown_baseline_top_fraction_tolerance() -> None:
     assert "**Baseline (train, val, test Sharpe):**" not in format_plateau_markdown(outside, baseline=BASELINE)
 
 
+def test_format_plateau_markdown_empty_frame_has_header_only() -> None:
+    cols = [
+        "lookback", "skip", "top_fraction", "label",
+        "train_sharpe", "val_sharpe", "test_sharpe",
+        "test_ann_return", "test_max_dd",
+    ]
+    empty = pd.DataFrame(columns=cols).set_index(["lookback", "skip", "top_fraction"])
+    out = format_plateau_markdown(empty, baseline=BASELINE)
+    assert out.startswith("## Parameter Plateau Analysis\n")
+    assert "Baseline: lookback=252, skip=21, top_fraction=0.5\n" in out
+    assert "**Baseline (train, val, test Sharpe):**" not in out
+    assert "**Stability:**" not in out
+
+
+def test_format_plateau_markdown_baseline_nan_test_reports_nan_and_zero_matches() -> None:
+    df = _plateau_df(
+        [
+            _row(252, 21, 0.5, "baseline", tr=1.0, va=0.5, te=float("nan")),
+            _row(226, 21, 0.5, "low", tr=0.9, va=0.4, te=1.05),
+        ]
+    )
+    out = format_plateau_markdown(df, baseline=BASELINE)
+    assert "**Baseline (train, val, test Sharpe):** 1.000, 0.500, nan\n" in out
+    # The NaN baseline test Sharpe makes the ±10% match degenerate: zero of one.
+    assert "**Stability:** 0 of 1 perturbed configs within ±10% of baseline test Sharpe (nan).\n" in out
+
+
+def test_format_plateau_markdown_baseline_nan_train_val_but_finite_test() -> None:
+    df = _plateau_df(
+        [
+            _row(252, 21, 0.5, "baseline", tr=float("nan"), va=float("nan"), te=1.0),
+            _row(226, 21, 0.5, "low", tr=0.9, va=0.4, te=1.05),
+        ]
+    )
+    out = format_plateau_markdown(df, baseline=BASELINE)
+    assert "**Baseline (train, val, test Sharpe):** nan, nan, 1.000\n" in out
+    assert "**Stability:** 2 of 2 perturbed configs within ±10% of baseline test Sharpe (1.000).\n" in out
+
+
+def test_format_plateau_markdown_perturbed_nan_train_val_finite_test() -> None:
+    df = _plateau_df(
+        [
+            _row(252, 21, 0.5, "baseline", tr=1.0, va=0.5, te=1.0),
+            _row(226, 21, 0.5, "low", tr=float("nan"), va=float("nan"), te=1.02),
+        ]
+    )
+    out = format_plateau_markdown(df, baseline=BASELINE)
+    assert "| low | 226 | 21 | 0.50 | nan | nan | 1.0200 |" in out
+    assert "**Stability:** 2 of 2 perturbed configs within ±10% of baseline test Sharpe (1.000).\n" in out
+
+
 def test_parameter_perturbation_synthetic_structure_truncation_and_cost(monkeypatch) -> None:
     calls: list[tuple] = []
 
@@ -239,6 +291,19 @@ def test_parameter_perturbation_synthetic_error_row_is_nan_not_raised(monkeypatc
     assert bad["label"] == "lookback_low"
     assert np.isnan(bad["test_sharpe"])
     assert "Perturbation error (226,21,0.5): boom" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("exc", [ValueError, KeyError, RuntimeError])
+def test_parameter_perturbation_baseline_failure_propagates(monkeypatch, exc) -> None:
+    # The baseline is evaluated outside the per-perturbation try/except: a
+    # baseline failure must propagate rather than be silently dropped from the
+    # design, because the plateau summary has no anchor without it.
+    def fake(*args, **kwargs):
+        raise exc("baseline boom")
+
+    monkeypatch.setattr(stats_mod, "_evaluate_config", fake)
+    with pytest.raises(exc):
+        parameter_perturbation(pd.DataFrame(), baseline=(252, 21, 0.5))
 
 
 def _synthetic_close_weights():
