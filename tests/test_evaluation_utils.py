@@ -202,3 +202,21 @@ def test_max_drawdown_measured_from_all_time_peak_after_recovery() -> None:
     trough = peak * 0.70
     expected = trough / peak - 1.0
     assert abs(dd - expected) < 1e-12
+
+
+def test_compute_running_drawdown_negative_peak_resets() -> None:
+    peak, dd = compute_running_drawdown(-1.0, 50.0, -0.3)
+    assert peak == 50.0
+    assert dd == 0.0
+
+
+def test_compute_running_drawdown_zero_peak_resets() -> None:
+    peak, dd = compute_running_drawdown(0.0, 0.0, -0.2)
+    assert peak == 0.0
+    assert dd == 0.0
+
+
+def test_compute_running_drawdown_keeps_more_negative_prev() -> None:
+    peak, dd = compute_running_drawdown(100.0, 99.0, -0.20)
+    assert peak == 100.0
+    assert dd == -0.20
