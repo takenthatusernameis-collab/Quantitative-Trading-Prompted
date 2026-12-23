@@ -14,7 +14,7 @@ committed state and cache.
 | record sessions | `496` |
 | sessions covered by committed raw | `466` |
 | sessions **not** re-derivable from `data/raw` | `30` |
-| of those, attested by a provider digest | `24` |
+| of those, attested by a provider digest | `30` |
 
 Per-symbol last committed session:
 
@@ -74,7 +74,13 @@ the provider inputs*, not a substitute for committed raw data: it does not make
 a session re-derivable, but it can be compared against a later governed
 `data/raw` refresh or a provider re-fetch.
 
-Digest-attested unverified sessions:   - 2026-11-19
+Digest-attested unverified sessions:   - 2026-11-11
+  - 2026-11-12
+  - 2026-11-13
+  - 2026-11-16
+  - 2026-11-17
+  - 2026-11-18
+  - 2026-11-19
   - 2026-11-20
   - 2026-11-23
   - 2026-11-24

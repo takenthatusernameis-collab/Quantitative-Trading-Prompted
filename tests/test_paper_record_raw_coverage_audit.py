@@ -642,7 +642,11 @@ def test_main_extend_before_valid_digest_returns_0(tmp_path, capsys):
 
 DOCUMENTED_RAW_COVERAGE_END = "2026-11-10"
 DOCUMENTED_UNATTESTED_CUTOFF = "2026-11-18"
-DOCUMENTED_UNATTESTED = [
+# The six sessions that were unattested at the old baseline. They have since
+# been backfilled with provider digests built from a replay-verified
+# full-history slice; the committed state through 2026-11-18 reproduces from
+# that slice with zero meaningful mismatches.
+BACKFILLED_SIX = [
     "2026-11-11",
     "2026-11-12",
     "2026-11-13",
@@ -682,19 +686,18 @@ def test_no_unattested_committed_session_after_documented_cutoff():
     )
 
 
-def test_documented_historical_gap_is_exact_at_baseline():
-    """Pin the committed baseline shape of the documented unattested window.
+def test_documented_historical_gap_is_closed_at_baseline():
+    """The six historical unattested sessions are now attested.
 
-    At the baseline raw coverage end (2026-11-10) the unattested set must be
-    exactly the six documented sessions 2026-11-11..2026-11-18. If data/raw has
-    since been refreshed, the historical gap is resolved by raw coverage; this
-    test then only requires the unattested set to stay inside the documented
-    window, while the forward guard above still forbids anything after the
-    cutoff.
+    2026-11-11..2026-11-18 were backfilled with provider digests built from a
+    replay-verified full-history slice; the committed state through 2026-11-18
+    reproduces from that slice with zero meaningful mismatches. The forward
+    guard above still forbids any unattested session after 2026-11-18.
     """
     result = _committed_coverage_result()
     unattested = _committed_unattested(result)
-    if result["coverage_end"] == DOCUMENTED_RAW_COVERAGE_END:
-        assert sorted(unattested) == DOCUMENTED_UNATTESTED
-    elif result["coverage_end"] <= DOCUMENTED_UNATTESTED_CUTOFF:
-        assert unattested <= set(DOCUMENTED_UNATTESTED)
+    assert unattested == set(), f"unattested post-raw sessions: {sorted(unattested)}"
+    assert set(BACKFILLED_SIX) <= set(result["attested_sessions"]), (
+        "backfilled six sessions lack a valid provider digest"
+    )
+    assert result["n_attested"] == len(result["unverified_sessions"])
