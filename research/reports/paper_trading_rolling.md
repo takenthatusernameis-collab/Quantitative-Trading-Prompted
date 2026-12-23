@@ -1,8 +1,8 @@
 # Paper-Trading Rolling Report
 
-**Generated:** 2026-12-22 22:00:08 UTC
-**Last Run Date:** 2026-12-22
-**Days Tracked:** 495
+**Generated:** 2026-12-23 22:06:02 UTC
+**Last Run Date:** 2026-12-23
+**Days Tracked:** 496
 
 ## Current State
 
@@ -12,9 +12,9 @@
 | Peak NAV | $139,120.07 |
 | Paper Drawdown | -6.56% |
 | Total Return | 31.19% |
-| Annualized Return | 14.82% |
-| Volatility (ann.) | 9.71% |
-| Sharpe Ratio (ann.) | 1.5258 |
+| Annualized Return | 14.79% |
+| Volatility (ann.) | 9.70% |
+| Sharpe Ratio (ann.) | 1.5241 |
 
 ## Positions Table
 
@@ -22,13 +22,13 @@
 
 ## Drift Monitoring
 
-- **low_rolling_sharpe**: {'value': -1.8237979373650386, 'threshold': 0.5, 'date': '2026-12-22', 'persistence_days': 39}
+- **low_rolling_sharpe**: {'value': -1.7591916801279264, 'threshold': 0.5, 'date': '2026-12-23', 'persistence_days': 40}
 
 ## Enhanced Drift Monitoring
 
-- **Rolling 63-day Sharpe:** -1.8238
+- **Rolling 63-day Sharpe:** -1.7592
 - **Rolling 63-day Max DD:** -6.05%
-- **Regime Persistence:** 13 days in current regime
+- **Regime Persistence:** 14 days in current regime
 - **vol_scale range:** [0.437, 1.000]
 - **dd_scale range:** [1.000, 1.000]
 - **Turnover (median/p95):** 0.13% / 50.00%
@@ -41,14 +41,14 @@
 
 ## Run History (Recent)
 
-- 2026-12-16: NAV=$131,189.65, Ret=0.00%, Turnover=0.00%
 - 2026-12-17: NAV=$131,189.65, Ret=0.00%, Turnover=0.00%
 - 2026-12-18: NAV=$131,189.65, Ret=0.00%, Turnover=0.00%
 - 2026-12-21: NAV=$131,189.65, Ret=0.00%, Turnover=0.00%
 - 2026-12-22: NAV=$131,189.65, Ret=0.00%, Turnover=0.00%
+- 2026-12-23: NAV=$131,189.65, Ret=0.00%, Turnover=0.00%
 
 ## Drift Persistence Provenance
 
-- **git_sha:** 94b2ef5cecae5d75ed3c14511a30198a300fba91
-- **paper_trading_state_sha256:** 0bdef2fd17a943fd64057dc446e3b2467dda643911c8d985d69a807d6f7b1d69
+- **git_sha:** ca73a3b2ee0eb4232115be90ed1adca88d4b97c3
+- **paper_trading_state_sha256:** 8071ff2145a6332c81fa9b4a8f6cac4b9a5073aaa3ab9485dca21c9965507ab0
 - **paper_trading_config_sha256:** 37a2a654c7f6f41924aba13d986d5aa2dd4072770d1142485d76a92c5e92bd8d
