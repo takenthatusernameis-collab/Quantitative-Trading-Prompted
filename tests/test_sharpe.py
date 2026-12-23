@@ -196,3 +196,17 @@ def test_backtest_sharpe_ratio_accepts_list_and_tuple() -> None:
 def test_clean_preserves_order_and_drops_nonfinite() -> None:
     arr = sh._clean([np.inf, 2.0, np.nan, 1.0, -np.inf, 3.0])
     np.testing.assert_array_equal(arr, np.array([2.0, 1.0, 3.0]))
+
+
+def test_sharpe_ratio_too_short_returns_zero() -> None:
+    assert sh.sharpe_ratio([]) == 0.0
+    assert sh.sharpe_ratio([0.001]) == 0.0
+
+
+def test_sharpe_ratio_zero_dispersion_returns_zero() -> None:
+    assert sh.sharpe_ratio([0.001] * 5) == 0.0
+
+
+def test_backtest_sharpe_ratio_zero_growth_returns_zero() -> None:
+    # a total loss (-1.0) makes growth 0 -> 0.0
+    assert sh.backtest_sharpe_ratio([-1.0, 0.01, -0.02]) == 0.0
