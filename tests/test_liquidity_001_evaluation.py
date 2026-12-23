@@ -15,20 +15,20 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.liquidity_001_evaluation import (  # noqa: E402
+from research.liquidity_001_evaluation import (
+    DSR_BLOCK_SIZE,
+    FREEZE_COMMIT,
     FROZEN,
     OUT_EXP,
     OUT_REPORT,
-    DSR_BLOCK_SIZE,
     EvaluationError,
-    build_liquidity_weights,
     build_benchmark_weights,
+    build_liquidity_weights,
+    build_payload,
     load_frozen_config,
     load_ohlcv,
-    build_payload,
     run_checks,
     verdict,
-    FREEZE_COMMIT,
 )
 
 
@@ -92,7 +92,7 @@ def _synthetic_panel() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 def test_amihud_measure_computed_correctly():
     close, volume = _synthetic_panel()
-    weights, amihud, formed = build_liquidity_weights(
+    _weights, amihud, _formed = build_liquidity_weights(
         close, volume, lookback=5, select_count=2, every_n=21
     )
     # Amihud should be computed
@@ -103,7 +103,7 @@ def test_amihud_measure_computed_correctly():
 
 def test_most_illiquid_quintile_selection_is_correct():
     close, volume = _synthetic_panel()
-    weights, amihud, formed = build_liquidity_weights(
+    weights, _amihud, formed = build_liquidity_weights(
         close, volume, lookback=5, select_count=2, every_n=21
     )
     assert formed, "the rule must form positions"
@@ -162,7 +162,7 @@ def test_two_runs_byte_identical_output():
     for _ in range(2):
         result = subprocess.run(
             [sys.executable, "research/liquidity_001_evaluation.py", "--no-report"],
-            cwd=REPO_ROOT,
+            check=False, cwd=REPO_ROOT,
             capture_output=True,
             text=True,
             timeout=1800,
@@ -183,7 +183,7 @@ def test_the_dsr_is_reproducible_across_processes():
     for _ in range(2):
         result = subprocess.run(
             [sys.executable, "research/liquidity_001_evaluation.py", "--no-report"],
-            cwd=REPO_ROOT,
+            check=False, cwd=REPO_ROOT,
             capture_output=True,
             text=True,
             timeout=1800,
@@ -249,7 +249,7 @@ def test_data_and_config_unchanged_before_and_after():
     config_before = _tree_hash(REPO_ROOT / "config")
     result = subprocess.run(
         [sys.executable, "research/liquidity_001_evaluation.py", "--no-report"],
-        cwd=REPO_ROOT,
+        check=False, cwd=REPO_ROOT,
         capture_output=True,
         text=True,
         timeout=1800,
@@ -269,7 +269,7 @@ def test_all_structural_checks_pass(payload):
 def test_artifacts_written_correctly():
     result = subprocess.run(
         [sys.executable, "research/liquidity_001_evaluation.py"],
-        cwd=REPO_ROOT,
+        check=False, cwd=REPO_ROOT,
         capture_output=True,
         text=True,
         timeout=1800,

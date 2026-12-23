@@ -26,9 +26,9 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
-import research.eval_cryptofunding as ev  # noqa: E402
-from src.backtest.engine import compute_metrics  # noqa: E402
-from src.evaluation.statistics import block_bootstrap_sharpe  # noqa: E402
+import research.eval_cryptofunding as ev
+from src.backtest.engine import compute_metrics
+from src.evaluation.statistics import block_bootstrap_sharpe
 
 ARTIFACT = REPO_ROOT / "research" / "experiments" / "cryptofunding_002_evaluation.md"
 
@@ -358,7 +358,7 @@ def test_transitions_are_charged_on_both_legs(paths) -> None:
 
 def test_flat_model_is_unchanged_by_the_per_leg_split(always_on_books) -> None:
     """The Cycle 891 flat-model numbers must not move."""
-    for base, book in always_on_books.items():
+    for book in always_on_books.values():
         net = ev.net_series(book, ev.DECISION_BPS)
         assert net.to_numpy() == pytest.approx(
             (book.gross - book.turnover * (ev.DECISION_BPS / 10000.0)).to_numpy()
@@ -519,7 +519,7 @@ def test_headline_convention_is_the_one_consistent_with_the_gross_path(paths) ->
     """The headline convention is documented and the others are cost-only bounds."""
     assert ev.HEADLINE_CONVENTION == "drift"
     bounds = ev.turnover_convention_bounds(paths)
-    for rule_id, rows in bounds.items():
+    for rows in bounds.values():
         for convention, row in rows.items():
             assert row["consistent_with_pre_registered_gross_path"] == (
                 convention == ev.HEADLINE_CONVENTION

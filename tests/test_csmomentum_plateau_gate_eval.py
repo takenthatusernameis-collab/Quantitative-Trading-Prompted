@@ -50,7 +50,7 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from research.csmomentum_plateau_gate_eval import (  # noqa: E402
+from research.csmomentum_plateau_gate_eval import (
     BASELINE,
     COMMITTED_ARTIFACTS,
     OUT_EXP,
@@ -81,8 +81,7 @@ def _tree_hashes(root: Path) -> dict[str, str]:
 def _run(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, TOOL, *args],
-        cwd=REPO,
-        check=False,
+        check=False, cwd=REPO,
         capture_output=True,
         text=True,
     )
@@ -164,7 +163,7 @@ def test_data_and_config_are_byte_identical_before_and_after(runs):
 def test_working_tree_under_data_and_config_is_clean():
     result = subprocess.run(
         ["git", "status", "--porcelain", "data/", "config/"],
-        cwd=REPO,
+        check=False, cwd=REPO,
         capture_output=True,
         text=True,
     )
@@ -174,7 +173,7 @@ def test_working_tree_under_data_and_config_is_clean():
 def test_frozen_config_is_not_modified():
     result = subprocess.run(
         ["git", "diff", "--name-only", "HEAD", "--", "config/csmomentum_candidate_001.yaml"],
-        cwd=REPO,
+        check=False, cwd=REPO,
         capture_output=True,
         text=True,
     )

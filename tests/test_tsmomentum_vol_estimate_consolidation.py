@@ -38,18 +38,18 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from research.tsmomentum_same_session_vol_correction import (  # noqa: E402
+from research.tsmomentum_same_session_vol_correction import (
     ARTEFACT_FOLD,
     COMMITTED_TRAILING_SHARPE,
     PSR_BLOCK_SIZE,
     PSR_N_BOOTSTRAP,
     PSR_SEED,
     PSR_TARGET,
-    PUBLISHED_WF_MEAN,
     PUBLISHED_WF_FOLDS,
+    PUBLISHED_WF_MEAN,
     build_path,
 )
-from research.tsmomentum_vol_estimate_consolidation import (  # noqa: E402
+from research.tsmomentum_vol_estimate_consolidation import (
     CORRECTED_RECORD_EXPECTED,
     CORRECTED_TEST_PERIOD_EXPECTED,
     CORRECTED_WF_EXPECTED,
@@ -61,12 +61,12 @@ from research.tsmomentum_vol_estimate_consolidation import (  # noqa: E402
     run_consolidation,
     script_consolidation_checks,
 )
-from research.tsmomentum_walkforward_embargo_audit import (  # noqa: E402
+from research.tsmomentum_walkforward_embargo_audit import (
     fingerprint,
 )
-from src.evaluation.risk import realized_vol_scale  # noqa: E402
-from src.simulation.engine import SimulationConfig  # noqa: E402
-from src.simulation.paper_trading import PaperTradingConfig  # noqa: E402
+from src.evaluation.risk import realized_vol_scale
+from src.simulation.engine import SimulationConfig
+from src.simulation.paper_trading import PaperTradingConfig
 
 TOOL = "research/tsmomentum_vol_estimate_consolidation.py"
 STATE_PATH = REPO / "data" / "processed" / "paper_trading_state.yaml"

@@ -15,18 +15,18 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.leadlag_001_evaluation import (  # noqa: E402
-    FROZEN,
+from research.leadlag_001_evaluation import (
     FREEZE_COMMIT,
+    FROZEN,
     OUT_EXP,
     OUT_REPORT,
     EvaluationError,
     book_returns,
     build_pair_weights,
+    build_payload,
     detect_roll_dates,
     futures_signal,
     load_frozen_config,
-    build_payload,
     run_checks,
     verdict,
 )
@@ -46,7 +46,7 @@ def _tree_hash(root: Path) -> dict[str, str]:
 
 def _git(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
-        ["git", *args], cwd=REPO_ROOT, capture_output=True, text=True, timeout=120
+        ["git", *args], check=False, cwd=REPO_ROOT, capture_output=True, text=True, timeout=120
     )
 
 
@@ -154,7 +154,7 @@ def test_a_signal_whose_window_contains_a_contaminated_session_is_unusable():
     futures = _synthetic_futures()
     contaminated = pd.Series(False, index=futures.index)
     contaminated.iloc[20] = True  # a roll date or a non-positive close
-    signal, usable = futures_signal(futures, 5, contaminated)
+    _signal, usable = futures_signal(futures, 5, contaminated)
     # the sessions whose trailing window contains position 20 are unusable
     for position in range(20, 26):
         assert bool(usable.iloc[position]) is False
@@ -384,7 +384,7 @@ def test_two_runs_byte_identical_output():
     for _ in range(2):
         result = subprocess.run(
             [sys.executable, "research/leadlag_001_evaluation.py", "--no-report"],
-            cwd=REPO_ROOT,
+            check=False, cwd=REPO_ROOT,
             capture_output=True,
             text=True,
             timeout=1800,
@@ -397,7 +397,7 @@ def test_two_runs_byte_identical_output():
 def test_two_runs_write_byte_identical_artifacts():
     result = subprocess.run(
         [sys.executable, "research/leadlag_001_evaluation.py"],
-        cwd=REPO_ROOT,
+        check=False, cwd=REPO_ROOT,
         capture_output=True,
         text=True,
         timeout=1800,
@@ -406,7 +406,7 @@ def test_two_runs_write_byte_identical_artifacts():
     first = (_sha256(OUT_REPORT), _sha256(OUT_EXP))
     result = subprocess.run(
         [sys.executable, "research/leadlag_001_evaluation.py"],
-        cwd=REPO_ROOT,
+        check=False, cwd=REPO_ROOT,
         capture_output=True,
         text=True,
         timeout=1800,
@@ -420,7 +420,7 @@ def test_data_and_config_unchanged_before_and_after():
     config_before = _tree_hash(REPO_ROOT / "config")
     result = subprocess.run(
         [sys.executable, "research/leadlag_001_evaluation.py", "--no-report"],
-        cwd=REPO_ROOT,
+        check=False, cwd=REPO_ROOT,
         capture_output=True,
         text=True,
         timeout=1800,
@@ -452,7 +452,7 @@ def test_all_structural_checks_pass(payload):
 def test_the_artifacts_are_written_and_carry_the_freeze_commit():
     result = subprocess.run(
         [sys.executable, "research/leadlag_001_evaluation.py"],
-        cwd=REPO_ROOT,
+        check=False, cwd=REPO_ROOT,
         capture_output=True,
         text=True,
         timeout=1800,

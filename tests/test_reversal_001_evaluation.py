@@ -28,7 +28,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.reversal_001_evaluation import (  # noqa: E402
+from research.reversal_001_evaluation import (
     FROZEN,
     OUT_EXP,
     OUT_REPORT,
@@ -41,7 +41,6 @@ from research.reversal_001_evaluation import (  # noqa: E402
     render_experiment,
     render_report,
     run_checks,
-    verdict,
 )
 
 
@@ -238,7 +237,7 @@ def test_data_and_config_are_byte_identical_before_and_after_a_run():
     config_before = _tree_hash(REPO_ROOT / "config")
     result = subprocess.run(
         [sys.executable, "research/reversal_001_evaluation.py", "--no-report"],
-        cwd=REPO_ROOT,
+        check=False, cwd=REPO_ROOT,
         capture_output=True,
         text=True,
         timeout=3600,
@@ -254,7 +253,7 @@ def test_two_runs_produce_byte_identical_output():
     for _ in range(2):
         result = subprocess.run(
             [sys.executable, "research/reversal_001_evaluation.py", "--no-report"],
-            cwd=REPO_ROOT,
+            check=False, cwd=REPO_ROOT,
             capture_output=True,
             text=True,
             timeout=3600,

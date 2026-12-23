@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import sys
-from datetime import UTC, datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -81,7 +81,7 @@ def test_rows_to_append_drops_incomplete_bar():
     fetched = _aligned_frame(
         {"SPY": _symbol_df(["2026-10-16", "2026-10-19"])}
     )
-    now = datetime(2026, 10, 19, 14, 30, tzinfo=timezone.utc)  # 10:30 ET
+    now = datetime(2026, 10, 19, 14, 30, tzinfo=UTC)  # 10:30 ET
     new = rc.rows_to_append(
         fetched, pd.Timestamp("2026-10-16", tz="UTC"), now, close_hour=16, tz=TZ
     )
@@ -92,7 +92,7 @@ def test_rows_to_append_returns_complete_newer_row():
     fetched = _aligned_frame(
         {"SPY": _symbol_df(["2026-10-16", "2026-10-19"])}
     )
-    now = datetime(2026, 10, 20, 12, 0, tzinfo=timezone.utc)  # 10-19 session closed
+    now = datetime(2026, 10, 20, 12, 0, tzinfo=UTC)  # 10-19 session closed
     new = rc.rows_to_append(
         fetched, pd.Timestamp("2026-10-16", tz="UTC"), now, close_hour=16, tz=TZ
     )
@@ -102,7 +102,7 @@ def test_rows_to_append_returns_complete_newer_row():
 
 def test_rows_to_append_skips_cached_dates():
     fetched = _aligned_frame({"SPY": _symbol_df(["2026-10-16", "2026-10-19"])})
-    now = datetime(2026, 10, 20, 12, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 10, 20, 12, 0, tzinfo=UTC)
     new = rc.rows_to_append(
         fetched, pd.Timestamp("2026-10-19", tz="UTC"), now, close_hour=16, tz=TZ
     )
@@ -111,14 +111,14 @@ def test_rows_to_append_skips_cached_dates():
 
 def test_assert_complete_rows_refuses_incomplete():
     frame = _symbol_df(["2026-10-19"])
-    now = datetime(2026, 10, 19, 14, 30, tzinfo=timezone.utc)  # 10:30 ET, open
+    now = datetime(2026, 10, 19, 14, 30, tzinfo=UTC)  # 10:30 ET, open
     with pytest.raises(RuntimeError, match="refusing to write incomplete bar"):
         rc.assert_complete_rows(frame, now, close_hour=16, tz=TZ)
 
 
 def test_assert_complete_rows_passes_complete():
     frame = _symbol_df(["2026-10-16"])
-    now = datetime(2026, 10, 20, 12, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 10, 20, 12, 0, tzinfo=UTC)
     rc.assert_complete_rows(frame, now, close_hour=16, tz=TZ)  # should not raise
 
 
@@ -136,7 +136,7 @@ def test_refresh_dry_run_is_noop_and_writes_nothing(tmp_path, monkeypatch):
     frames = {s: _symbol_df(["2026-10-16", "2026-10-19"]) for s in SYMBOLS}
     monkeypatch.setattr(rc, "fetch_universe", _stub_fetch(frames))
 
-    now = datetime(2026, 10, 19, 14, 30, tzinfo=timezone.utc)
+    now = datetime(2026, 10, 19, 14, 30, tzinfo=UTC)
     result = rc.refresh(
         raw_dir=raw_dir,
         symbols=["SPY"],
@@ -160,7 +160,7 @@ def test_refresh_appends_complete_session(tmp_path, monkeypatch):
     frames = {s: _symbol_df(["2026-10-16", "2026-10-19"]) for s in SYMBOLS}
     monkeypatch.setattr(rc, "fetch_universe", _stub_fetch(frames))
 
-    now = datetime(2026, 10, 20, 12, 0, tzinfo=timezone.utc)  # 10-19 complete
+    now = datetime(2026, 10, 20, 12, 0, tzinfo=UTC)  # 10-19 complete
     result = rc.refresh(
         raw_dir=raw_dir,
         symbols=["SPY"],
@@ -182,7 +182,7 @@ def test_refresh_is_idempotent_on_re_run(tmp_path, monkeypatch):
     _write_cache(raw_dir, "SPY", ["2026-10-16"])
     frames = {s: _symbol_df(["2026-10-16", "2026-10-19"]) for s in SYMBOLS}
     monkeypatch.setattr(rc, "fetch_universe", _stub_fetch(frames))
-    now = datetime(2026, 10, 20, 12, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 10, 20, 12, 0, tzinfo=UTC)
 
     rc.refresh(raw_dir=raw_dir, symbols=["SPY"], now_et=now, dry_run=False,
                reports_dir=tmp_path / "reports")
@@ -206,7 +206,7 @@ def test_refresh_never_writes_incomplete_bar(tmp_path, monkeypatch):
     # since the partial bar is dropped before the write assertion).
     frames = {s: _symbol_df(["2026-10-16", "2026-10-19"]) for s in SYMBOLS}
     monkeypatch.setattr(rc, "fetch_universe", _stub_fetch(frames))
-    now = datetime(2026, 10, 19, 14, 30, tzinfo=timezone.utc)
+    now = datetime(2026, 10, 19, 14, 30, tzinfo=UTC)
 
     result = rc.refresh(raw_dir=raw_dir, symbols=["SPY"], now_et=now, dry_run=False,
                         reports_dir=tmp_path / "reports")
@@ -220,7 +220,7 @@ def test_manifest_content(tmp_path, monkeypatch):
     _write_cache(raw_dir, "SPY", ["2026-10-16"])
     frames = {s: _symbol_df(["2026-10-16", "2026-10-19"]) for s in SYMBOLS}
     monkeypatch.setattr(rc, "fetch_universe", _stub_fetch(frames))
-    now = datetime(2026, 10, 20, 12, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 10, 20, 12, 0, tzinfo=UTC)
     reports_dir = tmp_path / "reports"
 
     rc.refresh(raw_dir=raw_dir, symbols=["SPY"], now_et=now, dry_run=False,
@@ -231,7 +231,7 @@ def test_manifest_content(tmp_path, monkeypatch):
     import json
 
     manifest = json.loads(manifest_path.read_text())
-    assert "generated_at" in manifest and manifest["generated_at"]
+    assert manifest.get("generated_at")
     entry = manifest["symbols"]["SPY"]
     for key in ("cached_rows", "cached_max", "appended_rows", "after_rows",
                 "after_max", "status"):
@@ -253,9 +253,9 @@ def test_universe_symbols_includes_vix():
 def test_session_is_complete_reuse():
     # Sanity check the reused guard matches the documented rule.
     assert session_is_complete("2026-10-16",
-                               datetime(2026, 10, 19, 14, 30, tzinfo=timezone.utc))
+                               datetime(2026, 10, 19, 14, 30, tzinfo=UTC))
     assert not session_is_complete("2026-10-19",
-                                   datetime(2026, 10, 19, 14, 30, tzinfo=timezone.utc))
+                                   datetime(2026, 10, 19, 14, 30, tzinfo=UTC))
 
 
 # ---------------------------------------------------------------------------

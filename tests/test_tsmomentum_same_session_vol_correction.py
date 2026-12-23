@@ -32,7 +32,7 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from research.tsmomentum_same_session_vol_correction import (  # noqa: E402
+from research.tsmomentum_same_session_vol_correction import (
     ARTEFACT_FOLD,
     COMMITTED_TRAILING_SHARPE,
     GATE_PSR,
@@ -51,17 +51,17 @@ from research.tsmomentum_same_session_vol_correction import (  # noqa: E402
     render_report,
     run_correction,
 )
-from research.tsmomentum_walkforward_embargo_audit import (  # noqa: E402
+from research.tsmomentum_walkforward_embargo_audit import (
     fingerprint,
     load_close_from_cache,
 )
-from src.evaluation.risk import (  # noqa: E402
+from src.evaluation.risk import (
     combined_risk_overlay,
     realized_vol_scale,
     volatility_target_overlay,
 )
-from src.simulation.engine import SimulationConfig, _target_weights  # noqa: E402
-from src.simulation.paper_trading import PaperTradingConfig  # noqa: E402
+from src.simulation.engine import SimulationConfig, _target_weights
+from src.simulation.paper_trading import PaperTradingConfig
 
 TOOL = "research/tsmomentum_same_session_vol_correction.py"
 REPORT = REPO / "research" / "reports" / "tsmomentum_same_session_vol_correction_001.md"

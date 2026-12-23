@@ -26,14 +26,13 @@ import sys
 from datetime import date, timedelta
 from pathlib import Path
 
-import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.simulation.evaluation import (  # noqa: E402
+from src.simulation.evaluation import (
     DEFAULT_PSR_SEED,
     GateEvaluation,
     GoNoGoConfig,
@@ -49,8 +48,7 @@ from src.simulation.evaluation import (  # noqa: E402
     generate_evaluation_report,
     map_decision,
 )
-from src.simulation.paper_trading import (  # noqa: E402
-    PaperTradingConfig,
+from src.simulation.paper_trading import (
     PaperTradingState,
 )
 
@@ -188,7 +186,7 @@ def _mapping():
 
 def test_map_decision_all_gates_pass_yields_go():
     gates = [GateEvaluation(name="a", metric="m", value=1.0, threshold=0.5, comparison="gte", passed=True)]
-    decision, rationale, conditions = map_decision(gates, 0.99, GREY_ZONE, _mapping())
+    decision, rationale, _conditions = map_decision(gates, 0.99, GREY_ZONE, _mapping())
     assert decision == "GO"
     assert rationale == "All promotion gates pass."
 
@@ -207,7 +205,7 @@ def test_map_decision_only_psr_fails_in_grey_zone_is_inconclusive():
         GateEvaluation(name="track_record_length", metric="paper_days", value=449.0, threshold=126.0, comparison="gte", passed=True),
         GateEvaluation(name="psr", metric="psr_normal", value=0.70, threshold=0.95, comparison="gte", passed=False),
     ]
-    decision, rationale, conditions = map_decision(gates, 0.70, GREY_ZONE, _mapping())
+    decision, rationale, _conditions = map_decision(gates, 0.70, GREY_ZONE, _mapping())
     assert decision == "INCONCLUSIVE"
     assert "grey zone" in rationale
 
@@ -217,7 +215,7 @@ def test_map_decision_only_psr_fails_outside_grey_zone_is_no_go():
         GateEvaluation(name="track_record_length", metric="paper_days", value=449.0, threshold=126.0, comparison="gte", passed=True),
         GateEvaluation(name="psr", metric="psr_normal", value=0.10, threshold=0.95, comparison="gte", passed=False),
     ]
-    decision, rationale, conditions = map_decision(gates, 0.10, GREY_ZONE, _mapping())
+    decision, _rationale, _conditions = map_decision(gates, 0.10, GREY_ZONE, _mapping())
     assert decision == "NO-GO"
 
 
@@ -226,7 +224,7 @@ def test_map_decision_non_psr_gate_fails_is_no_go():
         GateEvaluation(name="track_record_length", metric="paper_days", value=449.0, threshold=126.0, comparison="gte", passed=True),
         GateEvaluation(name="max_drawdown", metric="paper_max_dd", value=-0.20, threshold=-0.15, comparison="gte", passed=False),
     ]
-    decision, rationale, conditions = map_decision(gates, 0.99, GREY_ZONE, _mapping())
+    decision, _rationale, _conditions = map_decision(gates, 0.99, GREY_ZONE, _mapping())
     assert decision == "NO-GO"
 
 

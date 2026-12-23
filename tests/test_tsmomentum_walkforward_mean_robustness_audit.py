@@ -17,9 +17,9 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-import pytest  # noqa: E402
+import pytest
 
-from research.tsmomentum_walkforward_mean_robustness_audit import (  # noqa: E402
+from research.tsmomentum_walkforward_mean_robustness_audit import (
     GATE_WF_MEAN_MIN,
     PUBLISHED_WF_MEAN,
     _fmt,
@@ -87,7 +87,7 @@ def test_artifacts_exist():
 
 def test_anchor_reproduces_published_design(payload):
     """The published design is reproduced from the committed cache."""
-    anchor = payload["anchor"] if "anchor" in payload else None
+    anchor = payload.get("anchor", None)
     if anchor is not None:
         assert anchor["matches"], anchor["rows"]
         assert anchor["per_fold_match"]

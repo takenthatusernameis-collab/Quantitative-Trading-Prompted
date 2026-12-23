@@ -30,17 +30,17 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from src.evaluation import statistics as statistics_module  # noqa: E402
-from src.evaluation.drift import sharpe_persistence  # noqa: E402
-from src.evaluation.sharpe import (  # noqa: E402
+from src.evaluation import statistics as statistics_module
+from src.evaluation.drift import sharpe_persistence
+from src.evaluation.sharpe import (
     SHARPE_CONVENTION_FORMULA,
     SHARPE_CONVENTION_ID,
     backtest_sharpe_ratio,
     sharpe_ratio,
 )
-from src.evaluation.statistics import compute_psr  # noqa: E402
-from src.simulation import evaluation as evaluation_module  # noqa: E402
-from src.simulation.evaluation import (  # noqa: E402
+from src.evaluation.statistics import compute_psr
+from src.simulation import evaluation as evaluation_module
+from src.simulation.evaluation import (
     DEFAULT_PSR_SEED,
     GateEvaluation,
     GoNoGoConfig,
@@ -49,7 +49,7 @@ from src.simulation.evaluation import (  # noqa: E402
     evaluate_promotion_gates,
     map_decision,
 )
-from src.simulation.paper_trading import (  # noqa: E402
+from src.simulation.paper_trading import (
     PaperTradingConfig,
     PaperTradingState,
 )
@@ -96,7 +96,7 @@ def _run_script() -> subprocess.CompletedProcess:
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     return subprocess.run(
         [sys.executable, SCRIPT],
-        cwd=str(ROOT),
+        check=False, cwd=str(ROOT),
         env=env,
         capture_output=True,
         text=True,

@@ -16,31 +16,28 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 
 REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-import pytest  # noqa: E402
+import pytest
 
-from research.tsmomentum_rolling63_weakness_diagnosis import (  # noqa: E402
+from research.tsmomentum_rolling63_weakness_diagnosis import (
     FOLD_FAMILIES,
     WINDOW,
     block_bootstrap_indices,
     eta_squared,
     failing_runs,
     recovery_lags,
-    market_state_frame,
-    permutation_pvalue,
     render_experiment,
     render_report,
     rolling_sharpe_series,
     run_diagnosis,
     spearman,
 )
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
-from src.simulation.paper_trading import PaperTradingState  # noqa: E402
+from src.evaluation.sharpe import sharpe_ratio
+from src.simulation.paper_trading import PaperTradingState
 
 TOOL = "research/tsmomentum_rolling63_weakness_diagnosis.py"
 STATE = REPO / "data" / "processed" / "paper_trading_state.yaml"

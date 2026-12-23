@@ -28,6 +28,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
@@ -317,7 +318,7 @@ def test_load_record_bad_yaml_raises(tmp_path: Path) -> None:
     """Invalid YAML raises yaml.YAMLError."""
     f = tmp_path / "state.yaml"
     f.write_text(": : :")
-    with pytest.raises(Exception):
+    with pytest.raises(yaml.YAMLError):
         rlag.load_record(f)
 
 
