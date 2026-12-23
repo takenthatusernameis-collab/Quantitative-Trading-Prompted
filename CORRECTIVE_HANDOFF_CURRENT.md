@@ -111,3 +111,50 @@ editing the repo.
 Verdict: PASS for the full pre-gate verification chain (all non-mutating steps,
 235 tests, all audits, ruff, drift, extend idempotency/no-op); the mutating
 495→496 extend remains temporally blocked and is the next distinct investigation.
+
+## Fresh addendum — 2026-12-23T04:01Z (worker session 5 invocation 1, corrective 291)
+
+- Independent re-verification at 2026-12-23T03:59–04:01Z (materially different from
+  re-running the same narrow subset: this rechecks the exact acceptance commands
+  plus the supervisor-disposition loop): focused gate suite
+  (`test_post_gate_orchestrator.py` + `test_candidate_shortlist_934.py` +
+  `test_go_no_go_evaluation.py`) → 118 passed in 40.30s PYTEST_EXIT=0;
+  `/tmp/kilo-venv/bin/ruff check src scripts tests` → All checks passed RUFF_EXIT=0;
+  `research/drift_invariant_check.py` → sessions=495 regime_transitions=9
+  high_turnover_sessions=9 threshold=0.5 DRIFT_EXIT=0;
+  `research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` →
+  sessions=495 covered=466 unverified=29 attested=23 OVERALL PASS COVERAGE_EXIT=0;
+  `research/paper_trading_artifact_reconciliation_audit.py` → sessions=495
+  attested=0 unattested=0 OVERALL PASS RECON_EXIT=0;
+  `research/verify_monday_extension_path.py` → RESULT: PASS (canonical state hash
+  and `data/raw` unchanged); `pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`,
+  now=2026-12-23T03:59:50Z, T-64810s, `GATE_REACHABLE=0` (cutoff 2026-12-23T08:40:47Z);
+  `sha256sum data/processed/paper_trading_state.yaml` → `0bdef2fd17a943fd64057dc446e3b2467dda643911c8d985d69a807d6f7b1d69`
+  unchanged (495 sessions, last_run 2026-12-22, NAV 131189.64902767597);
+  `git status --porcelain` clean except the two durable handoff files below;
+  `git status --porcelain -- data/raw` empty.
+- Supervisor review-0010 (`51211312700-attempt-1-review-0010-ef8b9893154d`) was a
+  stale re-exposure (its "disposition file absent" concern was already addressed
+  at 03:08:59Z). Re-dispositioned `verified` with the fresh evidence in
+  `.kilo-runtime/worker-disposition.json` (runtime, not committed; 5 entries).
+  No outstanding advice.
+- No new thin test extension. Independent recount: thinnest nonzero is 13 at
+  `tests/test_live_extension_path.py` (subprocess/live-path — avoided per prior
+  records), then 15 at `test_handoff_hygiene.py` (pure but already broad),
+  `test_plateau_analysis.py`, `test_reversal_001_evaluation.py`, and
+  `test_tsmomentum_sma175_promoted_candidate_audit.py` (committed-record/history
+  pinning, not synthetic). Corrective 290's full read-only chain (235 tests,
+  sandbox idempotency) stands; the 03:07 "no high-value synthetic gap"
+  conclusion is confirmed.
+- Durability: HEAD `ffef5de4cce07f216825b99e73892f8de92f6826` == `origin/main`
+  (controller checkpoint of corrective 290's handoff and the 03:07 task block);
+  this addendum and the new 04:01 `NEXT_AGENT_TASK.md` block are unstaged durable
+  edits for the controller checkpoint. No source/state/config/gate/cost/universe/
+  workflow/`data/raw` change; no manual commit.
+- Next distinct investigation unchanged: at/after gate epoch 1798063200, if the
+  2026-12-23 bar is finalized and no bridge ran the cycle, run exactly one full
+  mutating `scripts/post_gate_orchestrator.sh GATE_EPOCH=1798063200
+  STATE_SHA256=<current sha>` with the acceptance criteria above. If
+  `sessions extended: 0`, do NOT force — record no-op/blocked. After the cycle,
+  regenerate `research/experiments/candidate_shortlist_934.md` and confirm the
+  committed-artifacts reproducibility test passes.
