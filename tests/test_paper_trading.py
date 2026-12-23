@@ -141,6 +141,26 @@ def test_config_from_yaml_missing_file_raises(tmp_path) -> None:
         raise AssertionError("expected FileNotFoundError for missing config")
 
 
+def test_config_from_yaml_defaults_for_missing_keys(tmp_path) -> None:
+    """Missing top-level keys fall back to PaperTradingConfig defaults."""
+    yaml_path = tmp_path / "paper_trading_config.yaml"
+    yaml_path.write_text("notional_capital: 75000.0\n")
+    cfg = PaperTradingConfig.from_paper_config_yaml(yaml_path)
+    assert cfg.notional_capital == 75000.0
+    assert cfg.data_refresh_schedule == "daily"
+    assert cfg.data_refresh_timezone == "America/New_York"
+    assert cfg.data_refresh_market_close_hour == 16
+    assert cfg.alert_regime_flip is True
+    assert cfg.alert_vol_scale_max == 2.0
+    assert cfg.alert_dd_scale_min == 0.25
+    assert cfg.alert_signal_turnover_pct == 0.5
+    assert cfg.alert_max_drawdown_pct == 0.10
+    assert cfg.output_dir == "data/processed/paper_trading"
+    assert cfg.go_no_go_min_days == 63
+    assert cfg.go_no_go_target_sharpe == 0.9
+    assert cfg.go_no_go_max_dd_threshold == 0.15
+
+
 # ---------------------------------------------------------------------------
 # PaperTradingState
 # ---------------------------------------------------------------------------
@@ -346,6 +366,32 @@ def test_daily_update_nan_net_return_keeps_nav(tmp_path, monkeypatch) -> None:
     assert new_state.current_nav == pytest.approx(100100.0)
     assert 0.0 in new_state.cumulative_returns
     assert artifacts["daily_return"] == 0.0
+
+
+def test_daily_update_empty_daily_returns_unchanged_state(tmp_path, monkeypatch) -> None:
+    """An empty daily frame returns (state, {}) untouched (early return)."""
+    cfg = PaperTradingConfig()
+    cfg.output_dir = str(tmp_path / "out")
+    cfg.report_path = str(tmp_path / "report.md")
+    state = PaperTradingState(
+        last_run_date="2026-01-14",
+        cumulative_returns=[0.001] * 10,
+        cumulative_dates=["2026-01-0" + str(i) for i in range(1, 11)],
+        current_nav=100100.0,
+        peak_nav=100100.0,
+    )
+    empty_daily = pd.DataFrame(columns=["net_return", "turnover", "vol_scale", "dd_scale", "regime_exposure", "exposure", "n_positions", "price_SPY"])
+    monkeypatch.setattr(
+        "src.simulation.paper_trading.run_simulation",
+        lambda *a, **k: _StubSimulation(empty_daily),
+    )
+    before_nav = state.current_nav
+    new_state, artifacts = run_daily_paper_update(cfg, state, market_data=empty_daily)
+    assert artifacts == {}
+    assert new_state is state
+    assert new_state.current_nav == before_nav
+    assert new_state.last_run_date == "2026-01-14"
+    assert new_state.cumulative_returns == [0.001] * 10
 
 
 def test_daily_update_advances_state(tmp_path, monkeypatch) -> None:
