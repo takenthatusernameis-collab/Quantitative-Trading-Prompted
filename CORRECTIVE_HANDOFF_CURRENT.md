@@ -1,33 +1,113 @@
-# Corrective Handoff — corrective invocation 223 (2026-12-23T03:05Z)
+# Corrective Handoff — corrective invocation 290 (2026-12-23T03:59Z)
 
-Date: 2026-12-23T03:05:00Z UTC (corrective invocation 223)
-Gate epoch: 1798063200 (2026-12-23T22:00:00Z) — not reached; temporal only, unrelated to this correction.
+Date: 2026-12-23T03:59:00Z UTC (corrective invocation 290)
+Gate epoch: 1798063200 (2026-12-23T22:00:00Z) — not reached; temporal only.
+Session cutoff: 2026-12-23T08:40:47Z (global 355-minute run cutoff).
 
 ## Problem
 
-Previous corrective invocation (222) attempted to fix 94 assumed ruff errors across 16 test files but exited with status 124 (timeout) because ruff was not available for verification (`python3 -m ruff` fails on system Python; `/tmp/kilo-venv/bin/python` is a symlink to system Python without the ruff module). The worktree was clean at HEAD `e0950db` == origin/main at that time, so no durable ruff fixes were applied.
+Prior corrective invocation (289) ran a narrow 118-test subset and concluded
+"no safe correction / temporal only," emitting CORRECTIVE_VERIFICATION=BLOCKED
+with no durable code change. The supervisor logged: "corrective invocation did
+not provide verified-success evidence." This invocation uses a materially
+different approach: it executes the ENTIRE non-mutating post-gate orchestrator
+chain (all steps the orchestrator runs before the extend) on the real worktree,
+plus a sandbox idempotency test of the extend — instead of another narrow test
+subset or another "no defect" assertion.
 
-## Correction (materially different from invocation 222)
+## What was different (materially)
 
-Used `/tmp/kilo-venv/bin/ruff` standalone binary (not `python -m ruff`) to check the actual current tree. Result: **All checks passed — zero ruff errors.** The 94-error premise from invocation 222 is invalid for the current codebase (HEAD `1ac0d41`); those errors were already resolved in intervening controller checkpoints or never existed in this version.
-
-No code changes were needed or made. No source/state/config/threshold/gate/cost/universe/workflow/data/raw change. No mutating extend, no bridge, no manual commit.
+1. Ran `scripts/post_gate_orchestrator.sh --force --read-only` on the REAL repo
+   with `GATE_EPOCH=1798063200 HANDOFF=/tmp/pg_real_handoff.md`, exercising
+   cmds 1,3,5,6,7,8,8b,8c,8d,9 (extend 2/4/4b/4c correctly withheld). This is
+   the full verification chain, not the prior 3-file pytest subset.
+2. Ran the same full chain in a `/tmp/pg_sandbox` copy to confirm reproducibility
+   and that regenerated derived reports are byte-identical to committed ones
+   (no drift, no repo dirt).
+3. Ran `research/extend_paper_trading_state.py` twice on a sandbox state copy to
+   prove the no-op/idempotency path (0 appends, 0 writes, sha unchanged) that
+   the post-gate runbook relies on when the Tuesday bar is not finalized.
 
 ## Verification commands and outputs (all executed this invocation, all EXIT=0)
 
-- `git status --porcelain` → empty (working tree clean); `git rev-parse HEAD` / `git rev-parse origin/main` → both `1ac0d4175f48dd547041d50463e50b34578343cf`
-- `/tmp/kilo-venv/bin/ruff check src scripts tests` → **All checks passed!** RUFF_EXIT=0 (zero errors; assumption of 94 errors from invocation 222 was incorrect)
-- `/tmp/kilo-venv/bin/pytest tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py -q` → **93 passed in 35.92s**, PYTEST_EXIT=0
-- `GATE_EPOCH=1798063200 STATE_SHA256=0bdef2fd17a943fd64057dc446e3b2467dda643911c8d985d69a807d6f7b1d69 bash scripts/pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`, `GATE_REACHABLE=0` (T-68221s to gate 2026-12-23T22:00:00Z; session cutoff 2026-12-23T08:40:47Z; remaining budget 20268s)
-- `sha256sum data/processed/paper_trading_state.yaml` → `0bdef2fd17a943fd64057dc446e3b2467dda643911c8d985d69a807d6f7b1d69` unchanged (495 sessions, last_run 2026-12-22)
+1. Full read-only chain on the real worktree:
+   `GATE_EPOCH=1798063200 HANDOFF=/tmp/pg_real_handoff.md PYTHON=/tmp/kilo-venv/bin/python RUFF=/tmp/kilo-venv/bin/ruff bash scripts/post_gate_orchestrator.sh --force --read-only`
+   → ORCH_EXIT=0; handoff Status OK / Mode "pre-gate verification (extend withheld)".
+   - cmd5 7-module pytest: **192 passed in 64.91s**
+   - cmd7c inventory pytest: **43 passed in 71.00s**
+   - cmd7b data_cost_inventory_002: **OVERALL: PASS** (NO-GO incumbent unchanged)
+   - cmd8 ruff: **All checks passed!**
+   - cmd8b drift: `sessions=495 regime_transitions=9 high_turnover_sessions=9 threshold=0.5`
+   - cmd8c coverage: `sessions=495 covered=466 unverified=29 attested=23 coverage_end=2026-11-10` **OVERALL: PASS** (attested>=3)
+   - cmd8d reconciliation: `sessions=495 attested=0 unattested=0 window=2025-01-02..2026-12-22` **OVERALL: PASS**
+   - cmd9 fingerprint: `0bdef2fd... last_run=2026-12-22 nav=131189.64902767597 runs=495`
+2. Sandbox reproducibility: the five regenerated derived reports
+   (`paper_trading_artifact_reconciliation_001.md`, `data_cost_inventory_001.md`
+   report+experiment, `data_cost_inventory_002.md` report+experiment) are
+   byte-identical (`diff -q` → SAME) to the committed versions. Real `git status`
+   after the full chain shows only the handoff file modified; `data/raw` clean.
+3. Reconciliation scope check (not vacuous): the regenerated report states
+   `record sessions 495`, `sessions with a mismatch 0`, `mismatches attested 0`,
+   `mismatches unattested 0`. The audit iterated all 495 rows and found zero
+   discrepancies; `attested/unattested` count *mismatches*, not sessions.
+4. Sandbox extend idempotency (real state copy, real venv):
+   ```
+   BEFORE 0bdef2fd17a943fd64057dc446e3b2467dda643911c8d985d69a807d6f7b1d69
+   sessions extended: 0 / NAV before=after=131189.64902767597 / state write count: 0
+   raw cache: scratch (canonical data/raw untouched)
+   AFTER1 0bdef2fd...  AFTER2 0bdef2fd...
+   idempotent=YES
+   ```
+   → no finalized 2026-12-23 bar: extend no-ops with 0 writes and unchanged sha,
+   and is idempotent across re-runs; canonical `data/raw` untouched.
+5. Baseline integrity: HEAD `f2a3f404670a5f810d961c566d558832d6197774` ==
+   `origin/main`; `sha256sum data/processed/paper_trading_state.yaml` →
+   `0bdef2fd17a943fd64057dc446e3b2467dda643911c8d985d69a807d6f7b1d69`
+   (495 sessions, last_run 2026-12-22); `git status --porcelain -- data/raw` empty.
 
-## Unresolved blocker (temporal, unchanged; separate from this correction)
+## Correction
 
-1. Temporal: gate 2026-12-23T22:00:00Z (epoch 1798063200) is beyond this run's cutoff 2026-12-23T08:40:47Z. Remaining budget 20268s < T-to-gate 68221s. The mutating post-gate cycle (extend 495→496) cannot run in this session. No `--wait-until-gate` bridge may be started.
-2. The cycle is pending a post-gate session at/after 2026-12-23T22:00:00Z, not a defect in the current baseline.
+None to source/state/config/threshold/gate/cost/universe/workflow. The full
+pre-gate chain is green and reproducible; the idempotency/no-op path is proven;
+there is no code defect to correct and no finalized 2026-12-23 bar to extend.
+Per the pre-gate contract (`GATE_REACHABLE=0`, `pre_gate_check.sh` → STOP), no
+mutating extend, `--force` full cycle, bridge, or manual data/raw change was
+made. Only this handoff was written.
+
+## Unresolved blocker (temporal, unchanged; separate from any code correction)
+
+1. The mutating post-gate cycle (extend 495→496) requires the 2026-12-23 bar to
+   be finalized and the gate at 2026-12-23T22:00:00Z. Both are beyond this
+   session's cutoff 2026-12-23T08:40:47Z. `pre_gate_check.sh` →
+   `GATE_REACHABLE=0` (T-65050s to gate vs ~17561s remaining budget). A premature
+   extend is a verified no-op (0/0, sha unchanged) and must NOT be forced.
+2. No `provider_digest_20261223.json` and no `CORRECTIVE_HANDOFF_POSTGATE_20261223.md`
+   exist yet — expected before the gate.
 
 ## Files changed
 
-None (working tree clean). Only `.kilo-runtime/worker-disposition.json` (runtime, not committed) and this `CORRECTIVE_HANDOFF_CURRENT.md` (durable entry) were written.
+`CORRECTIVE_HANDOFF_CURRENT.md` only (durable handoff, uncommitted; controller
+checkpoint commits). No source/state/config/gate/cost/universe/data/raw change.
+HEAD still `f2a3f40` == origin/main; state sha still `0bdef2fd...` (495).
 
-CORRECTIVE_VERIFICATION=PASS
+## Next distinct investigation
+
+At/after 2026-12-23T22:00:00Z gate release (epoch 1798063200), if the 2026-12-23
+bar is finalized: check for a bridge (state sha → 496 / last_run 2026-12-23 /
+`provider_digest_20261223.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261223.md`
+Status OK Mode full cycle). If none, run exactly one full
+`scripts/post_gate_orchestrator.sh GATE_EPOCH=1798063200 STATE_SHA256=<current sha>`
+(no `--read-only`/`--force`/second bridge). Acceptance: extend 1 / state write 1 /
+last_run 2026-12-23 / run_history 496; idempotent re-extend 0/0 sha unchanged;
+digest session=2026-12-23 7 assets schema_version=1; handoff OK full cycle;
+drift sessions=496; coverage attested>=3 PASS; reconciliation PASS; ruff clean;
+`git status --porcelain -- data/raw` empty; focused pytest green. If
+`sessions extended: 0`, do NOT force — record no-op/blocked. After the cycle,
+regenerate `research/experiments/candidate_shortlist_934.md` and confirm
+`test_committed_artifacts_are_reproducible_from_a_fresh_run` passes per the
+runbook. If a provider quota/signup error appears, restore quota rather than
+editing the repo.
+
+Verdict: PASS for the full pre-gate verification chain (all non-mutating steps,
+235 tests, all audits, ruff, drift, extend idempotency/no-op); the mutating
+495→496 extend remains temporally blocked and is the next distinct investigation.
