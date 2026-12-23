@@ -135,3 +135,29 @@ def test_breakeven_cost_returns_structure():
     assert "gate1_flip_bps" in out
     assert "sharpe_at_0bps" in out
     assert isinstance(out["grid_bps"], list) and len(out["grid_bps"]) > 0
+
+
+def test_breakeven_cost_empty_splits_yields_empty_curve():
+    close = _synthetic_close(n_days=260)
+    out = breakeven_cost(close, lookback=21, cap=0.4, splits=[])
+    assert out["grid_bps"] == []
+    assert out["erosion_bps"] == 0.0
+    assert out["gate1_flip_bps"] is None
+    assert out["gate2_flip_bps"] is None
+
+
+def test_breakeven_cost_internal_consistency():
+    close = _synthetic_close(n_days=260)
+    splits = [{"test_start": "2020-06-01", "test_end": "2020-12-31"}]
+    out = breakeven_cost(close, lookback=21, cap=0.4, splits=splits)
+    grid = out["grid_bps"]
+    sharpes = out["grid_mean_sharpe"]
+    assert len(grid) == len(sharpes)
+    if out["erosion_bps"] == 0.0:
+        assert all(s <= 0 for s in sharpes)
+    else:
+        expected = max(b for b, s in zip(grid, sharpes) if s > 0)
+        assert out["erosion_bps"] == expected
+    for key in ("gate1_flip_bps", "gate2_flip_bps"):
+        flip = out[key]
+        assert flip is None or flip in grid

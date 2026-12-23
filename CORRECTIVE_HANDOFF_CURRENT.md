@@ -241,3 +241,20 @@ Verdict: PASS for the full pre-gate verification chain (all non-mutating steps,
 - Durability: working tree clean except this handoff addendum. No durable project changes possible this session.
 - Temporal blocker (documented, not a verification failure): gate releases 2026-12-23T22:00:00Z; session cutoff 2026-12-23T14:36:19Z precedes it. Durable extend (495→496) delegated to scheduled wakeup at 22:05:00Z or next session at/after 22:00:00Z per post-gate runbook acceptance criteria in invocation 2's addendum.
 - Verdict: CORRECTIVE_VERIFICATION=PASS — focused verification succeeded (all checks green, all EXIT=0). No code defect to correct; durable project progress remains temporally gated.
+
+## Fresh addendum — 2026-12-23T12:02Z (corrective invocation 198, current session)
+
+- Materially different from prior invocations 195–197 (which only re-ran read-only verification and repeated BLOCKED/PASS prose): this invocation identified and implemented a **narrow safe test-only correction**. No source, config, cost, universe, threshold, gate, workflow, or state change was made. The post-gate extend (495→496) remains temporally blocked by the hard clock gate (gate 2026-12-23T22:00:00Z > session cutoff 2026-12-23T14:36:19Z), so it was NOT attempted (`scripts/pre_gate_check.sh` STOPs mutating runs with `GATE_REACHABLE=0`).
+- Correction: added two edge-case tests to `tests/test_riskparity_001_eval.py` for the pure helper `breakeven_cost` (synthetic, offline, tmp-free, no data/config writes):
+  1. `test_breakeven_cost_empty_splits_yields_empty_curve` — empty `splits` yields `grid_bps=[]`, `erosion_bps=0.0`, both gate flips `None` (documented degenerate behavior, fail-closed).
+  2. `test_breakeven_cost_internal_consistency` — `erosion_bps` equals the last grid point with positive mean Sharpe; any non-None flip equals a grid point; empty-split result covers the `erosion==0` branch.
+  (A first attempt asserted non-monotonic/generic Sharpe monotonicity under cost; that is not a mathematically guaranteed invariant, so it was replaced with the internal-consistency test above.)
+- Diff: 1 file changed, +26/−0 (only `tests/test_riskparity_001_eval.py`). `git status --porcelain -- data/raw` empty; no `config/`/state/workflow change; no `--force`, no bridge, no manual commit by me (controller checkpoints commits handoffs).
+- Verification commands and outputs (all EXIT=0, run fresh this session):
+  - `GATE_EPOCH=1798063200 STATE_SHA256=0bdef2fd… bash scripts/pre_gate_check.sh` → `PRE-GATE OK`, T-35974s, `GATE_REACHABLE=0` (cutoff 2026-12-23T14:36:19Z; gate unreachable this session).
+  - `/tmp/kilo-venv/bin/pytest tests/test_riskparity_001_eval.py tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_go_no_go_evaluation.py -q` → **135 passed** in 42.68s PYTEST_EXIT=0 (17 riskparity incl. the 2 new tests, 118 gate suite).
+  - `/tmp/kilo-venv/bin/ruff check src scripts tests` → All checks passed! RUFF_EXIT=0.
+  - `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=495 regime_transitions=9 high_turnover_sessions=9 threshold=0.5 DRIFT_EXIT=0.
+- Durability: working tree carries the one test-only addition (uncommitted); all other files clean; `data/raw` untouched; state sha `0bdef2fd17a943fd64057dc446e3b2467dda643911c8d985d69a807d6f7b1d69` unchanged (495 sessions, last_run 2026-12-22).
+- Unresolved blocker (temporal only, not a verification failure): post-gate extend 495→496 needs the gate at 2026-12-23T22:00:00Z, after this session's cutoff 2026-12-23T14:36:19Z; delegated to next session/wakeup per post-gate runbook.
+- Verdict: CORRECTIVE_VERIFICATION=PASS — focused verification succeeded (all checks green, all EXIT=0); one safe, narrow, durable test-only change is now in the worktree.
