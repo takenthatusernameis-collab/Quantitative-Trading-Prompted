@@ -589,3 +589,73 @@ def test_444_session_record_verdict_under_the_canonical_convention():
     assert result.psr_zone == "grey_zone"
     assert result.decision == "INCONCLUSIVE"
     assert result.decision != "GO"
+
+
+# ----------------------------------------------------------------------
+# Synthetic closed-form tests for the pure helpers (Cycle 936). All inputs
+# are in-memory; nothing reads or writes state, raw cache, config, or network.
+# ----------------------------------------------------------------------
+
+
+def test_compare_all_comparison_operators():
+    assert evaluation_module._compare(1.0, 1.0, "gte") is True
+    assert evaluation_module._compare(0.9, 1.0, "gte") is False
+    assert evaluation_module._compare(1.1, 1.0, "gte") is True
+    assert evaluation_module._compare(1.0, 1.0, "gt") is False
+    assert evaluation_module._compare(1.1, 1.0, "gt") is True
+    assert evaluation_module._compare(1.0, 1.0, "lte") is True
+    assert evaluation_module._compare(1.1, 1.0, "lte") is False
+    assert evaluation_module._compare(1.0, 1.0, "lt") is False
+    assert evaluation_module._compare(0.9, 1.0, "lt") is True
+
+
+def test_compare_unsupported_operator_raises():
+    with pytest.raises(ValueError, match="unsupported gate comparison"):
+        evaluation_module._compare(1.0, 1.0, "eq")
+
+
+def test_compute_rolling_metrics_empty_returns_zeros():
+    out = evaluation_module._compute_rolling_metrics([], [], window=63)
+    assert out == {"rolling_sharpe": 0.0, "rolling_max_dd": 0.0}
+
+
+def test_compute_rolling_metrics_short_series_uses_full_series():
+    rets = [0.001, -0.002, 0.003]
+    dates = ["2026-01-01", "2026-01-02", "2026-01-03"]
+    out = evaluation_module._compute_rolling_metrics(rets, dates, window=63)
+    assert out["rolling_sharpe"] == pytest.approx(sharpe_ratio(rets))
+    arr = np.array(rets)
+    cum = np.cumprod(1.0 + arr)
+    peak = np.maximum.accumulate(cum)
+    expected_dd = float((cum / peak - 1.0).min())
+    assert out["rolling_max_dd"] == pytest.approx(expected_dd)
+
+
+def test_compute_rolling_metrics_window_series_uses_trailing_window():
+    rets = [0.001] * 100
+    dates = [f"2026-01-{i+1:02d}" for i in range(100)]
+    out = evaluation_module._compute_rolling_metrics(rets, dates, window=63)
+    assert out["rolling_sharpe"] == pytest.approx(sharpe_ratio(rets[-63:]))
+    assert out["rolling_max_dd"] == pytest.approx(0.0)
+
+
+def test_load_backtest_baseline_keys_and_values():
+    base = evaluation_module._load_backtest_baseline()
+    assert base["sharpe"] == 1.4178
+    assert base["sortino"] == 1.7477
+    assert base["max_drawdown"] == -0.0779
+    assert base["trades"] == 1196
+    assert set(base) == {
+        "sharpe",
+        "sortino",
+        "annualized_return",
+        "annualized_volatility",
+        "max_drawdown",
+        "total_return",
+        "trades",
+        "annualized_turnover",
+        "profit_factor",
+        "avg_exposure",
+        "daily_var_95",
+        "daily_cvar_95",
+    }
