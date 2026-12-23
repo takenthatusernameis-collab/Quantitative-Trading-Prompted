@@ -9,6 +9,7 @@ import pytest
 
 from research.riskparity_001_eval import (
     backtest_sharpe,
+    build_weights,
     capped_normalise,
     correlation,
     fmt,
@@ -68,3 +69,59 @@ def test_fmt_none_and_nan():
     assert fmt(None) == "n/a"
     assert fmt(float("nan")) == "n/a"
     assert fmt(1.234567, 2) == "1.23"
+
+
+def _synthetic_close(n_days=220, n_assets=3, seed=7):
+    rng = np.random.default_rng(seed)
+    dates = pd.bdate_range("2020-01-01", periods=n_days, tz="UTC")
+    rets = rng.normal(0.0005, 0.01, size=(n_days, n_assets))
+    close = 100.0 * np.exp(np.cumsum(rets, axis=0))
+    return pd.DataFrame(close, index=dates, columns=[f"A{i}" for i in range(n_assets)])
+
+
+def test_build_weights_sums_to_one_and_respects_cap():
+    close = _synthetic_close()
+    w, meta = build_weights(close, lookback=21, cap=0.4)
+    invested = w.sum(axis=1) > 0
+    assert invested.any()
+    assert np.allclose(w.sum(axis=1)[invested], 1.0, atol=1e-9)
+    assert (w <= 0.4 + 1e-9).all().all()
+    assert meta["max_weight"] <= 0.4 + 1e-9
+    assert meta["n_segments"] >= 1
+
+
+def test_build_weights_lagged_from_next_session():
+    close = _synthetic_close()
+    w, meta = build_weights(close, lookback=21, cap=0.4)
+    first_signal = pd.Timestamp(meta["first_signal_date"], tz="UTC")
+    first_effective = pd.Timestamp(meta["first_effective_date"], tz="UTC")
+    assert first_effective > first_signal
+    sig_pos = close.index.get_loc(first_signal)
+    assert close.index[sig_pos + 1] == first_effective
+    # weights only become nonzero at the first effective date (lagged book)
+    assert (w.loc[:first_signal].sum(axis=1) == 0).all()
+    assert (w.loc[first_effective:].sum(axis=1) > 0).any()
+
+
+def test_build_weights_nonfinite_fails_closed():
+    close = _synthetic_close()
+    close.loc[:, :] = np.nan
+    with pytest.raises(RuntimeError):
+        build_weights(close, lookback=21, cap=0.4)
+
+
+def test_build_weights_empty_fails_closed():
+    empty = pd.DataFrame(
+        index=pd.DatetimeIndex([], tz="UTC"), columns=["A0", "A1", "A2"]
+    )
+    with pytest.raises(RuntimeError):
+        build_weights(empty, lookback=21, cap=0.4)
+
+
+def test_build_weights_zero_volatility_asset_invested():
+    close = _synthetic_close()
+    close["A1"] = 100.0  # zero volatility -> clipped vol, still investable
+    w, _ = build_weights(close, lookback=21, cap=0.4)
+    invested = w.sum(axis=1) > 0
+    assert invested.any()
+    assert np.allclose(w.sum(axis=1)[invested], 1.0, atol=1e-9)
