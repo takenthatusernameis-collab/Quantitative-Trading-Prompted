@@ -1,3 +1,11 @@
+## Corrective invocation 2 — 2026-12-23T09:11Z (post-gate cycle time-blocked; no durable project change)
+
+- Entry: HEAD `1036d5c413bd50db41c95f341380bab6d2a5db5a` == `origin/main`; worktree clean; state sha `0bdef2fd17a943fd64057dc446e3b2467dda643911c8d985d69a807d6f7b1d69` (495 sessions, last_run 2026-12-22); `data/raw` clean. `/tmp/kilo-venv` present.
+- Pre-gate: `GATE_EPOCH=1798063200 STATE_SHA256=0bdef2fd... bash scripts/pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`, now=2026-12-23T09:10:29Z, T-46171s, `GATE_REACHABLE=0`. Remaining budget ~19550s < T-to-gate 46171s; cutoff 2026-12-23T14:36:19Z.
+- Verified: focused gate suite (`test_post_gate_orchestrator.py` + `test_candidate_shortlist_934.py` + `test_go_no_go_evaluation.py`) → 118 passed in 40.90s PYTEST_EXIT=0; `/tmp/kilo-venv/bin/ruff check src scripts tests` → All checks passed RUFF_EXIT=0; `research/drift_invariant_check.py` → sessions=495 regime_transitions=9 high_turnover_sessions=9 threshold=0.5 DRIFT_EXIT=0.
+- No safe correction available: mutating extend/bridge/`--force`/manual commit before the gate refused by pre-gate contract (`GATE_REACHABLE=0`). No code change made; no manual commit.
+- Unresolved blocker: gate 2026-12-23T22:00:00Z unreachable in this session. Next distinct step: post-gate runbook at/after gate with full acceptance criteria.
+
 ## Fresh confirmation — 2026-12-23T08:49Z (worker session 3 invocation 1; baseline re-verified fresh at HEAD 0f807b1 == origin/main; post-gate cycle time-blocked until 2026-12-23T22:00Z; no bounded code work available — assigned task temporal-only)
 
 - Entry: HEAD `0f807b1ddb50167efd4fc9f8926d57c5c762b1d4` == `git rev-parse origin/main`; worktree clean; state sha `0bdef2fd17a943fd64057dc446e3b2467dda643911c8d985d69a807d6f7b1d69` unchanged (495 sessions, last_run 2026-12-22, NAV 131189.64902767597); `data/raw` clean. `/tmp/kilo-venv` present (Python 3.14.4, pytest/ruff). No bridge process. No outstanding supervisor advice.
