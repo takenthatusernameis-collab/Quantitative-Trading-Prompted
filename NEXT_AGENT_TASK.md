@@ -1,6 +1,10 @@
 ## Post-gate runbook — gate 2026-12-23T22:00:00Z (epoch 1798063200)
 
-**Entry (as of 2026-12-23T17:05Z).** HEAD `d3dc9ba` == `origin/main`; `d3dc9ba..2586b93` is docs-only, so code/state are byte-identical to the full-suite-green `2586b93`. Worktree clean; state sha `0bdef2fd17a943fd64057dc446e3b2467dda643911c8d985d69a807d6f7b1d69` (495 sessions, last_run 2026-12-22, NAV 131189.64902767597); `data/raw` clean; `/tmp/kilo-venv` present; no bridge process; no `provider_digest_20261223.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261223.md`; latest per-session artifact is `risk_state_20261222.parquet` (12-23 not yet appended, expected pre-gate). Gate unreachable before 22:00Z (`pre_gate_check.sh` → `GATE_REACHABLE=0`); do NOT force.
+**Entry (as of 2026-12-23T17:46Z).** HEAD `02f4e0f` == `origin/main`; `02f4e0f..2586b93` is docs-only (`CORRECTIVE_HANDOFF_CURRENT.md` +14, `NEXT_AGENT_TASK.md` compacted to this runbook), so code/state are byte-identical to the full-suite-green `2586b93`. Worktree clean; state sha `0bdef2fd17a943fd64057dc446e3b2467dda643911c8d985d69a807d6f7b1d69` (495 sessions, last_run 2026-12-22, NAV 131189.64902767597); `data/raw` clean; `/tmp/kilo-venv` present; no bridge process; no `provider_digest_20261223.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261223.md`; latest per-session artifact is `risk_state_20261222.parquet` (12-23 not yet appended, expected pre-gate). Gate unreachable before 22:00Z (`pre_gate_check.sh` → `GATE_REACHABLE=0`); do NOT force.
+
+**If the next session starts before 2026-12-23T22:00:00Z:** re-run the pre-gate check (same GATE_EPOCH and current state sha) and STOP — no mutating cycle, no bridge, no `--force`, no `data/raw` edit.
+
+**If the next session starts at/after 2026-12-23T22:00:00Z:** Step 0 still applies. If a bridge ran the cycle, verify Step 2 and STOP (no second run). If no digest/handoff exists, run Step 1 exactly once.
 
 **Step 0 — check whether a bridge already ran the cycle (before any mutating command).** Look for: state sha → 496 / `last_run_date` 2026-12-23 / `provider_digest_20261223.json` (session 2026-12-23, 7 assets, schema_version=1) / `CORRECTIVE_HANDOFF_POSTGATE_20261223.md` with `Status: OK` and `Mode: full cycle (extend included)`. If yes, verify the Step 2 acceptance and STOP (no second mutating run, no `--force`). If no, proceed to Step 1.
 
