@@ -172,3 +172,24 @@ def test_dd_scale_in_unit_interval():
     for entry in _load_run_history():
         ds = float(entry["dd_scale"])
         assert 0.0 <= ds <= 1.0, entry
+
+
+def test_invested_sessions_have_positive_positions():
+    """A session with nonzero regime exposure must carry open positions."""
+    for entry in _load_run_history():
+        if float(entry["regime_exposure"]) == 1.0:
+            assert int(entry["n_positions"]) > 0, entry
+
+
+def test_current_nav_matches_final_entry():
+    """Top-level current_nav equals the final run_history nav."""
+    state = _load_state()
+    history = state.get("run_history") or []
+    assert history
+    assert float(state["current_nav"]) == pytest.approx(float(history[-1]["nav"]), rel=1e-12)
+
+
+def test_peak_nav_at_least_current_nav():
+    """peak_nav never falls below current_nav."""
+    state = _load_state()
+    assert float(state["peak_nav"]) >= float(state["current_nav"])
