@@ -31,7 +31,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.candidate_shortlist_934 import (  # noqa: E402
+from research.candidate_shortlist_934 import (
     CANDIDATES,
     OUT_EXP,
     OUT_REPORT,
@@ -48,7 +48,7 @@ from research.candidate_shortlist_934 import (  # noqa: E402
     run_checks,
     select_candidate,
 )
-from src.backtest.engine import get_cost_params  # noqa: E402
+from src.backtest.engine import get_cost_params
 
 
 def _sha256(path: Path) -> str:
@@ -262,6 +262,7 @@ def test_data_and_config_are_byte_identical_before_and_after_a_run():
     config_before = _tree_hash(REPO_ROOT / "config")
     result = subprocess.run(
         [sys.executable, "research/candidate_shortlist_934.py", "--no-report"],
+        check=False,
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
@@ -278,6 +279,7 @@ def test_two_runs_produce_byte_identical_output():
     for _ in range(2):
         result = subprocess.run(
             [sys.executable, "research/candidate_shortlist_934.py", "--no-report"],
+            check=False,
             cwd=REPO_ROOT,
             capture_output=True,
             text=True,
@@ -291,6 +293,7 @@ def test_two_runs_produce_byte_identical_output():
 def test_the_tool_prints_the_candidate_table_and_the_selection():
     result = subprocess.run(
         [sys.executable, "research/candidate_shortlist_934.py", "--no-report"],
+        check=False,
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
