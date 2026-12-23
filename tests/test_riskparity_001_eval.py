@@ -9,6 +9,7 @@ import pytest
 
 from research.riskparity_001_eval import (
     backtest_sharpe,
+    breakeven_cost,
     build_weights,
     capped_normalise,
     correlation,
@@ -125,3 +126,12 @@ def test_build_weights_zero_volatility_asset_invested():
     invested = w.sum(axis=1) > 0
     assert invested.any()
     assert np.allclose(w.sum(axis=1)[invested], 1.0, atol=1e-9)
+def test_breakeven_cost_returns_structure():
+    close = _synthetic_close(n_days=260)
+    splits = [{"test_start": "2020-06-01", "test_end": "2020-12-31"}]
+    out = breakeven_cost(close, lookback=21, cap=0.4, splits=splits)
+    assert isinstance(out, dict)
+    assert "erosion_bps" in out
+    assert "gate1_flip_bps" in out
+    assert "sharpe_at_0bps" in out
+    assert isinstance(out["grid_bps"], list) and len(out["grid_bps"]) > 0
