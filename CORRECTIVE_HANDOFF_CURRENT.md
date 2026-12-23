@@ -174,3 +174,14 @@ Verdict: PASS for the full pre-gate verification chain (all non-mutating steps,
 - ruff: All checks passed (RUFF_EXIT=0).
 - pre_gate_check: PRE-GATE OK, GATE_REACHABLE=0, T-54740s, state sha 0bdef2fd unchanged, data/raw clean.
 - No code/state/config/gate change; mutating extend remains temporally blocked.
+
+## Fresh confirmation — 2026-12-23T07:07Z (corrective invocation 3, session 17 recovery)
+- Entry: HEAD `7d0c99fa8ba7ea69b4e5ba7c48890d5755e13205` == `git rev-parse origin/main`; worktree clean; state sha `0bdef2fd17a943fd64057dc446e3b2467dda643911c8d985d69a807d6f7b1d69` unchanged (495 sessions, last_run 2026-12-22); `data/raw` clean.
+- Focused gate suite (`test_post_gate_orchestrator.py` + `test_candidate_shortlist_934.py` + `test_go_no_go_evaluation.py`): **118 passed in 39.38s** PYTEST_EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check src scripts tests`: **All checks passed** RUFF_EXIT=0.
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py`: sessions=495 regime_transitions=9 high_turnover_sessions=9 threshold=0.5 DRIFT_EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml`: `0bdef2fd...` unchanged.
+- `GATE_EPOCH=1798063200 STATE_SHA256=0bdef2fd… bash scripts/pre_gate_check.sh`: EXIT=0 `PRE-GATE OK`, now=1798009645 (2026-12-23T07:07:26Z), T-53555s, `GATE_REACHABLE=0` (cutoff 2026-12-23T08:40:47Z; remaining budget 5602s < T-to-gate 53555s; gate ~14.9h away, unreachable in this session).
+- `git status --porcelain` empty; `git status --porcelain -- data/raw` empty.
+- No code/state/config/gate/cost/universe/workflow defect exists to correct. No manual commit, no `--force`, no bridge, no `data/raw` change. The mutating post-gate extend (495→496) remains temporally blocked until gate release at 2026-12-23T22:00:00Z.
+- Focused verification succeeded: all checks green, no durable code change required or possible this session.
