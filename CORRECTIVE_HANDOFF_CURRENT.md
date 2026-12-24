@@ -1805,3 +1805,25 @@ state sha matches, data/raw clean, GATE_REACHABLE=1, exactly one detached bridge
 launched and verified waiting for gate epoch 1798149600, pid 6090 persistent).
 The temporal gate block is a clock constraint, not a verification failure; the
 mutating cycle is delegated to the running bridge at/after 2026-12-24T22:00:00Z.
+
+## Fresh addendum — corrective invocation 2 (2026-12-24T20:30Z)
+
+Prior corrective invocation (1) failed with status 1 due to an external OpenRouter
+API key limit ($250.04 of $250.00 daily cap, resets 2026-12-25T00:00:00Z); the
+working tree was clean with no durable change. This invocation uses a materially
+different, API-free approach: read-only verification of the bridge already launched
+by the preceding session, with no mutation and no duplicate bridge.
+
+Verification commands and outputs (all executed this invocation):
+- `date -u +%FT%TZ` → 2026-12-24T20:30:10Z (gate target 2026-12-24T22:00:00Z; gate not yet released)
+- `ps aux | grep -E 'post_gate|orchestrator|wait-until-gate' | grep -v grep` → exactly one process tree: pid 6151 (shell wrapper) + pid 6166 (bash post_gate_orchestrator.sh --wait-until-gate), both S state, started 20:23
+- `background_process list` → id bgp_2a9b8bb2d001MllMmsNO6ccTrv, status ready, pid 6090, persistent, last_output "[2026-12-24T20:31:07Z] still waiting for gate: ... target 2026-12-24T22:00:00Z"
+- `sha256sum data/processed/paper_trading_state.yaml` → 8071ff2145a6332c81fa9b4a8f6cac4b9a5073aaa3ab9485dca21c9965507ab0 (unchanged; 496 sessions, last_run 2026-12-23)
+- `git status --short` → empty (clean on main)
+- `git status --porcelain -- data/ config/` → empty (data/config untouched)
+- `ls provider_digest_20261224.json CORRECTIVE_HANDOFF_POSTGATE_20261224.md` → both absent (expected; produced by the bridge after the gate releases)
+
+What changed: nothing (no mutation — bridge is in wait state; gate not yet released).
+Unresolved blocker (temporal): gate not yet released at 22:00Z; digest/handoff artifacts pending production by the running bridge. Prior API key-limit blocker was external and did not block this read-only verification.
+
+Next distinct investigation: after the bridge completes (at/after 22:00Z), verify Step 2 acceptance: extend 1→497 / one state write / last_run 2026-12-24 / run_history 497; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-24 7 assets schema_version=1; handoff OK full cycle with 2/4/4b/4c/4d run; cmd4d regenerated regime_lag to 497 and committed report matches; drift 497; coverage attested>=3 PASS; reconciliation PASS; ruff clean; data/raw clean; focused suite green. If sessions extended: 0, record no-op/blocked and do NOT force.
