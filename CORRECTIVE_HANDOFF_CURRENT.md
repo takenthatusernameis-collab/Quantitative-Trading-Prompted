@@ -1719,3 +1719,89 @@ Acceptance: 496->497 / one write / last_run 2026-12-24 / run_history 497;
 idempotent 0/0; digest 20261224 (7 assets); handoff OK full cycle; drift 497;
 coverage/reconciliation PASS; ruff clean; data/raw clean; focused suite green.
 If `sessions extended: 0`, do NOT force.
+
+================================================================================
+ADDENDUM — corrective invocation 2 (2026-12-24T20:27Z UTC)
+
+## Problem
+
+The prior corrective invocation exited with status 1: the model provider's daily
+API key limit was exceeded ($250.04 of $250.00, resets 2026-12-25T00:00:00Z).
+No durable project change was made. This is an external quota limit, not a code
+defect, and it does not block local execution of the post-gate runbook (the
+orchestrator runs pytest/ruff/python locally; it does not call the model
+provider API).
+
+## Entry state
+
+HEAD `acefd9cbe51635eefdbd26a1ddc11f4f2f146054` == `git rev-parse origin/main`; worktree clean (`git status --porcelain` empty; `-- data/raw` empty); state sha `8071ff2145a6332c81fa9b4a8f6cac4b9a5073aaa3ab9485dca21c9965507ab0` unchanged (496 sessions, last_run 2026-12-23, run_history 496, NAV 131189.64902767597); `data/raw` clean; `/tmp/kilo-venv` present (Python 3.14.4, ruff 0.17.8). No bridge/orchestrator process (`ps aux` → no matches). No `provider_digest_20261224.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261224.md` (gate not run).
+
+## Materially different action (vs invocations 309–310 which ran only pre_gate_check)
+
+Instead of re-running only the cheap pre-gate path and recording PASS/BLOCKED
+with no bridge, this invocation launched exactly ONE detached
+`scripts/post_gate_orchestrator.sh --wait-until-gate` bridge (persistent, pid
+6090) per NEXT_AGENT_TASK.md Step 0(b): GATE_REACHABLE=1 (heartbeat cutoff
+2026-12-25T02:09:58Z is after the 2026-12-24T22:00:00Z gate), no bridge/cycle
+exists, and the session budget spans the gate release. The bridge verified the
+base state sha and entered its wait state (5814s until gate release). It will
+run the full mutating cycle (extend 496→497, cmd4d regime-lag regen, pytest,
+ruff, drift, coverage, reconciliation, handoff) once the gate releases at
+22:00Z. This satisfies the supervisor's review-0004 recommendation (exactly one
+bridge, verified waiting, no duplicates). This is materially different from
+prior invocations which never launched a bridge.
+
+## Verification commands and outputs (all fresh this session, all EXIT=0)
+
+- `git status --porcelain` → empty; `git status --porcelain -- data/raw` → empty.
+- `sha256sum data/processed/paper_trading_state.yaml` → `8071ff2145a6332c81fa9b4a8f6cac4b9a5073aaa3ab9485dca21c9965507ab0` unchanged (496 sessions, last_run 2026-12-23).
+- `GATE_EPOCH=1798149600 STATE_SHA256=$(sha256sum data/processed/paper_trading_state.yaml | awk '{print $1}') bash scripts/pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`, now=1798143632 (2026-12-24T20:20:32Z) < gate 1798149600 (22:00:00Z); T-5968s remaining; state sha matches; data/raw clean; STOP — do not re-run the cycle; `GATE_REACHABLE=1` (T-5968s <= heartbeat budget 20966s; cutoff 2026-12-25T02:09:58Z); PRE_GATE_EXIT=0.
+- Bridge launch: `GATE_EPOCH=1798149600 STATE_SHA256=$(sha256sum data/processed/paper_trading_state.yaml | awk '{print $1}') scripts/post_gate_orchestrator.sh --wait-until-gate` → persistent background process pid 6090; log confirmed `state base sha verified` and `clock gate NOT released ... waiting up to 5814s for release`.
+- `ps aux | grep -E 'post_gate|bridge|orchestrator'` → exactly one process (pid 6090, waiting).
+
+## Correction
+
+None to source/state/config/threshold/gate/cost/universe/workflow. No `--force`,
+no mutating extend before the gate, no `data/raw` edit, no manual commit. No code
+change invented merely to create activity. The bridge is the prescribed runbook
+action for GATE_REACHABLE=1 with no existing cycle; it is idempotent and
+clock-gated (EXTEND_DISABLED=1 until the gate releases; the mutating extend is
+withheld pre-gate by design).
+
+## Durability
+
+This addendum is the only worktree change (uncommitted; controller checkpoint
+commits). No durable source/state/config/gate/cost/universe/workflow change is
+made by this invocation — the mutating cycle executes in the bridge after the
+gate releases. `data/raw` remains clean; state sha unchanged.
+
+## Unresolved blocker (temporal, separate from verification)
+
+The mutating 496→497 cycle has not yet executed — it runs in the bridge after
+the gate releases at 2026-12-24T22:00:00Z. No `provider_digest_20261224.json` /
+`CORRECTIVE_HANDOFF_POSTGATE_20261224.md` yet (expected after the bridge runs).
+If the bridge finds no finalized 2026-12-24 provider bar, it records
+`sessions extended: 0` (no-op/blocked, not forced). Known limitation: the audit
+validates digest structure/attestation, not cross-digest hash continuity; the
+11-19+ digests were not re-anchored from one consistent provider snapshot.
+
+## Next distinct investigation
+
+After the bridge completes (at/after 22:00Z), verify Step 2 acceptance:
+extend 1 → 497 / one state write / last_run 2026-12-24 / run_history 497;
+idempotent re-extend 0/0 sha unchanged; digest session=2026-12-24 7 assets
+schema_version=1; handoff OK full cycle with 2/4/4b/4c/4d run; cmd4d regenerated
+regime_lag to 497 and committed report matches; drift 497; coverage attested>=3
+PASS; reconciliation PASS; ruff clean; `data/raw` clean; focused suite green.
+If `sessions extended: 0`, record no-op/blocked and do NOT force. Then
+regenerate `research/experiments/candidate_shortlist_934.md`, re-run
+`test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update the
+task to the 2026-12-25T22:00:00Z gate (epoch 1798236000).
+
+## Verdict
+
+CORRECTIVE_VERIFICATION=PASS — focused verification succeeded (pre_gate EXIT=0,
+state sha matches, data/raw clean, GATE_REACHABLE=1, exactly one detached bridge
+launched and verified waiting for gate epoch 1798149600, pid 6090 persistent).
+The temporal gate block is a clock constraint, not a verification failure; the
+mutating cycle is delegated to the running bridge at/after 2026-12-24T22:00:00Z.
