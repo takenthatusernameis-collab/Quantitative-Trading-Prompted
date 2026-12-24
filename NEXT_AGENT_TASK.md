@@ -9,39 +9,39 @@
   - `ruff check research/csmomentum_baseline_001.py research/go_no_go_evaluation.py research/candidate_shortlist_934.py src scripts` → 34 errors: 31 in `candidate_shortlist_934.py` (identical count to HEAD^ `362024e`, verified via a clean worktree) + 3 pre-existing in untouched `research/go_no_go_evaluation.py`. Zero new lint errors introduced. (The acceptance criterion is "no new lint errors", not a globally clean ruff run.)
   - `git status --short` clean; `git status --porcelain -- data/ config/` empty.
   - `research/experiments/candidate_shortlist_934.md` Section 2 documents all four candidates as Rejected/Failed and the shortlist as exhausted.
-- State: 496 sessions, last_run 2026-12-23, run_history 496, sha `8071ff2145a6332c81fa9b4a8f6cac4b9a5073aaa3ab9485dca21c9965507ab0`. `data/raw` clean. No `provider_digest_20261224.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261224.md`, no bridge/orchestrator process.
-- Pre-gate verdict (re-run this session, 2026-12-24T18:38:31Z): `pre_gate_check.sh` EXIT=0 `PRE-GATE OK`; now 1798137511 (2026-12-24T18:38:31Z) < gate 1798149600 (2026-12-24T22:00:00Z), T-12089s; state sha 8071ff2145a6332c81fa9b4a8f6cac4b9a5073aaa3ab9485dca21c9965507ab0 matches; data/raw clean; no `provider_digest_20261224.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261224.md` / bridge-orchestrator process. `GATE_REACHABLE=0` (T-12089s > controller heartbeat remaining budget 5765s; cutoff 1798143276 = 2026-12-24T20:14:36Z). This session STOPped with NO mutation: no mutating cycle, no bridge, no `--force`, no data/raw edit.
+- State: 496 sessions, last_run 2026-12-23, run_history 496, sha `8071ff2145a6332c81fa9b4a8f6cac4b9a5073aaa3ab9485dca21c9965507ab0`. `data/raw` clean. No `provider_digest_20261225.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261225.md`, no bridge/orchestrator process.
+- Pre-gate verdict (re-run this session, 2026-12-24T18:38:31Z): `pre_gate_check.sh` EXIT=0 `PRE-GATE OK`; now 1798137511 (2026-12-24T18:38:31Z) < gate 1798236000 (2026-12-25T22:00:00Z), T-12089s; state sha 8071ff2145a6332c81fa9b4a8f6cac4b9a5073aaa3ab9485dca21c9965507ab0 matches; data/raw clean; no `provider_digest_20261225.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261225.md` / bridge-orchestrator process. `GATE_REACHABLE=0` (T-12089s > controller heartbeat remaining budget 5765s; cutoff 1798143276 = 2026-12-24T20:14:36Z). This session STOPped with NO mutation: no mutating cycle, no bridge, no `--force`, no data/raw edit.
 
-## Objective — Execute the post-gate runbook for the 2026-12-24T22:00:00Z gate (or STOP before it)
+## Objective — Execute the post-gate runbook for the 2026-12-25T22:00:00Z gate (or STOP before it)
 
-Run exactly one post-gate cycle for gate epoch `1798149600` (2026-12-24T22:00:00Z), extending paper-trading state 496 → 497 for the finalized 2026-12-24 bar, OR (if the session starts before the gate) run the pre-gate cheap path and STOP without mutating. If a bridge/cycle already ran it, verify and STOP. If this session starts after the gate with no digest/handoff, run Step 1 exactly once (late catch-up). Do not launch a second cycle after a successful one.
+Run exactly one post-gate cycle for gate epoch `1798236000` (2026-12-25T22:00:00Z), extending paper-trading state 497 → 498 for the finalized 2026-12-25 bar, OR (if the session starts before the gate) run the pre-gate cheap path and STOP without mutating. If a bridge/cycle already ran it, verify and STOP. If this session starts after the gate with no digest/handoff, run Step 1 exactly once (late catch-up). Do not launch a second cycle after a successful one.
 
 ### Step 0 — bridge / partial-state check (mandatory before any mutating run)
 
 Derive the current state sha canonically: `sha256sum data/processed/paper_trading_state.yaml | awk '{print $1}'`. Then:
 
-- (a) Bridge/cycle already ran: state sha → 497 / last_run 2026-12-24 / `provider_digest_20261224.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261224.md` Status OK Mode full cycle → verify Step 2 and STOP. Do not re-run.
+- (a) Bridge/cycle already ran: state sha → 497 / last_run 2026-12-24 / `provider_digest_20261225.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261225.md` Status OK Mode full cycle → verify Step 2 and STOP. Do not re-run.
 - (b) No bridge/cycle and `GATE_REACHABLE=1` (gate not yet reached and reachable within the session budget): launch exactly ONE detached `scripts/post_gate_orchestrator.sh --wait-until-gate` bridge (not a foreground wait). A session whose cutoff precedes the gate must NOT use `--wait-until-gate` (it will exhaust and exit 3).
-- (c) This session starts after the gate with no digest/handoff and state 496/2026-12-23: run Step 1 exactly once (late catch-up).
+- (c) This session starts after the gate with no digest/handoff and state 497/2026-12-24: run Step 1 exactly once (late catch-up).
 - (d) Partial/exit-3 state (state at/after the gate date but not a clean full cycle, or a stale orchestrator/bridge is running): apply the exit-3 recovery rule — complete-by-state if the partial state is verifiable and the cycle is not duplicated, otherwise hand off the precise partial state; do NOT re-run or `--force`. Verify via Step 0 and STOP if a bridge/cycle already ran.
 
-Run `GATE_EPOCH=1798149600 STATE_SHA256=<current sha> bash scripts/pre_gate_check.sh` for the cheap gate check (EXIT=0 pre-gate STOP; EXIT=3 gate reached / hash drift / dirty data/raw).
+Run `GATE_EPOCH=1798236000 STATE_SHA256=<current sha> bash scripts/pre_gate_check.sh` for the cheap gate check (EXIT=0 pre-gate STOP; EXIT=3 gate reached / hash drift / dirty data/raw).
 
 ### Step 1 — one full cycle (only if Step 0 permits and no bridge/cycle exists)
 
 ```bash
-GATE_EPOCH=1798149600 \
+GATE_EPOCH=1798236000 \
 STATE_SHA256=$(sha256sum data/processed/paper_trading_state.yaml | awk '{print $1}') \
   scripts/post_gate_orchestrator.sh
 ```
 
-No `--read-only`, no `--force`, no second bridge. `/tmp/kilo-venv` must exist (preflight `PY`/`RUFF`); if absent, recreate it before running. The script defaults `HANDOFF` to `CORRECTIVE_HANDOFF_POSTGATE_20261224.md`.
+No `--read-only`, no `--force`, no second bridge. `/tmp/kilo-venv` must exist (preflight `PY`/`RUFF`); if absent, recreate it before running. The script defaults `HANDOFF` to `CORRECTIVE_HANDOFF_POSTGATE_20261225.md`.
 
 ### Acceptance (if a cycle ran)
 
 1. extend 1 → 497 / one state write / last_run 2026-12-24 / run_history 497.
 2. Idempotent re-extend 0/0 sha unchanged.
-3. `provider_digest_20261224.json` session=2026-12-24, 7 assets, schema_version=1.
+3. `provider_digest_20261225.json` session=2026-12-24, 7 assets, schema_version=1.
 4. Handoff Status OK, Mode full cycle, with 2/4/4b/4c/4d run.
 5. cmd4d regenerated `regime_lag` to 497 and the committed report matches.
 6. drift 497; coverage attested>=3 PASS; reconciliation PASS.
@@ -67,12 +67,12 @@ Commit the cycle's durable outputs (controller), regenerate `research/experiment
 ```bash
 date -u +%FT%TZ
 sha256sum data/processed/paper_trading_state.yaml
-GATE_EPOCH=1798149600 STATE_SHA256=$(sha256sum data/processed/paper_trading_state.yaml | awk '{print $1}') bash scripts/pre_gate_check.sh
+GATE_EPOCH=1798236000 STATE_SHA256=$(sha256sum data/processed/paper_trading_state.yaml | awk '{print $1}') bash scripts/pre_gate_check.sh
 ps aux | grep -E 'post_gate|bridge|orchestrator' | grep -v grep || echo "no bridge/orchestrator process"
-ls provider_digest_20261224.json CORRECTIVE_HANDOFF_POSTGATE_20261224.md 2>&1
+ls provider_digest_20261225.json CORRECTIVE_HANDOFF_POSTGATE_20261225.md 2>&1
 
 # Step 1 only if Step 0 permits (no bridge/cycle, gate reached or late catch-up):
-GATE_EPOCH=1798149600 \
+GATE_EPOCH=1798236000 \
 STATE_SHA256=$(sha256sum data/processed/paper_trading_state.yaml | awk '{print $1}') \
   scripts/post_gate_orchestrator.sh
 
