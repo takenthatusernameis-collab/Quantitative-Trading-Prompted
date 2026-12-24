@@ -1,0 +1,313 @@
+{
+  "columns": 210,
+  "end": "2024-12-30",
+  "generated_at": "2026-12-24T16:41:32.901022+00:00",
+  "integrity": {
+    "AAPL": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "ABBV": {
+      "all_null": false,
+      "first": "2013-01-02",
+      "last": "2024-12-30",
+      "rows": 3019
+    },
+    "ACN": {
+      "all_null": false,
+      "first": "2001-07-19",
+      "last": "2024-12-30",
+      "rows": 5899
+    },
+    "ADBE": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "AMZN": {
+      "all_null": false,
+      "first": "1997-05-15",
+      "last": "2024-12-30",
+      "rows": 6952
+    },
+    "AVGO": {
+      "all_null": false,
+      "first": "2009-08-06",
+      "last": "2024-12-30",
+      "rows": 3876
+    },
+    "CAT": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "CMCSA": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "COST": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "CVX": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "DIS": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "GE": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "GOOG": {
+      "all_null": false,
+      "first": "2004-08-19",
+      "last": "2024-12-30",
+      "rows": 5126
+    },
+    "GOOGL": {
+      "all_null": false,
+      "first": "2004-08-19",
+      "last": "2024-12-30",
+      "rows": 5126
+    },
+    "HD": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "HON": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "IBM": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "JNJ": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "JPM": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "KO": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "LLY": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "LOW": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "MA": {
+      "all_null": false,
+      "first": "2006-05-25",
+      "last": "2024-12-30",
+      "rows": 4681
+    },
+    "META": {
+      "all_null": false,
+      "first": "2012-05-18",
+      "last": "2024-12-30",
+      "rows": 3174
+    },
+    "MRK": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "MSFT": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "NFLX": {
+      "all_null": false,
+      "first": "2002-05-23",
+      "last": "2024-12-30",
+      "rows": 5690
+    },
+    "NVDA": {
+      "all_null": false,
+      "first": "1999-01-22",
+      "last": "2024-12-30",
+      "rows": 6527
+    },
+    "ORCL": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "PEP": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "PG": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "PYPL": {
+      "all_null": false,
+      "first": "2015-07-06",
+      "last": "2024-12-30",
+      "rows": 2389
+    },
+    "QCOM": {
+      "all_null": false,
+      "first": "1991-12-13",
+      "last": "2024-12-30",
+      "rows": 8322
+    },
+    "T": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "TMO": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "TSLA": {
+      "all_null": false,
+      "first": "2010-06-29",
+      "last": "2024-12-30",
+      "rows": 3651
+    },
+    "TXN": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "UNH": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "V": {
+      "all_null": false,
+      "first": "2008-03-19",
+      "last": "2024-12-30",
+      "rows": 4225
+    },
+    "VZ": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "WMT": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    },
+    "XOM": {
+      "all_null": false,
+      "first": "1990-01-02",
+      "last": "2024-12-30",
+      "rows": 8816
+    }
+  },
+  "prices_path": "data/raw/sp500/prices.parquet",
+  "prices_sha256": "d91d7e1efe9bd182e9450e86b86524728bb608288b9f9211431aef9a7b584f6b",
+  "rows": 8816,
+  "source": "Yahoo Finance (yfinance)",
+  "start": "1990-01-02",
+  "ticker_count": 42,
+  "tickers": [
+    "AAPL",
+    "MSFT",
+    "AMZN",
+    "GOOGL",
+    "GOOG",
+    "META",
+    "TSLA",
+    "NVDA",
+    "JPM",
+    "JNJ",
+    "V",
+    "PG",
+    "UNH",
+    "HD",
+    "MA",
+    "DIS",
+    "PYPL",
+    "NFLX",
+    "ADBE",
+    "CMCSA",
+    "PEP",
+    "KO",
+    "T",
+    "VZ",
+    "TMO",
+    "ABBV",
+    "COST",
+    "WMT",
+    "MRK",
+    "CVX",
+    "XOM",
+    "ACN",
+    "AVGO",
+    "LLY",
+    "ORCL",
+    "TXN",
+    "QCOM",
+    "HON",
+    "LOW",
+    "IBM",
+    "GE",
+    "CAT"
+  ],
+  "window": {
+    "end": "2024-12-31",
+    "start": "1990-01-01"
+  }
+}

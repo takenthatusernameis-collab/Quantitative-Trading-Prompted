@@ -6,20 +6,28 @@
 - Gate: 2026-12-24T22:00:00Z (epoch 1798149600). State: 496 sessions, last_run 2026-12-23, NAV 131189.64902767597, run_history 496. No `provider_digest_20261224.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261224.md` yet (expected before the gate).
 - No mutating cycle, bridge, `--force`, or `data/raw` edit permitted this session (pre-gate contract STOPs).
 - Next distinct investigation: at/after 2026-12-24T22:00:00Z, follow Step 0 (bridge check → Step 1 mutating cycle if no bridge) with GATE_EPOCH=1798149600 and the canonical state sha. If `GATE_REACHABLE=1` and no bridge/cycle, launch exactly ONE detached `post_gate_orchestrator.sh --wait-until-gate`. Acceptance: extend 1 → 497 / one state write / last_run 2026-12-24 / run_history 497; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-24 7 assets schema_version=1; handoff OK full cycle; drift 497; coverage attested>=3 PASS; reconciliation PASS; ruff clean; `data/raw` clean; focused suite green. Then regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update the task to the 2026-12-25T22:00:00Z gate (epoch 1798236000).
-No S&P 500 cross-sectional price panel is available in the repository; `research/data/` contains no dataset matching the 40-ticker, 14,560-row, 1990-2024 description. Implementation of the cross-sectional momentum baseline is blocked until real data is acquired.
 
-## Objective
-Acquire raw daily adjusted-close prices for a 40-ticker S&P 500 universe (1990-2024) and persist them under `data/raw/sp500/` with provenance and integrity metadata, so the baseline momentum backtest can run.
+## S&P 500 Data Acquisition — COMPLETE
 
-## Acceptance Criteria
-1. A script `research/collect_sp500_prices.py` fetches daily adjusted close for at least 40 S&P 500 tickers, 1990-2024, via yfinance or an equivalent free source.
-2. Output saved to `data/raw/sp500/prices.parquet` plus `data/raw/sp500/manifest.json` with source, dates, counts, hashes.
-3. No NaN-heavy columns; basic integrity checks (>1000 rows/ticker, no all-null).
-4. Tests in `tests/test_collect_sp500_prices.py` pass.
-5. `NEXT_AGENT_TASK.md` updated with the narrow momentum baseline task.
+- `research/collect_sp500_prices.py` created: fetches daily OHLCV for 42 S&P 500 tickers (1990-01-02 .. 2024-12-30) via yfinance with bounded retry, UTC DatetimeIndex, MultiIndex (field, ticker) columns, forward-filled within each symbol.
+- `data/raw/sp500/prices.parquet`: 8816 rows × 210 columns, sha256 recorded in manifest.
+- `data/raw/sp500/manifest.json`: source, dates, counts, sha256 hashes, per-ticker integrity stats. All 42 tickers >=1000 rows, none all-null.
+- `tests/test_collect_sp500_prices.py`: 18 offline tests pass (stubbed yfinance.download), ruff clean.
+
+## Objective — Narrow Cross-Sectional Momentum Baseline
+
+Run a cross-sectional momentum baseline backtest on the acquired S&P 500 panel (`data/raw/sp500/prices.parquet`) to establish whether a reproducible, net-of-cost edge exists before any alpha analysis.
+
+## Acceptance Criteria (Momentum Baseline)
+
+1. A script `research/csmomentum_baseline_001.py` computes 12-month lookback / 1-month hold cross-sectional momentum (top decile long, bottom decile short, equal-weighted) on the S&P 500 panel, rebalanced monthly.
+2. Output saved to `research/experiments/csmomentum_baseline_001.md` with gross and net returns (fees 1 bps, spread 1 bps, slippage 0.5 bps per turnover), Sharpe, CAGR, max drawdown, turnover, trade count.
+3. Tests in `tests/test_csmomentum_baseline_001.py` pass (synthetic, offline, no network).
+4. `NEXT_AGENT_TASK.md` updated with the narrow go/no-go evaluation task (promotion gate: net OOS Sharpe >= 0.9 and >100 pooled OOS trades).
 
 ## Scope Boundaries
-- No alpha analysis or backtest yet.
+- No alpha analysis beyond the momentum baseline yet.
 - No added dependencies.
 - No fabricated data.
+- No live trading, no credential access, no workflow/agent changes.
 EOF
