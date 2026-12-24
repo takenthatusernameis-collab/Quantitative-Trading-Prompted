@@ -125,6 +125,17 @@
 
 Costs applied per day proportional to absolute weight change (turnover).
 
+## Go/No-Go Decision
+
+### Promotion gate (net out-of-sample, canonical Sharpe convention)
+| Criterion | Threshold | Measured (net, Test) | Result |
+|---|---|---|---|
+| Net OOS Sharpe | >= 0.9 | 0.2754 | FAIL |
+| Pooled OOS trades | > 100 | 78 | FAIL |
+
+### Decision
+**REJECTED / Failed.** The cross-sectional momentum baseline does not meet the promotion gate: net OOS Sharpe 0.2754 is below 0.9 and the pooled OOS trade count of 78 is at or below 100. Both pre-registered conditions fail, so the candidate is not promoted to live trading and is closed as Rejected/Failed. This matches the committed verdict for `csmomentum_001` in `candidate_shortlist_934.md`.
+
 ## Reproduction Commands
 ```bash
 # From repository root
