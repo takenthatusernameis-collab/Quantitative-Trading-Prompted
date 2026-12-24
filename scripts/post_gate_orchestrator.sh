@@ -185,6 +185,27 @@ for _prog in "$PY" "$RUFF"; do
     exit 2
   fi
 done
+# --- Base-state pin (documented contract, previously ignored) ----------------
+# NEXT_AGENT_TASK.md Step 1 passes STATE_SHA256=<current state sha> so a cycle
+# cannot run against a stale or unexpectedly advanced base. The script never
+# read that variable, so a stale sha was silently accepted (a forced read-only
+# run with a bogus sha exited 0 and wrote a handoff). When the caller provides
+# it, fail closed on mismatch/missing state before the clock gate or any step.
+# When it is omitted the check is skipped for backward compatibility, but the
+# runbook's documented invocation always provides it.
+STATE_FILE_PATH="data/processed/paper_trading_state.yaml"
+if [[ -n "${STATE_SHA256:-}" ]]; then
+  if [[ ! -f "$STATE_FILE_PATH" ]]; then
+    log "FATAL: STATE_SHA256 provided but state file not found: $STATE_FILE_PATH"
+    exit 2
+  fi
+  actual_state_sha="$(sha256sum "$STATE_FILE_PATH" | awk '{print $1}')"
+  if [[ "$actual_state_sha" != "$STATE_SHA256" ]]; then
+    log "FATAL: STATE_SHA256 ($STATE_SHA256) does not match current state sha ($actual_state_sha); refusing to run against a stale or unexpected base"
+    exit 3
+  fi
+  log "state base sha verified: $actual_state_sha"
+fi
 if (( ! FORCE )); then
   if (( now_epoch < GATE_EPOCH )); then
     if (( WAIT_UNTIL_GATE )); then
@@ -285,7 +306,7 @@ record_rc $? "cmd1 date"
 # A plain text read (not an interpreter call) keeps this pre-step out of the
 # python step sequence, so the cycle's ordering contract (extend is still the
 # first python action) and its exit-code accounting are unchanged.
-STATE_FILE_PATH="data/processed/paper_trading_state.yaml"
+# STATE_FILE_PATH is pinned before the clock gate and base-sha check above.
 EXTEND_BEFORE=""
 if [[ -f "$STATE_FILE_PATH" ]]; then
   EXTEND_BEFORE="$(sed -n "s/^last_run_date:[[:space:]]*['\"]\{0,1\}\(20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]\)['\"]\{0,1\}[[:space:]]*\$/\1/p" "$STATE_FILE_PATH" | head -1)"
@@ -298,6 +319,24 @@ if [[ "$EXTEND_BEFORE" =~ ^20[0-9]{2}-[0-9]{2}-[0-9]{2}$ ]]; then
 else
   EXTEND_BEFORE=""
   log "pre-extend last_run anchor unavailable; cmd8c digest requirement not armed"
+fi
+
+# --- 1c. Same-gate double-extension guard (pinned-base mode) -----------------
+# The runbook allows exactly one cycle per gate and forbids a second cycle at
+# the same gate. When the caller pins the base with STATE_SHA256 (the documented
+# Step 1 invocation), a state that already includes the gate date -- a previous
+# partial run appended it without finishing, or a stale GATE_EPOCH re-run -- must
+# not be extended further: that would append the NEXT session and silently
+# advance the paper-trading state past the intended gate. Fail closed. Read-only
+# and pre-gate modes never extend, and an unpinned run keeps the prior
+# behavior; the runbook always pins the base, so the protected path is the
+# documented one.
+if [[ -n "${STATE_SHA256:-}" ]] && (( ! EXTEND_DISABLED )) && [[ -n "$EXTEND_BEFORE" ]]; then
+  GATE_DATE_ISO="$(date -u -d "@$GATE_EPOCH" +%F)"
+  if [[ "$EXTEND_BEFORE" == "$GATE_DATE_ISO" || "$EXTEND_BEFORE" > "$GATE_DATE_ISO" ]]; then
+    log "FATAL: pinned state last_run_date $EXTEND_BEFORE is not before gate date $GATE_DATE_ISO; refusing to extend past the gate (possible duplicate/partial cycle at this gate). Inspect the state and handoff before re-running."
+    exit 3
+  fi
 fi
 
 # --- 2. Extend (only if a completed candidate bar exists) --------------------

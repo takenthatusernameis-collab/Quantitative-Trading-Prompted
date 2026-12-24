@@ -7,6 +7,7 @@ the default (no ``--force``) clock-gate guard must be preserved.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import subprocess
 from pathlib import Path
@@ -565,6 +566,96 @@ def test_released_gate_full_mode_still_runs_extend_and_reports_full_mode(tmp_pat
     text = handoff.read_text()
     assert "- **Mode:** full cycle (extend included)" in text, text
     assert "- **Cmds skipped:** none" in text, text
+
+
+def test_state_sha_mismatch_fails_closed_before_any_step(tmp_path: Path) -> None:
+    # The runbook pins STATE_SHA256=<current state sha>; the orchestrator used to
+    # ignore it, so a stale base could silently run and advance the wrong state.
+    # A bogus pin must fail closed before the clock gate or any step, with no
+    # handoff, rather than proceeding on an unverified base.
+    handoff = tmp_path / "handoff.md"
+    proc = _run(
+        ["--force", "--read-only"],
+        PAST_GATE,
+        handoff,
+        env_extra={"STATE_SHA256": "0" * 64},
+    )
+    assert proc.returncode == 3, proc.stdout + proc.stderr
+    assert "does not match current state sha" in proc.stdout
+    assert not handoff.exists()
+
+
+def test_state_sha_match_allows_pinned_read_only_run(tmp_path: Path) -> None:
+    # Positive complement: a correct pin must not block the read-only
+    # verification path.
+    handoff = tmp_path / "handoff.md"
+    actual = hashlib.sha256(
+        (REPO_ROOT / "data/processed/paper_trading_state.yaml").read_bytes()
+    ).hexdigest()
+    proc = _run(
+        ["--force", "--read-only"],
+        PAST_GATE,
+        handoff,
+        env_extra={"STATE_SHA256": actual},
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "**Status:** OK" in handoff.read_text()
+
+
+def test_pinned_state_at_gate_date_refuses_double_extension(tmp_path: Path) -> None:
+    # A pinned base whose last_run_date already equals the gate date must not be
+    # extended again: that would append the NEXT session and advance the state
+    # past the intended gate (duplicate/partial cycle). Fail closed before cmd2.
+    _init_git(tmp_path)
+    _write_state(tmp_path, "2026-11-12")  # == PAST_GATE date
+    py, log = _stub_python(tmp_path)
+    actual = hashlib.sha256(
+        (tmp_path / "data/processed/paper_trading_state.yaml").read_bytes()
+    ).hexdigest()
+    proc = _run_script_copy(
+        tmp_path,
+        [],
+        PAST_GATE,
+        handoff=str(tmp_path / "handoff.md"),
+        env_extra={
+            "PYTHON": str(py),
+            "RUFF": str(py),
+            "STATE_SHA256": actual,
+        },
+    )
+    assert proc.returncode == 3, proc.stdout + proc.stderr
+    assert "not before gate date" in proc.stdout
+    assert not (tmp_path / "handoff.md").exists()
+    assert _calls(log) == [], _calls(log)
+
+
+def test_pinned_state_before_gate_proceeds(tmp_path: Path) -> None:
+    # Positive complement: a pinned base strictly before the gate must still run
+    # the mutating extend twice (cmd2 + cmd4) and stay OK.
+    _init_git(tmp_path)
+    _write_state(tmp_path, "2026-11-10")  # before PAST_GATE date
+    py, log = _stub_python(tmp_path)
+    actual = hashlib.sha256(
+        (tmp_path / "data/processed/paper_trading_state.yaml").read_bytes()
+    ).hexdigest()
+    proc = _run_script_copy(
+        tmp_path,
+        [],
+        PAST_GATE,
+        handoff=str(tmp_path / "handoff.md"),
+        env_extra={
+            "PYTHON": str(py),
+            "RUFF": str(py),
+            "STATE_SHA256": actual,
+        },
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    extend_calls = [
+        c for c in _calls(log)
+        if c.startswith("research/extend_paper_trading_state.py")
+    ]
+    assert len(extend_calls) == 2, _calls(log)
+    assert "**Status:** OK" in (tmp_path / "handoff.md").read_text()
 
 
 def test_handoff_write_failure_exits_nonzero(tmp_path: Path) -> None:
