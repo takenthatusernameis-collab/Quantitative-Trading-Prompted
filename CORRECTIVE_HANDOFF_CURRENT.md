@@ -1549,3 +1549,102 @@ None. All acceptance criteria from NEXT_AGENT_TASK.md are met:
 CORRECTIVE_VERIFICATION=PASS — focused verification succeeded. The previous
 invocation's defect (emptied CANDIDATES → StopIteration in render_report,
 broken test suite) is resolved. No further correction needed.
+
+================================================================================
+ADDENDUM — 2026-12-24T18:45Z (independent verification + next-task handoff)
+
+## What changed
+
+No source/state/config/gate/cost/universe/data/raw change in this session. The
+Cycle 934 shortlist-closure task (NEXT_AGENT_TASK.md, committed at HEAD
+2526466) is complete and was independently re-verified. This addendum records
+that verification and advances NEXT_AGENT_TASK.md to the next bounded task: the
+post-gate runbook for the 2026-12-24T22:00:00Z gate (epoch 1798149600), with
+the pre-gate STOP path and the late catch-up rule. The commodity data-gate /
+new-mechanism-family research thread is recorded as the subsequent task after
+the maintenance cycle.
+
+## Independent verification (fresh, HEAD 2526466, worktree clean, HEAD==origin/main)
+
+- `python research/candidate_shortlist_934.py` → OVERALL: PASS, 17/17 checks
+  (incl. shortlist_exhaustion_confirmed, selection_rule_applied → reversal_001,
+  committed_artifacts_unchanged), EXIT=0; all four candidates Rejected/Failed.
+- `python -m pytest -q tests/test_go_no_go_evaluation.py tests/test_csmomentum_baseline_001.py`
+  → 39 passed (7.56s), EXIT=0.
+- `python -m pytest -q tests/test_candidate_shortlist_934.py` → 23 passed (7.71s), EXIT=0.
+- `ruff check research/csmomentum_baseline_001.py research/go_no_go_evaluation.py
+  research/candidate_shortlist_934.py src scripts` → 34 errors: 31 in
+  candidate_shortlist_934.py (identical count to HEAD^ 362024e, verified via a
+  clean worktree: 31) + 3 pre-existing in untouched go_no_go_evaluation.py.
+  Zero new lint errors introduced. (The acceptance criterion is "no new lint
+  errors", not a globally clean ruff run.)
+- `git status --short` → empty; `git status --porcelain -- data/ config/` → empty.
+- `research/experiments/candidate_shortlist_934.md` Section 2 documents all four
+  candidates as Rejected/Failed and the shortlist as exhausted; the script's own
+  `committed_artifacts_unchanged` check PASSed after regeneration.
+- State: 496 sessions, last_run 2026-12-23, run_history 496, sha
+  8071ff2145a6332c81fa9b4a8f6cac4b9a5073aaa3ab9485dca21c9965507ab0 (unchanged).
+  No provider_digest_20261224.json, no CORRECTIVE_HANDOFF_POSTGATE_20261224.md,
+  no bridge/orchestrator process.
+
+## Pre-gate verdict (recorded, not re-run)
+
+`GATE_EPOCH=1798149600 STATE_SHA256=8071ff2145a6332c81fa9b4a8f6cac4b9a5073aaa3ab9485dca21c9965507ab0 bash scripts/pre_gate_check.sh`
+→ EXIT=0 `PRE-GATE OK`; now=1798137302 (2026-12-24T18:35:02Z) < gate
+1798149600 (2026-12-24T22:00:00Z), T-12298s; state sha matches; data/raw clean;
+`GATE_REACHABLE=0` (T-12298s > controller heartbeat budget 5974s; cutoff
+1798143276 = 2026-12-24T20:14:36Z). This session must STOP: no mutating cycle,
+no bridge, no `--force`, no data/raw edit.
+
+## Next task (written to NEXT_AGENT_TASK.md)
+
+Post-gate runbook for gate 2026-12-24T22:00:00Z (epoch 1798149600), with the
+Scheduling/bridge rule: (0) bridge check — if state sha → 497 / last_run
+2026-12-24 / provider_digest_20261224.json / handoff OK full cycle, verify and
+STOP; if GATE_REACHABLE=1 and no bridge, launch exactly ONE detached
+`post_gate_orchestrator.sh --wait-until-gate`; if this session starts after the
+gate with no digest/handoff, run Step 1 exactly once (late catch-up). Step 1:
+exactly one full mutating `scripts/post_gate_orchestrator.sh
+GATE_EPOCH=1798149600 STATE_SHA256=<current sha>` (no --read-only/--force/second
+bridge). Acceptance: extend 1 → 497 / state write 1 / last_run 2026-12-24 /
+run_history 497; idempotent re-extend 0/0 sha unchanged; digest session
+2026-12-24 7 assets schema_version=1; handoff OK full cycle; drift 497; coverage
+attested>=3 PASS; reconciliation PASS; ruff clean; data/raw clean; focused pytest
+green; if `sessions extended: 0`, do NOT force — record no-op/blocked. Then
+regenerate candidate_shortlist_934.md, re-run
+test_committed_artifacts_are_reproducible_from_a_fresh_run (in
+tests/test_candidate_shortlist_934.py), and update the task to the
+2026-12-25T22:00:00Z gate (epoch 1798236000). Scheduling note: the run active
+across the gate starts before it and STOPs; the mutating 496→497 cycle executes
+in the next run starting ~02:26Z on 2026-12-25 (after the gate), or in any
+session that starts after the gate with no digest/handoff.
+
+## Subsequent research task (after the maintenance cycle)
+
+The Cycle 934 shortlist is exhausted and the market-opportunity search left one
+pre-registered candidate blocked by data: commoditytrend_001 (DBC, BNO, UNG, GLD;
+cached common inception 2015-01-02 supports 3 folds of the frozen 10y/12m/6m
+design vs the 10 required; its only evaluable 2-asset instantiation DBC/GLD is
+net -0.5304%/yr). The next research step, per
+research/reports/market_opportunity_search_001.md §7, is to fetch the upstream
+2010-2011 commodity ETF history into a scratch directory, measure the data gate,
+and evaluate the frozen commoditytrend_001 config only if the gate is satisfied
+(committed cache not rewritten in the same step). If the gate remains unmet, a
+future cycle should source a new mechanism family outside CLOSED_FAMILIES
+(research/candidate_shortlist_934.py:603-614). No backtest or candidate
+pre-registration is done in this session.
+
+## Durability
+
+This addendum and the updated NEXT_AGENT_TASK.md are the only worktree changes
+(uncommitted; controller checkpoint commits). No source/state/config/gate/cost/
+universe/workflow/data/raw change. data/raw clean; state sha unchanged.
+
+## Unresolved blocker (temporal, unchanged)
+
+The mutating 496→497 cycle requires the 2026-12-24 provider bar to be finalized
+and the gate at 2026-12-24T22:00:00Z (epoch 1798149600), beyond this session's
+cutoff 2026-12-24T20:14:36Z. pre_gate_check.sh → GATE_REACHABLE=0. No
+digest/handoff yet (expected before the gate). Known limitation (unchanged): the
+audit validates digest structure/attestation, not cross-digest hash continuity;
+the 11-19+ digests were not re-anchored from one consistent provider snapshot.

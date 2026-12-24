@@ -2,42 +2,105 @@
 
 ## Status
 
-- Cross-sectional momentum baseline COMPLETE: `research/csmomentum_baseline_001.py` and report `research/experiments/csmomentum_baseline_001.md` produced.
-- Go/no-go evaluation EXECUTED: `research/go_no_go_evaluation.py` returned decision **NO-GO**, failed gates `rolling_63d_sharpe` and `psr`, side-effect-free and deterministic (verified).
-- Decision RECORDED: `research/experiments/csmomentum_baseline_001.md` now has a "Go/No-Go Decision" section — REJECTED/Failed (net OOS Sharpe 0.2754 < 0.9; pooled OOS trades 78 <= 100), matching the committed `csmomentum_001` Rejected/Failed verdict in `candidate_shortlist_934.md`.
-- `candidate_shortlist_934.md`: NO CHANGE required — `csmomentum_001` is already listed Rejected/Failed; the baseline only confirms that verdict (acceptance criterion 3 "if applicable" is satisfied as-is).
-- Verification (this session): focused pytest `tests/test_go_no_go_evaluation.py` + `tests/test_csmomentum_baseline_001.py` = **39 passed** (green). `git status --short` clean; `data/` and `config/` untouched; Go/No-Go Decision section present at line 128. `ruff check` introduced no new lint errors (3 pre-existing errors in untouched `research/go_no_go_evaluation.py`, out of scope for this bounded verification task).
-- Shortlist EXHAUSTED: all four pre-registered shortlist candidates carry committed Rejected/Failed records — `reversal_001` (Cycle 935 erratum), `pairs_001` (Cycle 936, conditions i/iii/iv fired), `liquidity_001` (conditions i/iv fired), `leadlag_001` (conditions i/ii fired). No unblocked, structurally-distinct candidate remains in the current shortlist.
+- Cycle 934 shortlist-closure task COMPLETE and independently re-verified at HEAD `2526466` (2026-12-24T18:33Z, == origin/main, worktree clean before this task's documentation edits):
+  - `python research/candidate_shortlist_934.py` → OVERALL: PASS, 17/17 checks (incl. `shortlist_exhaustion_confirmed`, `selection_rule_applied` → reversal_001, `committed_artifacts_unchanged`), EXIT=0; all four candidates (reversal_001, pairs_001, liquidity_001, leadlag_001) carry committed Rejected/Failed records.
+  - `python -m pytest -q tests/test_go_no_go_evaluation.py tests/test_csmomentum_baseline_001.py` → 39 passed (7.56s), EXIT=0.
+  - `python -m pytest -q tests/test_candidate_shortlist_934.py` → 23 passed (7.71s), EXIT=0.
+  - `ruff check research/csmomentum_baseline_001.py research/go_no_go_evaluation.py research/candidate_shortlist_934.py src scripts` → 34 errors: 31 in `candidate_shortlist_934.py` (identical count to HEAD^ `362024e`, verified via a clean worktree) + 3 pre-existing in untouched `research/go_no_go_evaluation.py`. Zero new lint errors introduced. (The acceptance criterion is "no new lint errors", not a globally clean ruff run.)
+  - `git status --short` clean; `git status --porcelain -- data/ config/` empty.
+  - `research/experiments/candidate_shortlist_934.md` Section 2 documents all four candidates as Rejected/Failed and the shortlist as exhausted.
+- State: 496 sessions, last_run 2026-12-23, run_history 496, sha `8071ff2145a6332c81fa9b4a8f6cac4b9a5073aaa3ab9485dca21c9965507ab0`. `data/raw` clean. No `provider_digest_20261224.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261224.md`, no bridge/orchestrator process.
+- Pre-gate verdict (recorded, not re-run): `pre_gate_check.sh` EXIT=0 `PRE-GATE OK`; now 1798137302 (2026-12-24T18:35:02Z) < gate 1798149600 (2026-12-24T22:00:00Z), T-12298s; state sha matches; data/raw clean; `GATE_REACHABLE=0` (T-12298s > controller heartbeat budget 5974s; cutoff 1798143276 = 2026-12-24T20:14:36Z). This session must STOP: no mutating cycle, no bridge, no `--force`, no data/raw edit.
 
-## Objective — Close the current shortlist cycle and define the next candidate search
+## Objective — Execute the post-gate runbook for the 2026-12-24T22:00:00Z gate (or STOP before it)
 
-Confirm the repository is in a clean, verifiable state after the csmomentum rejection, verify that the committed shortlist is exhausted (all candidates closed), and prepare the bounded next step: a market-opportunity refresh that re-runs the committed shortlist measurement to confirm exhaustion and documents that no unblocked structurally-distinct candidate remains, ahead of a future cycle that would source a new mechanism family outside `CLOSED_FAMILIES`.
+Run exactly one post-gate cycle for gate epoch `1798149600` (2026-12-24T22:00:00Z), extending paper-trading state 496 → 497 for the finalized 2026-12-24 bar, OR (if the session starts before the gate) run the pre-gate cheap path and STOP without mutating. If a bridge/cycle already ran it, verify and STOP. If this session starts after the gate with no digest/handoff, run Step 1 exactly once (late catch-up). Do not launch a second cycle after a successful one.
+
+### Step 0 — bridge / partial-state check (mandatory before any mutating run)
+
+Derive the current state sha canonically: `sha256sum data/processed/paper_trading_state.yaml | awk '{print $1}'`. Then:
+
+- (a) Bridge/cycle already ran: state sha → 497 / last_run 2026-12-24 / `provider_digest_20261224.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261224.md` Status OK Mode full cycle → verify Step 2 and STOP. Do not re-run.
+- (b) No bridge/cycle and `GATE_REACHABLE=1` (gate not yet reached and reachable within the session budget): launch exactly ONE detached `scripts/post_gate_orchestrator.sh --wait-until-gate` bridge (not a foreground wait). A session whose cutoff precedes the gate must NOT use `--wait-until-gate` (it will exhaust and exit 3).
+- (c) This session starts after the gate with no digest/handoff and state 496/2026-12-23: run Step 1 exactly once (late catch-up).
+- (d) Partial/exit-3 state (state at/after the gate date but not a clean full cycle, or a stale orchestrator/bridge is running): apply the exit-3 recovery rule — complete-by-state if the partial state is verifiable and the cycle is not duplicated, otherwise hand off the precise partial state; do NOT re-run or `--force`. Verify via Step 0 and STOP if a bridge/cycle already ran.
+
+Run `GATE_EPOCH=1798149600 STATE_SHA256=<current sha> bash scripts/pre_gate_check.sh` for the cheap gate check (EXIT=0 pre-gate STOP; EXIT=3 gate reached / hash drift / dirty data/raw).
+
+### Step 1 — one full cycle (only if Step 0 permits and no bridge/cycle exists)
+
+```bash
+GATE_EPOCH=1798149600 \
+STATE_SHA256=$(sha256sum data/processed/paper_trading_state.yaml | awk '{print $1}') \
+  scripts/post_gate_orchestrator.sh
+```
+
+No `--read-only`, no `--force`, no second bridge. `/tmp/kilo-venv` must exist (preflight `PY`/`RUFF`); if absent, recreate it before running. The script defaults `HANDOFF` to `CORRECTIVE_HANDOFF_POSTGATE_20261224.md`.
+
+### Acceptance (if a cycle ran)
+
+1. extend 1 → 497 / one state write / last_run 2026-12-24 / run_history 497.
+2. Idempotent re-extend 0/0 sha unchanged.
+3. `provider_digest_20261224.json` session=2026-12-24, 7 assets, schema_version=1.
+4. Handoff Status OK, Mode full cycle, with 2/4/4b/4c/4d run.
+5. cmd4d regenerated `regime_lag` to 497 and the committed report matches.
+6. drift 497; coverage attested>=3 PASS; reconciliation PASS.
+7. ruff clean; `data/raw` clean; focused pytest green.
+8. If `sessions extended: 0`, record no-op/blocked and do NOT force.
+
+### Post-cycle steps
+
+Commit the cycle's durable outputs (controller), regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run` (in `tests/test_candidate_shortlist_934.py`), and update this task to the 2026-12-25T22:00:00Z gate (epoch `1798236000`). If a provider quota/signup error appears, restore quota rather than editing the repo.
 
 ## Acceptance Criteria
 
-1. Focused pytest passes: `tests/test_go_no_go_evaluation.py` and `tests/test_csmomentum_baseline_001.py` green.
-2. `python research/candidate_shortlist_934.py` runs successfully and confirms all four shortlist candidates (reversal_001, pairs_001, liquidity_001, leadlag_001) carry committed Rejected/Failed/Blocked records with no unblocked candidate.
-3. `python -m pytest -q tests/test_candidate_shortlist_934.py` green.
-4. `ruff check` clean on touched Python files (no new lint errors introduced).
-5. `git status --short` clean; `data/` and `config/` untouched.
-6. `candidate_shortlist_934.md` documents shortlist exhaustion (all candidates closed, no unblocked structurally-distinct candidate remains).
+1. Step 0 executed: bridge/partial-state case classified with the current state sha and gate epoch; if a full cycle already ran, verified and STOPped; if none and permitted, exactly one bridge or one late catch-up run.
+2. If a cycle ran, all eight acceptance items above hold (497 / one write / last_run 2026-12-24 / run_history 497; idempotent 0/0; digest; handoff OK full cycle; regime_lag 497; drift 497; coverage/reconciliation PASS; ruff clean; data/raw clean; focused green).
+3. If `sessions extended: 0`, recorded as no-op/blocked with no `--force`.
+4. If this session starts before the gate (`GATE_REACHABLE=0`), the verdict is recorded and the session STOPped with no mutation.
+5. Post-cycle: shortlist regenerated, reproducibility guard re-run and passing, task advanced to the 2026-12-25 gate.
+6. No duplicate cycle/bridge after a successful one; no `--force`; no live trading; no credentials; no workflow/config changes; no manual `data/raw` edit.
+7. `git status --short` and `data/`/`config/` fingerprints consistent with the cycle's own outputs; no unrelated modifications.
 
 ## Validation Commands
 
 ```bash
-python -m pytest -q tests/test_go_no_go_evaluation.py tests/test_csmomentum_baseline_001.py
+date -u +%FT%TZ
+sha256sum data/processed/paper_trading_state.yaml
+GATE_EPOCH=1798149600 STATE_SHA256=$(sha256sum data/processed/paper_trading_state.yaml | awk '{print $1}') bash scripts/pre_gate_check.sh
+ps aux | grep -E 'post_gate|bridge|orchestrator' | grep -v grep || echo "no bridge/orchestrator process"
+ls provider_digest_20261224.json CORRECTIVE_HANDOFF_POSTGATE_20261224.md 2>&1
+
+# Step 1 only if Step 0 permits (no bridge/cycle, gate reached or late catch-up):
+GATE_EPOCH=1798149600 \
+STATE_SHA256=$(sha256sum data/processed/paper_trading_state.yaml | awk '{print $1}') \
+  scripts/post_gate_orchestrator.sh
+
+# Post-cycle:
 python research/candidate_shortlist_934.py
-python -m pytest -q tests/test_candidate_shortlist_934.py
-python -m ruff check research/csmomentum_baseline_001.py research/go_no_go_evaluation.py research/candidate_shortlist_934.py src scripts
+python -m pytest -q tests/test_candidate_shortlist_934.py \
+  tests/test_go_no_go_evaluation.py tests/test_csmomentum_baseline_001.py
+/tmp/kilo-venv/bin/ruff check src scripts tests research/candidate_shortlist_934.py
 git status --short
-grep -n "Go/No-Go Decision" research/experiments/csmomentum_baseline_001.md
-grep -nE "Rejected/Failed|Blocked" research/experiments/reversal_001_evaluation.md research/experiments/pairs_001_evaluation.md research/experiments/liquidity_001_evaluation.md research/experiments/leadlag_001_evaluation.md
+git diff --stat data/ config/
 ```
 
 ## Scope Boundaries
 
-- No new alpha analysis, no backtest, no parameter search.
-- No live trading, no credential access, no workflow or config changes.
-- No data/raw or config writes.
+- Research/backtesting only. No live trades, no live-trading enablement, no credential access, no workflow/config changes, no scheduled jobs/agents.
+- Before the gate: read-only/STOP only. Never `--force`, never a mutating extend, never a second bridge/cycle after a successful one.
+- At/after the gate with no bridge: exactly one full cycle; do not re-run a completed cycle; partial/exit-3 states use the recovery rule, not a forced re-run.
+- Do not edit committed `data/` or `config/` by hand; the cycle's own provider fetch/extend is the only permitted state/data write.
 - Do not commit (controller checkpoints).
-- Do not re-open closed shortlist lines or implement a new candidate in this task; a new mechanism family belongs to a future market-opportunity-search cycle.
+- No new alpha analysis, backtest, or parameter search in this task. The commodity data-gate / new-mechanism-family search is a subsequent task (below).
+- Preserve restart-safety and idempotency. If the pinned base is at/after the gate date, apply the exit-3 recovery rule (complete-by-state if verified, else hand off the precise partial state) and do NOT re-run or `--force`.
+
+## Subsequent research task (after the maintenance cycle)
+
+Source a new mechanism family outside `CLOSED_FAMILIES`, or unblock the pre-registered `commoditytrend_001` by fetching its upstream 2010-2011 ETF history into a scratch directory and measuring its data gate (cached common inception 2015-01-02 supports 3 folds vs the 10 required). Evaluate `commoditytrend_001` only if the gate is satisfied; do not rewrite the committed cache in the same step. See `research/reports/market_opportunity_search_001.md` §7 and `research/candidate_shortlist_934.py:603-614`. No backtest or candidate pre-registration is done in this task.
+
+## Reproduction / evidence for this session
+
+- Shortlist task re-verified at HEAD `2526466`: 39 passed, 23 passed, script 17/17 PASS, ruff 31==31 pre-existing (0 new), tree clean, data/config untouched, `candidate_shortlist_934.md` Section 2 exhaustion documented.
+- Pre-gate: EXIT=0 `PRE-GATE OK`, `GATE_REACHABLE=0`, now 1798137302, T-12298s, cutoff 1798143276 (2026-12-24T20:14:36Z), remaining 5974s; state sha `8071ff21…` (496/2026-12-23) unchanged; no digest/handoff/bridge.
+- Full fresh verification outputs are recorded in `CORRECTIVE_HANDOFF_CURRENT.md` (2026-12-24T18:45Z addendum).
