@@ -58,12 +58,28 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from src.evaluation.drift import annualized_sharpe  # noqa: E402
-from src.simulation.engine import SimulationConfig, run_simulation  # noqa: E402
+from src.evaluation.drift import annualized_sharpe
+from src.simulation.engine import SimulationConfig, run_simulation
 
 STATE_PATH = REPO_ROOT / "data" / "processed" / "paper_trading_state.yaml"
 CONFIG_PATH = REPO_ROOT / "config" / "simulation_candidate_001.yaml"
 REPORT_PATH = REPO_ROOT / "research" / "reports" / "regime_lag_record_counterfactual_001.md"
+
+
+def report_out_path(argv: list[str]) -> Path | None:
+    """Return the optional ``--report-out <path>`` target (default: committed report).
+
+    The orchestrator regenerates the report to a scratch path and installs it only
+    after the tool succeeds, so a failed run cannot leave a partially refreshed
+    committed artifact. Default behaviour (no flag) writes ``REPORT_PATH``.
+    """
+    for _i, _arg in enumerate(argv):
+        if _arg == "--report-out" and _i + 1 < len(argv):
+            return Path(argv[_i + 1])
+        if _arg.startswith("--report-out="):
+            return Path(_arg.split("=", 1)[1])
+    return None
+
 
 MATCH_TOLERANCE = 1e-9
 MIN_WINDOW_SESSIONS = 300
@@ -150,8 +166,8 @@ def reproducible_window(
             leading[-1].date().isoformat() if len(leading) else None
         ),
         "n_exact_outside_window": int((~mismatched.loc[leading]).sum()),
-        "record_sessions_missing_from_engine": int(
-            len(record_returns.index.difference(engine_returns.index))
+        "record_sessions_missing_from_engine": len(
+            record_returns.index.difference(engine_returns.index)
         ),
         "missing_start": (
             record_returns.index.difference(engine_returns.index)[0].date().isoformat()
@@ -322,6 +338,7 @@ config/ digest before/after: `{result['config_digest']}` (unchanged)
 
 
 def main() -> int:
+    report_target = report_out_path(sys.argv[1:]) or REPORT_PATH
     data_before = tree_digest(REPO_ROOT / "data")
     config_before = tree_digest(REPO_ROOT / "config")
 
@@ -360,8 +377,8 @@ def main() -> int:
 
     result = {
         "generated": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "n_record_sessions": int(len(record)),
-        "missing_from_engine": int(len(missing)),
+        "n_record_sessions": len(record),
+        "missing_from_engine": len(missing),
         "missing_range": (
             f"{missing[0].date()} .. {missing[-1].date()}" if len(missing) else "none"
         ),
@@ -383,7 +400,8 @@ def main() -> int:
     }
 
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    REPORT_PATH.write_text(render_report(result))
+    report_target.parent.mkdir(parents=True, exist_ok=True)
+    report_target.write_text(render_report(result))
 
     print("=== record-level point-in-time counterfactual ===")
     print(
@@ -408,8 +426,8 @@ def main() -> int:
         f"exposure-flip record sessions: {len(flips)}; "
         f"sessions where the paths differ: {result['n_exposure_differs']}"
     )
-    print(f"read-only (data/ + config/ byte-identical): True")
-    print(f"report: {REPORT_PATH.relative_to(REPO_ROOT)}")
+    print("read-only (data/ + config/ byte-identical): True")
+    print(f"report: {report_target.relative_to(REPO_ROOT) if report_target.is_relative_to(REPO_ROOT) else report_target}")
     return 0
 
 

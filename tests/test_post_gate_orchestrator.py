@@ -45,6 +45,10 @@ def _run(
         # overwrite the repository's committed reports with stub content.
         env["TSMOM_ROOT"] = str(handoff.parent)
         env["TSMOM_SCRATCH_DIR"] = str(handoff.parent)
+    if env.get("PYTHON") not in (None, "true") and "REGIME_LAG_ROOT" not in env:
+        # Same isolation for cmd4d's regime-lag report regen.
+        env["REGIME_LAG_ROOT"] = str(handoff.parent)
+        env["REGIME_LAG_SCRATCH_DIR"] = str(handoff.parent)
     return subprocess.run(
         ["bash", str(SCRIPT), *extra_args],
         cwd=REPO_ROOT,
@@ -76,6 +80,11 @@ def _run_script_copy(
         env["HANDOFF"] = handoff
     if env_extra:
         env.update(env_extra)
+    if env.get("PYTHON") not in (None, "true") and "REGIME_LAG_ROOT" not in env:
+        # Keep a stubbed full cycle from writing the repository's committed
+        # report; install and scratch paths stay inside tmp_path.
+        env["REGIME_LAG_ROOT"] = str(tmp_path)
+        env["REGIME_LAG_SCRATCH_DIR"] = str(tmp_path)
     return subprocess.run(
         ["bash", str(script), *extra_args],
         cwd=tmp_path,
@@ -1160,6 +1169,74 @@ def test_pre_gate_forced_full_run_withholds_tsmomentum_regen(tmp_path: Path) -> 
     assert "4c tsmomentum report regen (gate not released)" in text, text
 
 
+def test_full_cycle_regenerates_regime_lag_report_after_extend(tmp_path: Path) -> None:
+    # The regime-lag counterfactual report embeds the paper state's session
+    # counts and a data/ digest, but no cmd4b/4c step regenerates it, so after
+    # cmd2 appends a session it goes stale (496/2026-12-23 while the state
+    # becomes 497/2026-12-24) and the committed-report guard in
+    # tests/test_regime_lag_record_counterfactual_001.py fails. The full post-gate
+    # cycle must run it exactly once, after the extend, and install the scratch
+    # output. The stub log is the proof: one call, after the extend.
+    handoff = tmp_path / "handoff.md"
+    py, log = _stub_python(tmp_path)
+    proc = _run([], PAST_GATE, handoff, env_extra={"PYTHON": str(py), "RUFF": str(py)})
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    calls = _calls(log)
+    extend_idx = next(i for i, c in enumerate(calls) if c.startswith("research/extend_paper_trading_state.py"))
+    tool_calls = [i for i, c in enumerate(calls) if c.startswith("research/regime_lag_record_counterfactual_001.py")]
+    assert len(tool_calls) == 1, calls
+    # Must run after the (first) extend so it captures the post-extend state.
+    assert tool_calls[0] > extend_idx, calls
+    assert "--report-out" in calls[tool_calls[0]], calls
+    text = handoff.read_text()
+    run_line = text.split("- **Cmds run:**")[1].split("\n")[0]
+    assert "4d regime-lag report regen" in run_line, text
+    assert "- **Cmds skipped:** none" in text, text
+    assert (tmp_path / "research/reports/regime_lag_record_counterfactual_001.md").read_text() == "stub-report\n"
+
+
+def test_cmd4d_does_not_install_when_the_tool_fails(tmp_path: Path) -> None:
+    # The install must be gated on the tool succeeding: a failed regeneration
+    # must not overwrite the committed report (the cmd4c partial-install guard).
+    handoff = tmp_path / "handoff.md"
+    stub = _python_stub(tmp_path, fail_when="regime_lag_record_counterfactual_001.py")
+    proc = _run([], PAST_GATE, handoff, env_extra={"PYTHON": str(stub), "RUFF": "true"})
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "STEP FAILED (rc=1): cmd4d regime-lag report regen" in proc.stdout, proc.stdout
+    text = handoff.read_text()
+    assert "**Status:** FAILED" in text, text
+    assert not (tmp_path / "research/reports/regime_lag_record_counterfactual_001.md").exists()
+
+
+def test_read_only_cycle_does_not_regenerate_regime_lag_report(tmp_path: Path) -> None:
+    # Side-effect-free contract: --read-only (and pre-gate) runs must never write
+    # the regime-lag report. The regen is gated on the extend running, so a
+    # read-only cycle must not invoke the tool and must list it as skipped.
+    handoff = tmp_path / "handoff.md"
+    py, log = _stub_python(tmp_path)
+    proc = _run(["--read-only"], PAST_GATE, handoff, env_extra={"PYTHON": str(py), "RUFF": str(py)})
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    calls = _calls(log)
+    assert not [c for c in calls if c.startswith("research/regime_lag_record_counterfactual_001.py")], calls
+    text = handoff.read_text()
+    assert "4d regime-lag report regen (gate not released)" in text, text
+
+
+def test_pre_gate_forced_full_run_withholds_regime_lag_regen(tmp_path: Path) -> None:
+    # The regen must follow the SAME clock gate as the mutating extend: a --force
+    # FULL run before the gate withholds the extend (EXTEND_DISABLED=1), so it
+    # must also withhold the regime-lag regen -- otherwise a pre-gate run would
+    # write the report while claiming the extend was withheld.
+    handoff = tmp_path / "handoff.md"
+    py, log = _stub_python(tmp_path)
+    proc = _run(["--force"], FUTURE_GATE, handoff, env_extra={"PYTHON": str(py), "RUFF": str(py)})
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    calls = _calls(log)
+    assert not [c for c in calls if c.startswith("research/regime_lag_record_counterfactual_001.py")], calls
+    text = handoff.read_text()
+    assert "4d regime-lag report regen (gate not released)" in text, text
+
+
 def test_cmd8_ruff_list_covers_every_script_the_cycle_executes() -> None:
     """cmd8 must lint every script the orchestrator actually invokes.
 
@@ -1176,7 +1253,7 @@ def test_cmd8_ruff_list_covers_every_script_the_cycle_executes() -> None:
     The expected set is derived from the same literal the orchestrator uses, so
     this test cannot pass on a stale list by construction: it reads the RUFF4
     variable from the script source and asserts it names exactly the executed
-    scripts, including the cmd4b audit.
+    scripts, including the cmd4b audit and the cmd4d regime-lag tool.
     """
     import re
 
@@ -1185,7 +1262,7 @@ def test_cmd8_ruff_list_covers_every_script_the_cycle_executes() -> None:
     assert match, "scripts/post_gate_orchestrator.sh does not define RUFF4"
     listed = set(match.group(1).split())
     # RUFF4 is the *extension-script* lint list: the four scripts the mutating
-    # extend path exercises (cmd2/3/4) plus the cmd4b record-status regen. The
+    # extend path exercises (cmd2/3/4) plus the cmd4b/4d report-regen tools. The
     # data-cost inventory scripts (cmd7a/7b) are a separate family -- they are
     # executed and their exit codes are recorded by cmd7a/cmd7b, but they are
     # NOT in RUFF4 (they fail ruff on pre-existing findings, and linting them
@@ -1197,6 +1274,7 @@ def test_cmd8_ruff_list_covers_every_script_the_cycle_executes() -> None:
         "research/verify_monday_extension_path.py",        # extension family
         "research/verify_gate_time_forward_bar.py",        # extension family
         "research/paper_trading_record_status_audit.py",   # cmd4b
+        "research/regime_lag_record_counterfactual_001.py", # cmd4d
     }
     missing = executed - listed
     assert not missing, f"RUFF4 omits extension scripts the cycle executes: {sorted(missing)}"
@@ -1474,6 +1552,10 @@ def _extend_call_counting_stub(tmp_path: Path, rewrite_on_call: int) -> Path:
         '    n=$((n + 1))\n'
         f'    printf "%s" "$n" > "{counter}"\n'
         f"{rewrite_guard}"
+        "    ;;\n"
+        "  *--report-out*)\n"
+        "    _r=$(printf '%s\\n' \"$*\" | sed -n 's/.*--report-out \\([^ ]*\\).*/\\1/p')\n"
+        "    [[ -n \"$_r\" ]] && printf 'stub-report\\n' > \"$_r\"\n"
         "    ;;\n"
         "esac\n"
         "exit 0\n",

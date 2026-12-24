@@ -83,7 +83,7 @@ PYTEST7="tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_00
 # Status: FAILED and no lint evidence -- the exact gap cmd8 exists to close for
 # the other four extension scripts. It now passes ruff (EXE001 cleared by making
 # the file executable) and is pinned here so it cannot silently drop out again.
-RUFF4="research/drift_persistence_report.py research/drift_invariant_check.py research/extend_paper_trading_state.py research/verify_monday_extension_path.py research/verify_gate_time_forward_bar.py research/paper_trading_record_status_audit.py research/paper_record_raw_coverage_audit.py research/paper_trading_artifact_reconciliation_audit.py"
+RUFF4="research/drift_persistence_report.py research/drift_invariant_check.py research/extend_paper_trading_state.py research/verify_monday_extension_path.py research/verify_gate_time_forward_bar.py research/paper_trading_record_status_audit.py research/paper_record_raw_coverage_audit.py research/paper_trading_artifact_reconciliation_audit.py research/regime_lag_record_counterfactual_001.py"
 
 log() { echo "[$(date -u +%FT%TZ)] $*"; }
 fail() { log "FATAL: $*"; exit 1; }
@@ -501,6 +501,44 @@ else
     done
   fi
   record_rc $cmd4c_rc "cmd4c tsmomentum report regen"
+fi
+
+# --- 4d. Regenerate the regime-lag counterfactual report (post-extend only) ---
+# research/reports/regime_lag_record_counterfactual_001.md embeds the paper
+# state's session counts, zero-exposure/missing counts, and a data/ digest, but
+# neither cmd4b (record-status) nor cmd4c (tsmomentum) regenerates it, so after
+# cmd2 appends a session it goes stale (496/2026-12-23 while the state becomes
+# 497/2026-12-24) and tests/test_regime_lag_record_counterfactual_001.py's
+# committed-report guard fails. Same recurrence class as 4b/4c: regenerate to a
+# scratch path, let the tool validate data/config read-only and write the report,
+# then install it only after a successful run. Gated on EXTEND_DISABLED so
+# --read-only and pre-gate runs stay side-effect free. The tool is lint-clean and
+# therefore belongs in RUFF4/cmd8 (unlike the tsmomentum generators, which carry
+# pre-existing style findings and are intentionally excluded).
+if (( EXTEND_DISABLED )); then
+  log "cmd4d: SKIP regime-lag report regen (gate not released: $MODE)"
+  mark_skipped "4d regime-lag report regen (gate not released)"
+else
+  log "cmd4d: regenerate regime-lag report"
+  mark_run "4d regime-lag report regen"
+  _regime_rep="${REGIME_LAG_SCRATCH_DIR:-${TMPDIR:-/tmp}/cmd4d}/cmd4d_regime_lag_record_counterfactual_001.md"
+  "$PY" research/regime_lag_record_counterfactual_001.py --report-out "$_regime_rep" > /tmp/cmd4d.out 2>&1
+  cmd4d_rc=$?
+  tail -3 /tmp/cmd4d.out
+  if (( cmd4d_rc != 0 )); then
+    log "STEP FAILED (rc=$cmd4d_rc): cmd4d regime-lag report regen"
+    FAILED=1
+  elif [[ -f "$_regime_rep" ]]; then
+    _regime_committed="${REGIME_LAG_ROOT:-.}/research/reports/regime_lag_record_counterfactual_001.md"
+    mkdir -p "$(dirname "$_regime_committed")"
+    cp "$_regime_rep" "$_regime_committed"
+    log "cmd4d: installed regenerated $_regime_committed"
+  else
+    log "STEP FAILED: cmd4d produced no scratch report despite rc=0"
+    cmd4d_rc=1
+    FAILED=1
+  fi
+  record_rc $cmd4d_rc "cmd4d regime-lag report regen"
 fi
 
 # --- 5. 7-module pytest ------------------------------------------------------
