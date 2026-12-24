@@ -1,6 +1,6 @@
 # Pre-Gate Stop Handoff — gate 2026-12-25T22:00:00Z (epoch 1798236000)
 
-- Generated: 2026-12-24T22:35:51Z UTC (fresh re-verification; materially different from prior invocations which ran only pre_gate_check.sh — this invocation adds the full focused verification suite)
+- Generated: 2026-12-24T22:35:51Z UTC (base); refreshed 2026-12-24T23:29:12Z UTC (corrective invocation 6 re-verification; no change to verdict)
 - Status: OK — pre-gate cheap path applied, session STOPped with NO mutation.
 - Mode: read-only pre-gate check (no cycle, no bridge, no --force, no extend).
 - Gate state: not yet released (gate epoch not reached).
