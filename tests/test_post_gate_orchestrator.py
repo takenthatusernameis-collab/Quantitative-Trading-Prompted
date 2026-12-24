@@ -609,9 +609,9 @@ def test_pinned_state_at_gate_date_refuses_double_extension(tmp_path: Path) -> N
     _init_git(tmp_path)
     _write_state(tmp_path, "2026-11-12")  # == PAST_GATE date
     py, log = _stub_python(tmp_path)
-    actual = hashlib.sha256(
-        (tmp_path / "data/processed/paper_trading_state.yaml").read_bytes()
-    ).hexdigest()
+    state_path = tmp_path / "data/processed/paper_trading_state.yaml"
+    state_sha_before = hashlib.sha256(state_path.read_bytes()).hexdigest()
+    actual = state_sha_before
     proc = _run_script_copy(
         tmp_path,
         [],
@@ -627,6 +627,9 @@ def test_pinned_state_at_gate_date_refuses_double_extension(tmp_path: Path) -> N
     assert "not before gate date" in proc.stdout
     assert not (tmp_path / "handoff.md").exists()
     assert _calls(log) == [], _calls(log)
+    # Fail closed must be non-mutating: the refusal must not rewrite the base
+    # state or leave a partial cycle behind (the guard must run before cmd2).
+    assert hashlib.sha256(state_path.read_bytes()).hexdigest() == state_sha_before
 
 
 def test_pinned_state_before_gate_proceeds(tmp_path: Path) -> None:
