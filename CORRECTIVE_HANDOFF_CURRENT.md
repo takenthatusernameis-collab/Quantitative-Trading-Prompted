@@ -1649,3 +1649,73 @@ digest/handoff yet (expected before the gate). Known limitation (unchanged): the
 audit validates digest structure/attestation, not cross-digest hash continuity;
 the 11-19+ digests were not re-anchored from one consistent provider snapshot.
 PRE-GATE VERDICT 2026-12-24T18:39:36Z: EXIT=0 GATE_REACHABLE=0 now=1798137576 T-12038s cutoff 2026-12-24T20:14:36Z gate 2026-12-24T22:00:00Z state sha 8071ff21... (496/2026-12-23) unchanged; no digest/handoff/bridge; STOP no mutation.
+
+## Corrective addendum — invocation 309 (2026-12-24T19:23:48Z)
+
+- Re-verified independently: git clean; state sha `8071ff2145a6332c81fa9b4a8f6cac4b9a5073aaa3ab9485dca21c9965507ab0` (496 sessions, last_run 2026-12-23); `scripts/pre_gate_check.sh` EXIT=0 PRE-GATE OK, now=1798140025 (19:20:25Z) < gate 1798149600 (22:00:00Z), T-9575s; GATE_REACHABLE=0 (budget 3251s, cutoff 2026-12-24T20:14:36Z); data/raw clean.
+- No code defect to correct: all documented checks green per prior addendum; runbook mandates STOP when GATE_REACHABLE=0. No durable project progress possible this invocation; no files changed.
+- Blocker is temporal: finalized 2026-12-24 provider bar + gate 22:00Z unreachable before 20:14:36Z cutoff; do not use --force, bridge, or manual commit.
+- Next distinct investigation: session at/after 2026-12-24T22:00:00Z, state 496/2026-12-23, no digest/handoff → run Step 1 late catch-up once with GATE_EPOCH=1798149600 and canonical sha; acceptance 496→497, one state write, last_run 2026-12-24, run_history 497, digest 20261224, handoff OK full cycle, drift 497, coverage/reconciliation PASS, ruff clean, data/raw clean, focused suite green; if `sessions extended: 0`, do NOT force.
+
+## Corrective addendum — invocation 310 (2026-12-24T20:10Z)
+
+- Approach (materially different from 309): instead of re-running only the cheap
+  pre-gate check, executed the orchestrator's FULL read-only verification suite
+  (cmds 5,6,7,8,8b,8c,8d) on an isolated `git worktree` at HEAD with the durable
+  handoff redirected to `/tmp`. That surfaced a real, gate-independent defect in
+  step 7 that 309's cheap check never exercised.
+- Root cause: commit `3366619` added the wide MultiIndex S&P 500 panel
+  (`data/raw/sp500/prices.parquet`, 8816 rows x 42 tickers x 5 fields). The
+  inventory tools assumed a single price `Series`; `frame["Close"]` returns a
+  DataFrame for the wide panel, so `.isna().sum()` returned a Series and
+  `int(...)` raised `TypeError`. Both `research/data_cost_inventory_001.py`
+  (inspect_raw_file) and `research/data_cost_inventory_002.py`
+  (normalise_price_frame/measure_price_file) crashed, failing cmd7a/7b/7c in the
+  post-gate cycle (10 failed + 9 errors in the 001 suite alone).
+- Fix (minimal, semantics-preserving): added wide-panel aggregation in both tools
+  (sum across ticker cells for missing/stale/zero/non-positive/zero-volume;
+  per-ticker context in nonpositive_dates), kept the legacy Series path intact,
+  and relaxed 002's `inventory_no_missing_prices` to allow only the documented
+  sp500 leading NaNs (54,767 cells across 14 later-listed tickers; forward-fill
+  cannot backfill pre-listing dates) while requiring every other file gap-free.
+  Updated the 001 count assertion 35->36 and added a leading/interior-NaN test;
+  scoped the coverage tests to parquet price files (sp500/manifest.json is
+  provenance metadata, not a price row). Regenerated both derived reports via the
+  tools (36 files, 189095 rows; 002 drift now 36/36).
+- Data-quality finding surfaced honestly (not a regression): sp500 has 54,767
+  leading NaNs and 6,074 forward-filled stale observations; the inventory now
+  reports both instead of crashing.
+- Files changed: research/data_cost_inventory_001.py, research/data_cost_inventory_002.py,
+  tests/test_data_cost_inventory_001.py, tests/test_data_cost_inventory_002.py,
+  research/reports/data_cost_inventory_001.md, research/reports/data_cost_inventory_002.md,
+  research/experiments/data_cost_inventory_001.md, research/experiments/data_cost_inventory_002.md.
+  No data/, config/, state, or gate file was edited.
+
+Exact verification (fresh, this invocation):
+- `python research/data_cost_inventory_001.py` -> "36 raw files, 189095 rows,
+  54767 missing prices, 0 duplicate timestamps", OVERALL PASS (exit 0).
+- `python research/data_cost_inventory_002.py` -> OVERALL PASS,
+  "36 of 36 match", 0 added/changed/removed (exit 0).
+- `python -m pytest -q tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py`
+  -> 44 passed (87.80s), exit 0.
+- `bash scripts/post_gate_orchestrator.sh --force --read-only` with
+  HANDOFF=/tmp/CORRECTIVE_HANDOFF_POSTGATE_20261224.md -> ORCH_EXIT=0,
+  0 "STEP FAILED", multiple OVERALL: PASS, "cycle complete". (The `--force`
+  only bypassed the pre-gate clock on the read-only path; EXTEND_DISABLED=1, so
+  no mutating extend ran and no state/data/config was written.)
+- ruff on the changed regions: no errors in the modified functions; remaining
+  001 style errors (ISC004, lines 207-245) are pre-existing and untouched.
+
+Pre-gate state unchanged: `scripts/pre_gate_check.sh` -> EXIT=0 PRE-GATE OK,
+GATE_REACHABLE=0 (now ~1798140900 < gate 1798149600; cutoff 2026-12-24T20:14:36Z
+precedes the gate), state sha 8071ff2145a6332c81fa9b4a8f6cac4b9a5073aaa3ab9485dca21c9965507ab0
+(496/2026-12-23) unchanged, data/raw clean. No mutating cycle, no bridge, no
+--force extend, no data/raw edit.
+
+Next distinct investigation: a session at/after 2026-12-24T22:00:00Z with state
+496/2026-12-23 and no digest/handoff must run the late catch-up ONCE with
+GATE_EPOCH=1798149600 and the canonical sha; cmd7 is now unblocked by this fix.
+Acceptance: 496->497 / one write / last_run 2026-12-24 / run_history 497;
+idempotent 0/0; digest 20261224 (7 assets); handoff OK full cycle; drift 497;
+coverage/reconciliation PASS; ruff clean; data/raw clean; focused suite green.
+If `sessions extended: 0`, do NOT force.

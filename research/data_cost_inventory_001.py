@@ -567,31 +567,64 @@ def inspect_raw_file(path: Path, rel_path: str) -> dict[str, Any]:
     nonpositive = 0
     nonpositive_dates: list[str] = []
     if price_col is not None:
-        series = frame[price_col].astype("float64")
-        missing = int(series.isna().sum())
-        diffs = series.diff()
-        stale = int((diffs == 0).sum())
-        zero_values = int((series == 0).sum())
-        nonpositive = int((series <= 0).sum())
-        if price_col in ("Close", "close"):
-            mask = (series <= 0)
-            if mask.any():
-                stamps = pd.DatetimeIndex(
-                    frame.index if isinstance(frame.index, pd.DatetimeIndex) else frame["datetime"]
-                )
-                values = series[mask].to_numpy()
-                picked = stamps[mask.to_numpy()]
-                nonpositive_dates = [
-                    f"{pd.Timestamp(st).date().isoformat()} ({float(v):.2f})"
-                    for st, v in zip(picked, values)
-                ][:5]
+        selected = frame[price_col]
+        if isinstance(selected, pd.DataFrame):
+            # Wide MultiIndex panel (e.g. data/raw/sp500/prices.parquet with
+            # (field, ticker) columns): aggregate every ticker cell so the
+            # counters mean "across the whole panel", consistent with the
+            # report's per-observation definition. A Series here is the legacy
+            # single-asset schema and keeps its exact behaviour.
+            missing = int(selected.isna().sum().sum())
+            diffs = selected.diff()
+            stale = int((diffs == 0).sum().sum())
+            zero_values = int((selected == 0).sum().sum())
+            nonpositive = int((selected <= 0).sum().sum())
+            if price_col in ("Close", "close"):
+                mask = selected <= 0
+                if mask.any().any():
+                    values = selected.to_numpy()
+                    row_pos, col_pos = mask.to_numpy().nonzero()
+                    for row, col in list(zip(row_pos, col_pos))[:5]:
+                        ticker = selected.columns[col]
+                        if isinstance(ticker, tuple):
+                            ticker = ticker[-1]
+                        nonpositive_dates.append(
+                            f"{stamps[row].date().isoformat()} "
+                            f"({ticker}: {float(values[row, col]):.2f})"
+                        )
+        else:
+            series = selected.astype("float64")
+            missing = int(series.isna().sum())
+            diffs = series.diff()
+            stale = int((diffs == 0).sum())
+            zero_values = int((series == 0).sum())
+            nonpositive = int((series <= 0).sum())
+            if price_col in ("Close", "close"):
+                mask = (series <= 0)
+                if mask.any():
+                    stamps = pd.DatetimeIndex(
+                        frame.index if isinstance(frame.index, pd.DatetimeIndex) else frame["datetime"]
+                    )
+                    values = series[mask].to_numpy()
+                    picked = stamps[mask.to_numpy()]
+                    nonpositive_dates = [
+                        f"{pd.Timestamp(st).date().isoformat()} ({float(v):.2f})"
+                        for st, v in zip(picked, values)
+                    ][:5]
 
     volume_col = None
     for candidate in ("Volume", "volume"):
         if candidate in frame.columns:
             volume_col = candidate
             break
-    zero_volume = int((frame[volume_col] == 0).sum()) if volume_col else None
+    if volume_col is not None:
+        volume_selected = frame[volume_col]
+        if isinstance(volume_selected, pd.DataFrame):
+            zero_volume = int((volume_selected == 0).sum().sum())
+        else:
+            zero_volume = int((volume_selected == 0).sum())
+    else:
+        zero_volume = None
 
     digest = sha256_file(path)
     return {

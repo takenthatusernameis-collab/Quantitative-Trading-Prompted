@@ -19,6 +19,7 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
+import pandas as pd
 import pytest
 
 from research.data_cost_inventory_001 import (
@@ -95,11 +96,14 @@ def test_artifacts_contain_no_timestamp():
 # Inventory coverage
 # ---------------------------------------------------------------------------
 def test_report_inventory_covers_every_raw_file(report_text: str):
-    raw_files = sorted(p for p in RAW_DIR.rglob("*") if p.is_file())
+    # The inventory measures parquet price files; the S&P 500 manifest.json is
+    # provenance metadata, not a price observation, and is not an inventory row.
+    raw_files = sorted(p for p in RAW_DIR.rglob("*.parquet") if p.is_file())
     assert raw_files, "the raw cache is empty"
     for path in raw_files:
         rel = path.relative_to(RAW_DIR).as_posix()
         assert f"data/raw/{rel}" in report_text, f"{rel} is missing from the report"
+    assert (RAW_DIR / "sp500/manifest.json").is_file()
 
 
 def test_report_inventory_lists_measured_facts(report_text: str, payload: dict):
@@ -121,12 +125,36 @@ def test_crypto_funding_files_are_inventoried(report_text: str):
 
 def test_measured_cache_integrity(payload: dict):
     totals = payload["totals"]
-    assert totals["raw_files"] == 35
-    assert totals["missing_prices"] == 0
+    assert totals["raw_files"] == 36
+    # The wide S&P 500 panel carries leading NaNs for the 14 tickers that did
+    # not exist at the start of the 1990 union calendar (forward-fill cannot
+    # backfill); every other file is gap-free.
+    sp500 = next(i for i in payload["inventory"] if i["path"] == "sp500/prices.parquet")
+    assert sp500["price_column"] == "Close"
+    assert sp500["missing_prices"] == 54_767
+    others = [i for i in payload["inventory"] if i["path"] != "sp500/prices.parquet"]
+    assert sum(i["missing_prices"] for i in others) == 0
+    assert totals["missing_prices"] == 54_767
     assert totals["duplicate_timestamps"] == 0
     # The only sub-daily series in the cache are the 8-hourly crypto funding files.
     assert totals["subdaily_files"] == 4
     assert totals["subdaily_equity_files"] == 0
+
+
+def test_wide_sp500_missing_is_leading_only():
+    frame = pd.read_parquet(RAW_DIR / "sp500/prices.parquet")
+    close = frame["Close"]
+    assert isinstance(close, pd.DataFrame)
+    assert int(close.isna().sum().sum()) == 54_767
+    assert int(close.isna().any(axis=0).sum()) == 14
+    for ticker in close.columns:
+        missing = close.isna()[ticker]
+        if not missing.any():
+            continue
+        if missing.all():
+            raise AssertionError(f"ticker {ticker} has no prices")
+        first_valid = missing.idxmin()
+        assert not missing.loc[first_valid:].any(), f"interior NaN in {ticker}"
 
 
 def test_crypto_manifest_digests_match(payload: dict):

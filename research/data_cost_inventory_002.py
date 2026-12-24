@@ -191,12 +191,17 @@ def classify_asset_class(rel_path: str) -> str:
     return "etf"
 
 
-def normalise_price_frame(path: Path) -> tuple[pd.DatetimeIndex, pd.Series, pd.Series | None, str]:
-    """Return (index, price series, volume series or None, price label).
+def normalise_price_frame(
+    path: Path,
+) -> tuple[pd.DatetimeIndex, pd.Series | pd.DataFrame, pd.Series | pd.DataFrame | None, str]:
+    """Return (index, price series or wide frame, volume series/frame or None, price label).
 
     Two schemas are cached: the yfinance schema (``Open/High/Low/Close/Volume``
     on a UTC datetime index) and the crypto schema (``timestamp``/``datetime``
     columns with lowercase ``open/high/low/close/volume`` or ``fundingRate``).
+    A wide MultiIndex panel such as ``data/raw/sp500/prices.parquet``
+    (``(field, ticker)`` columns) yields a DataFrame for the price and volume
+    slots; callers must aggregate across the panel.
     """
     df = pd.read_parquet(path)
     if "Close" in df.columns:
@@ -234,11 +239,27 @@ def measure_price_file(path: Path) -> dict[str, Any]:
     """Integrity and coverage counters for one cached price file."""
     idx, close, volume, price_label = normalise_price_frame(path)
 
+    close_is_wide = isinstance(close, pd.DataFrame)
+    volume_is_wide = isinstance(volume, pd.DataFrame)
+
     dupes = int(idx.duplicated().sum())
-    missing = int(close.isna().sum())
-    non_positive = None if price_label == "fundingRate" else int((close <= 0).sum())
-    zero_volume = int((volume == 0).sum()) if volume is not None else None
-    repeats = int((close == close.shift(1)).sum())
+    missing = int(close.isna().sum().sum()) if close_is_wide else int(close.isna().sum())
+    non_positive = None
+    if price_label != "fundingRate":
+        non_positive = (
+            int((close <= 0).sum().sum()) if close_is_wide else int((close <= 0).sum())
+        )
+    if volume is None:
+        zero_volume = None
+    elif volume_is_wide:
+        zero_volume = int((volume == 0).sum().sum())
+    else:
+        zero_volume = int((volume == 0).sum())
+    repeats = (
+        int((close == close.shift(1)).sum().sum())
+        if close_is_wide
+        else int((close == close.shift(1)).sum())
+    )
 
     gaps = pd.Series(idx).diff().dt.total_seconds().dropna()
     if len(gaps):
@@ -299,6 +320,47 @@ def measure_processed_tree(processed_dir: Path) -> list[dict[str, Any]]:
             entry["first"] = first if entry["first"] is None else min(entry["first"], first)
             entry["last"] = last if entry["last"] is None else max(entry["last"], last)
     return [groups[k] for k in sorted(groups)]
+
+
+# The wide S&P 500 panel is intentionally sparse before each ticker's listing:
+# forward-fill cannot backfill the pre-listing leading NaNs (54,767 cells across
+# 14 later-listed tickers). Those are the only permitted missing prices; every
+# other file must be gap-free.
+WIDE_SP500_SUFFIX = "sp500/prices.parquet"
+WIDE_SP500_LEADING_NANS = 54_767
+
+
+def _no_missing_prices(inventory: list[dict[str, Any]]) -> bool:
+    unexpected = [
+        row["path"]
+        for row in inventory
+        if row["missing_prices"] != 0 and not row["path"].endswith(WIDE_SP500_SUFFIX)
+    ]
+    sp500 = next(
+        (row for row in inventory if row["path"].endswith(WIDE_SP500_SUFFIX)), None
+    )
+    return (
+        not unexpected
+        and sp500 is not None
+        and sp500["missing_prices"] == WIDE_SP500_LEADING_NANS
+    )
+
+
+def _missing_prices_message(inventory: list[dict[str, Any]]) -> str:
+    unexpected = [
+        row["path"]
+        for row in inventory
+        if row["missing_prices"] != 0 and not row["path"].endswith(WIDE_SP500_SUFFIX)
+    ]
+    sp500 = next(
+        (row for row in inventory if row["path"].endswith(WIDE_SP500_SUFFIX)), None
+    )
+    return (
+        "unexpected missing prices: "
+        + (", ".join(unexpected) if unexpected else "none")
+        + "; sp500/prices.parquet leading NaNs: "
+        + (str(sp500["missing_prices"]) if sp500 else "absent")
+    )
 
 
 # ----------------------------------------------------------------------
@@ -811,8 +873,8 @@ def run_checks(
     )
     check(
         "inventory_no_missing_prices",
-        all(row["missing_prices"] == 0 for row in inventory),
-        f"total missing prices: {sum(row['missing_prices'] for row in inventory)}",
+        _no_missing_prices(inventory),
+        _missing_prices_message(inventory),
     )
     check(
         "inventory_no_duplicate_timestamps",

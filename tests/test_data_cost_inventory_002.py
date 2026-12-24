@@ -93,17 +93,20 @@ def test_artifacts_contain_no_timestamp():
 # Inventory coverage and drift
 # ---------------------------------------------------------------------------
 def test_report_inventory_covers_every_raw_file(report_text: str):
-    raw_files = sorted(p for p in RAW_DIR.rglob("*") if p.is_file())
+    # The inventory measures parquet price files; the S&P 500 manifest.json is
+    # provenance metadata, not a price observation, and is not an inventory row.
+    raw_files = sorted(p for p in RAW_DIR.rglob("*.parquet") if p.is_file())
     assert raw_files, "the raw cache is empty"
     for path in raw_files:
         rel = path.relative_to(RAW_DIR).as_posix()
         assert f"data/raw/{rel}" in report_text, f"{rel} is missing from the report"
+    assert (RAW_DIR / "sp500/manifest.json").is_file()
 
 
 def test_report_lists_the_measured_digests(report_text: str):
     for digest in re.findall(r"\| `([0-9a-f]{16})` \|", report_text):
         assert len(digest) == 16
-    assert "35 of 35 match" in report_text
+    assert "36 of 36 match" in report_text
 
 
 def test_drift_audit_is_truthful(report_text: str):

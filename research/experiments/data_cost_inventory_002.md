@@ -9,8 +9,8 @@ which no committed record measures.
 
 ## Data used
 
-- **Source:** committed parquet cache `data/raw/` (35 files, 180279 rows); the fetcher is never called.
-- **Date range:** the cache spans 1993-01-04 .. 2026-11-10; the incumbent's published walk-forward spans 1993-01-01 .. 2026-10-09.
+- **Source:** committed parquet cache `data/raw/` (36 files, 189095 rows); the fetcher is never called.
+- **Date range:** the cache spans 1990-01-02 .. 2026-11-10; the incumbent's published walk-forward spans 1993-01-01 .. 2026-10-09.
 - **Frequency:** daily for every equity/futures file; 8-hourly for the crypto funding files.
 - **Point-in-time treatment:** the price panel is read from the cache exactly as the committed fetcher aligns it (union calendar, each symbol forward filled); the momentum, the selection rule and the overlay are the committed ones (`src/features/momentum.py`, `research/run_cycle6.py`).
 - **Cost model:** 1.0 bps commission + 2.0 bps slippage = 3.0 bps per unit of weight change; risk-free 2.00%.
@@ -26,7 +26,7 @@ which no committed record measures.
 
 | Quantity | Value |
 |---|---|
-| Published inventory digests re-verified | 35/35 match, 0 changed, 0 removed, 0 added |
+| Published inventory digests re-verified | 36/36 match, 0 changed, 0 removed, 0 added |
 | Configuration files | 15 published vs 19 current (added: config/overnight_capture_001.yaml, config/paper_trading_config.yaml, config/promotion_gates.yaml, config/sample_policy.yaml) |
 | Anchor (recomputed) | 48 folds, mean 0.947307, positive 91.67%, 6013 pooled trades |
 | Folds on an incomplete cross-section | 7 of 48 (mean OOS Sharpe 1.883186) |

@@ -6,7 +6,7 @@
 
 ## 1. Data inventory — `data/raw/`
 
-**35 parquet files, 180279 rows** (22 ETF, 4 futures, 8 crypto, 1 index). **0 missing prices**, **0 duplicate timestamps**, **1 (n/a for the 4 funding-rate files) non-positive prices**, **8612 (n/a for the 4 funding-rate files) zero-volume rows**.
+**36 parquet files, 189095 rows** (23 ETF, 4 futures, 8 crypto, 1 index). **54767 missing prices**, **0 duplicate timestamps**, **1 (n/a for the 4 funding-rate files) non-positive prices**, **8612 (n/a for the 4 funding-rate files) zero-volume rows**.
 
 The counters marked *n/a* apply to the crypto funding-rate files: a funding rate is a signed rate (a negative value is ordinary, not an anomaly) and the series carries no volume column.
 
@@ -47,6 +47,7 @@ The counters marked *n/a* apply to the crypto funding-rate files: a funding rate
 | 33 | `data/raw/crypto/ETHUSDT_spot_1d_binance.parquet` | crypto | 2465 | 2020-01-01 | 2026-09-30 | daily | 0 | 0 | 0 | 0 | 0 | `fee74e1349095aca` |
 | 34 | `data/raw/crypto/ETH_USDT_USDT_funding.parquet` | crypto | 296 | 2026-07-13 | 2026-10-20 | 8-hourly | 0 | 0 | 14 | - | - | `9b86f26b4febd486` |
 | 35 | `data/raw/crypto/ETH_USDT_USDT_funding_binance.parquet` | crypto | 7395 | 2020-01-01 | 2026-09-30 | 8-hourly | 0 | 0 | 1924 | - | - | `50c57313802809e3` |
+| 36 | `data/raw/sp500/prices.parquet` | etf | 8816 | 1990-01-02 | 2024-12-30 | daily | 54767 | 0 | 6074 | 0 | 0 | `d91d7e1efe9bd182` |
 
 ### 1.1 Processed artefacts
 
@@ -58,7 +59,7 @@ The counters marked *n/a* apply to the crypto funding-rate files: a funding rate
 
 ## 2. Drift audit against the committed Cycle-912 inventory
 
-The published inventory (`research/reports/data_cost_inventory_001.md`) pins a SHA-256 prefix for every cached price file. This tool re-computes them: **35 of 35 match**, **0 changed**, **0 removed**, **0 added**.
+The published inventory (`research/reports/data_cost_inventory_001.md`) pins a SHA-256 prefix for every cached price file. This tool re-computes them: **36 of 36 match**, **0 changed**, **0 removed**, **0 added**.
 
 The configuration file set has changed: the published scan covered **15 files** (the report states "19 config files scanned"), the current tree holds **19**. Added: `config/overnight_capture_001.yaml`, `config/paper_trading_config.yaml`, `config/promotion_gates.yaml`, `config/sample_policy.yaml`. Removed: none.
 

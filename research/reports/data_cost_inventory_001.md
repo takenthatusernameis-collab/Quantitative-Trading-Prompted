@@ -6,7 +6,7 @@
 
 ## 1. Data inventory — `data/raw/`
 
-**35 parquet files, 180279 rows** (27 equity/futures files, 8 crypto files). Measured across the whole cache: **0 missing prices**, **0 duplicate timestamps**, **4 sub-daily files** (all of them the 8-hourly crypto funding series; **0** equity/futures file is finer than daily), **2133 non-positive price observations**.
+**36 parquet files, 189095 rows** (28 equity/futures files, 8 crypto files). Measured across the whole cache: **54767 missing prices**, **0 duplicate timestamps**, **4 sub-daily files** (all of them the 8-hourly crypto funding series; **0** equity/futures file is finer than daily), **2133 non-positive price observations**.
 
 | # | Path | Provenance | Universe | Rows | First | Last | Frequency | Median gap (d) | Dup timestamps | Missing prices | Stale (repeat) prices | Non-positive prices | Zero-volume rows | SHA-256 (16) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -45,12 +45,13 @@
 | 33 | `data/raw/crypto/ETHUSDT_spot_1d_binance.parquet` | binance-archive | crypto/ETHUSDT_spot_1d_binance | 2465 | 2020-01-01 | 2026-09-30 | daily | 1.0000 | 0 | 0 | 0 | 0 | 0 | `fee74e1349095aca` |
 | 34 | `data/raw/crypto/ETH_USDT_USDT_funding.parquet` | okx-api | crypto/ETH_USDT_USDT_funding | 296 | 2026-07-13 | 2026-10-20 | 8-hourly | 0.3333 | 0 | 0 | 14 | 48 | - | `9b86f26b4febd486` |
 | 35 | `data/raw/crypto/ETH_USDT_USDT_funding_binance.parquet` | binance-archive | crypto/ETH_USDT_USDT_funding_binance | 7395 | 2020-01-01 | 2026-09-30 | 8-hourly | 0.3333 | 0 | 0 | 1924 | 1019 | - | `50c57313802809e3` |
+| 36 | `data/raw/sp500/prices.parquet` | yfinance-cache | sp500/prices | 8816 | 1990-01-02 | 2024-12-30 | daily | 1.0000 | 0 | 54767 | 6074 | 0 | 0 | `d91d7e1efe9bd182` |
 
 *"Stale (repeat) prices" counts the observations whose price equals the previous observation exactly (a carried-forward or genuinely unchanged print); "Non-positive prices" counts observations with a price at or below zero; "Zero-volume rows" counts observations with a zero volume print.*
 
 ### 1.1 Provenance and independent verification
 
-**yfinance-cache** (27 files) — Yahoo Finance via `yfinance` (`src/data/yfinance_fetcher.py`), cached as daily parquet; re-fetchable, no per-file digest committed with the repository.
+**yfinance-cache** (28 files) — Yahoo Finance via `yfinance` (`src/data/yfinance_fetcher.py`), cached as daily parquet; re-fetchable, no per-file digest committed with the repository.
 
 **binance-archive** (6 files) — Binance public data archive (`data.binance.vision`); every archive object was SHA-256-verified against the published `.CHECKSUM` and every cached file is pinned by a committed digest in `research/reports/binance_crypto_manifest.json`.
 
@@ -83,6 +84,7 @@ The committed crypto manifest (`research/reports/binance_crypto_manifest.json`, 
 
 | Last observation | Files | Names |
 |---|---|---|
+| 2024-12-30 | 1 | sp500/prices |
 | 2026-09-30 | 6 | crypto/BTCUSDT_perp_1d_binance, crypto/BTCUSDT_spot_1d_binance, crypto/BTC_USDT_USDT_funding_binance, crypto/ETHUSDT_perp_1d_binance, crypto/ETHUSDT_spot_1d_binance, crypto/ETH_USDT_USDT_funding_binance |
 | 2026-10-08 | 11 | DBC, VNQ, XLB, XLE, XLF, XLI, XLK, XLP, XLU, XLV, XLY |
 | 2026-10-15 | 6 | CL-F, GC-F, GSG, NG-F, USO, ZB-F |
@@ -90,11 +92,11 @@ The committed crypto manifest (`research/reports/binance_crypto_manifest.json`, 
 | 2026-10-21 | 2 | BNO, UNG |
 | 2026-11-10 | 8 | EEM, EFA, GLD, IWM, QQQ, SPY, TLT, ^VIX |
 
-Measured equity-session lag behind the newest equity bar (2026-11-10): 2026-10-08 → 23 sessions; 2026-10-15 → 18 sessions; 2026-10-21 → 14 sessions; 2026-11-10 → 0 sessions.
+Measured equity-session lag behind the newest equity bar (2026-11-10): 2024-12-30 → 471 sessions; 2026-10-08 → 23 sessions; 2026-10-15 → 18 sessions; 2026-10-21 → 14 sessions; 2026-11-10 → 0 sessions.
 
 **Zero-volume observations** (a non-trading or non-tradable print): `BNO.parquet` 27 of 4123 rows; `CL-F.parquet` 7 of 2964 rows; `GC-F.parquet` 36 of 2964 rows; `NG-F.parquet` 7 of 2965 rows; `XLI.parquet` 1 of 6991 rows; `ZB-F.parquet` 9 of 2964 rows; `^VIX.parquet` 8525 of 8525 rows.
 
-**Repeat (unchanged) prices** — the largest counts are `crypto/ETH_USDT_USDT_funding_binance.parquet` 1924/7395 (26.02%); `crypto/BTC_USDT_USDT_funding_binance.parquet` 1902/7395 (25.72%); `XLP.parquet` 130/6991 (1.86%); `XLF.parquet` 100/6991 (1.43%); `XLV.parquet` 91/6991 (1.30%); `XLU.parquet` 88/6991 (1.26%); `DBC.parquet` 85/5201 (1.63%); `XLB.parquet` 78/6991 (1.12%).
+**Repeat (unchanged) prices** — the largest counts are `sp500/prices.parquet` 6074/8816 (68.90%); `crypto/ETH_USDT_USDT_funding_binance.parquet` 1924/7395 (26.02%); `crypto/BTC_USDT_USDT_funding_binance.parquet` 1902/7395 (25.72%); `XLP.parquet` 130/6991 (1.86%); `XLF.parquet` 100/6991 (1.43%); `XLV.parquet` 91/6991 (1.30%); `XLU.parquet` 88/6991 (1.26%); `DBC.parquet` 85/5201 (1.63%).
 
 **Survivorship.** Every cached instrument is a still-listed ETF, a still-traded futures front month or a live crypto contract; the repository holds no delisted series and no constituent-level membership, so ETF-level survivorship is not observable and constituent-level survivorship is **not modelled** (a limitation, inherited, not measured away).
 
