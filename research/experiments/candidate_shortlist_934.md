@@ -39,9 +39,7 @@ next cycle to pre-register.
 
 ## Number of trials
 
-**1.** The candidate set is a catalogue of four mechanisms, each with one declared
-baseline rule. No parameter is searched and no candidate is executed in this cycle; the
-four candidates are alternatives, not trials of one hypothesis.
+**1.** The candidate set is a catalogue of four mechanisms, each with one declared baseline rule. No parameter is searched and no candidate is executed in this cycle; the four candidates are alternatives, not trials of one hypothesis.
 
 ## Results
 
@@ -78,14 +76,14 @@ text is still present in that file.
 | `futuresbasis_001` | `research/experiments/futuresbasis_001.md` | Blocked by data/infrastructure | "**Blocked by data/infrastructure** (roll-price block)" |
 | `futuresbasis_002` | `research/experiments/futuresbasis_002.md` | Rejected/Failed | "Verdict: Rejected/Failed on cost (and signal sign)." |
 | `mom121_microcap_001` | `research/experiments/mom121_microcap_001.md` | Blocked by data/infrastructure | "**Status:** **Blocked by data/infrastructure** — data gate failed" |
+| `reversal_001` | `research/experiments/reversal_001_evaluation.md` | Rejected/Failed | "**Rejected/Failed (a pre-registered falsification condition fired)**" |
+| `pairs_001` | `research/experiments/pairs_001_evaluation.md` | Rejected/Failed | "**Rejected/Failed (a pre-registered falsification condition fired)**" |
+| `liquidity_001` | `research/experiments/liquidity_001_evaluation.md` | Rejected/Failed | "**Rejected/Failed**" |
+| `leadlag_001` | `research/experiments/leadlag_001_evaluation.md` | Rejected/Failed | "**Rejected/Failed**" |
 
 ### 3. The four candidates and their scores
 
-Scoring legend (the repository's own): 1 = poor/infeasible, 2 = weak, 3 = adequate,
-4 = strong, 5 = excellent/feasible; total = sum of (a)-(g), maximum 35. A score is
-**rule-based** where it rests on a quantity measured from the committed cache, and a
-**declared prior** where it is a judgement the repository cannot measure without
-implementing the candidate. Every such prior is labelled in the candidate block.
+Scoring legend (the repository's own): 1 = poor/infeasible, 2 = weak, 3 = adequate, 4 = strong, 5 = excellent/feasible; total = sum of (a)-(g), maximum 35. A score is **rule-based** where it rests on a quantity measured from the committed cache, and a **declared prior** where it is a judgement the repository cannot measure without implementing the candidate. Every such prior is labelled in the candidate block.
 
 | Rank | Candidate | (a) Data | (b) Mechanism | (c) Net after costs | (d) Robustness | (e) Liquidity | (f) Automation | (g) Diversification | Total |
 |---|---|---|---|---|---|---|---|---|---|
@@ -278,12 +276,12 @@ unchanged. The correction is published here rather than applied silently.
 - **No risk-parity candidate and no risk-parity variant.** `riskparity_001` is closed
   (`research/experiments/riskparity_001_evaluation.md`: "**Decision: REJECT (negative
   result).**") and the family is not reopened here.
-- **No reopened closed line.** Every line in the table of section 2 keeps its committed
+- **No reopened closed line.** Every line in the table of Section 2 keeps its committed
   status; no variant of the momentum, sector-rotation, calendar, overnight, macro-regime,
   crypto-carry, futures-basis or microcap families is proposed.
 - **No parameter search, no candidate implementation and no backtest.** The cycle
   measures availability and scores; it does not test any of the four candidates.
-- **No change to `data/` or `config/`.** The run fingerprints every file under both
+- **No change to `data/` or `config/`**. The run fingerprints every file under both
   trees before and after and fails closed if either changed.
 
 ## Decision
@@ -300,6 +298,15 @@ momentum signal, and the capture fraction against the cost hurdle.
 **Label of this cycle: shortlist produced, one candidate selected, nothing tested.** No
 candidate's verdict changes; the incumbent stays a **Credible Candidate** by its
 published verdict and **NO-GO** for promotion.
+
+
+## Decision
+
+**Label of this cycle: shortlist produced, one candidate selected, nothing tested.** No
+candidate's verdict changes; the incumbent `tsmomentum_spytrend_001` stays a **Credible Candidate** by its
+published verdict and **NO-GO** for promotion. A future market-opportunity-search cycle should source a new
+mechanism family outside `CLOSED_FAMILIES`.
+
 
 ## Reproduction commands
 

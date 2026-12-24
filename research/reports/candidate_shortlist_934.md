@@ -98,6 +98,10 @@ of `leadlag_001`'s signal.
 | `futuresbasis_001` | `research/experiments/futuresbasis_001.md` | Blocked by data/infrastructure | "**Blocked by data/infrastructure** (roll-price block)" |
 | `futuresbasis_002` | `research/experiments/futuresbasis_002.md` | Rejected/Failed | "Verdict: Rejected/Failed on cost (and signal sign)." |
 | `mom121_microcap_001` | `research/experiments/mom121_microcap_001.md` | Blocked by data/infrastructure | "**Status:** **Blocked by data/infrastructure** — data gate failed" |
+| `reversal_001` | `research/experiments/reversal_001_evaluation.md` | Rejected/Failed | "**Rejected/Failed (a pre-registered falsification condition fired)**" |
+| `pairs_001` | `research/experiments/pairs_001_evaluation.md` | Rejected/Failed | "**Rejected/Failed (a pre-registered falsification condition fired)**" |
+| `liquidity_001` | `research/experiments/liquidity_001_evaluation.md` | Rejected/Failed | "**Rejected/Failed**" |
+| `leadlag_001` | `research/experiments/leadlag_001_evaluation.md` | Rejected/Failed | "**Rejected/Failed**" |
 
 ## 4. The candidates, the scores and the measured inputs
 
@@ -229,6 +233,7 @@ traded by three closed momentum lines, so the exposure half of (g) is
 2/5 even though the mechanism family is new. The next cycle
 must therefore test the reversal signal against the mirror of the rejected sector
 momentum signal on the same panel.
+
 
 ## 6. Reproduction
 

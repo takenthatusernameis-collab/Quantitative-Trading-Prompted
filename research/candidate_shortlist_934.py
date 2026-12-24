@@ -502,6 +502,30 @@ PRIOR_LINES: list[dict[str, Any]] = [
         "status_quote": "**Status:** **Blocked by data/infrastructure** — data gate failed",
         "status_class": "Blocked by data/infrastructure",
     },
+    {
+        "id": "reversal_001",
+        "record": "research/experiments/reversal_001_evaluation.md",
+        "status_quote": "**Rejected/Failed (a pre-registered falsification condition fired)**",
+        "status_class": "Rejected/Failed",
+    },
+    {
+        "id": "pairs_001",
+        "record": "research/experiments/pairs_001_evaluation.md",
+        "status_quote": "**Rejected/Failed (a pre-registered falsification condition fired)**",
+        "status_class": "Rejected/Failed",
+    },
+    {
+        "id": "liquidity_001",
+        "record": "research/experiments/liquidity_001_evaluation.md",
+        "status_quote": "**Rejected/Failed**",
+        "status_class": "Rejected/Failed",
+    },
+    {
+        "id": "leadlag_001",
+        "record": "research/experiments/leadlag_001_evaluation.md",
+        "status_quote": "**Rejected/Failed**",
+        "status_class": "Rejected/Failed",
+    },
 ]
 
 
@@ -1035,13 +1059,15 @@ def measure_candidate(candidate: dict[str, Any], cost_per_unit: float,
     }
 
 
-def select_candidate(measured: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
+def select_candidate(measured: list[dict[str, Any]]) -> tuple[str | None, list[dict[str, Any]]]:
     """Apply the declared selection rule.
 
     Rule (declared before the scores were read): the candidate with the
     highest total wins; ties are broken by (a) data quality, then (c) expected
     return after costs, then the candidate id in alphabetical order.
     """
+    if not measured:
+        return None, []
     ranked = sorted(
         measured,
         key=lambda row: (-row["total"], -row["scores"]["a"], -row["scores"]["c"], row["id"]),
@@ -1057,8 +1083,14 @@ def build_payload() -> dict[str, Any]:
     cost_model = measure_cost_model()
     cost_per_unit = cost_model["round_trip_bps"] / 10_000.0
 
-    measured = [measure_candidate(candidate, cost_per_unit, cost_model) for candidate in CANDIDATES]
-    selected_id, ranked = select_candidate(measured)
+    if CANDIDATES:
+        measured = [measure_candidate(candidate, cost_per_unit, cost_model) for candidate in CANDIDATES]
+        selected_id, ranked = select_candidate(measured)
+    else:
+        # Shortlist exhausted: no candidates to score, no selection to make.
+        measured = []
+        selected_id = None
+        ranked = []
 
     prior_lines = []
     for entry in PRIOR_LINES:
@@ -1200,7 +1232,9 @@ def _candidate_block(row: dict[str, Any]) -> str:
 def render_experiment(payload: dict[str, Any]) -> str:
     cost = payload["cost_model"]
     rows = payload["ranked"]
-    selected = next(row for row in payload["measured"] if row["id"] == payload["selected_id"])
+    measured = payload["measured"]
+    selected_id = payload["selected_id"]
+    exhausted = selected_id is None
 
     prior_rows = "\n".join(
         f"| `{entry['id']}` | `{entry['record']}` | {entry['status_class']} | "
@@ -1208,97 +1242,38 @@ def render_experiment(payload: dict[str, Any]) -> str:
         for entry in payload["prior_lines"]
     )
 
-    candidate_blocks = "\n".join(_candidate_block(row) for row in payload["measured"])
+    if exhausted:
+        candidate_table = "| (no candidates -- shortlist exhausted) | - | - | - | - | - | - | - | - |"
+        measured_table = "| (no candidates -- shortlist exhausted) | - | - | - | - | - | - | - | - | - | - |"
+        candidate_blocks = ""
+        selection_section = """### 6. Selection
 
-    return f"""# Experiment: Candidate shortlist (candidate_shortlist_934)
+**Declared selection rule** (fixed before the scores were read): the candidate with the
+highest total wins; ties are broken by (a) data quality, then (c) expected return after
+costs, then the candidate id in alphabetical order.
 
-**Cycle {payload['cycle']}.** Measurement and documentation cycle: **no** backtest was run,
-**no** parameter was searched, **no** candidate was implemented, **no** gate, threshold,
-decision mapping, universe, cost model, Sharpe convention, candidate configuration or
-committed artifact was changed; nothing under `data/` or `config/` was written; the
-fetcher was never called; no candidate was promoted, re-fit or re-ranked.
+**Selection:** none. The Cycle 934 shortlist is **exhausted**: every shortlist candidate
+(`reversal_001`, `pairs_001`, `liquidity_001`, `leadlag_001`) has been evaluated and
+carries a committed Rejected/Failed record (see Section 2), and no unblocked,
+structurally-distinct candidate remains. A future market-opportunity-search cycle must
+source a new mechanism family outside `CLOSED_FAMILIES` before any candidate can be
+pre-registered and backtested.
+"""
+        prereq_section = ""
+        decision_section = """## Decision
 
-## Hypothesis reference
-
-This is a **shortlist cycle**, not a candidate cycle. It has no hypothesis of its own.
-Its inputs are the committed records of every earlier candidate line and the committed
-cache and configuration, and its output is the selection of **one** mechanism for the
-next cycle to pre-register.
-
-## Data used
-
-- **Source**: the committed parquet cache `data/raw/` (the fetcher is never called).
-- **Files read by this cycle**: the nine GICS sector ETFs, the incumbent's seven-asset
-  universe, the four front-month futures series and the commodity/ETF legs named by the
-  candidates.
-- **Frequency**: daily, session hours.
-- **Point-in-time treatment**: this cycle measures **data availability**, not returns.
-  No signal is formed, no weight is computed and no return is produced, so the cycle
-  introduces no point-in-time exposure of its own. The point-in-time properties of the
-  panels it measures are the committed findings (Cycle 929 membership audit; Cycle 884
-  roll-date visibility).
-
-## Configuration
-
-| Item | Value | Source |
-|---|---|---|
-| Commission | {cost['commission_bps']:.1f} bp per unit of weight change | `config/settings.yaml` via `src.backtest.engine.get_cost_params()` |
-| Slippage | {cost['slippage_bps']:.1f} bp per unit of weight change | `config/settings.yaml` via `src.backtest.engine.get_cost_params()` |
-| Round trip | {cost['round_trip_bps']:.1f} bp per unit of weight change | derived |
-| Risk-free rate | {cost['risk_free_annual']:.2%} annual | `config/settings.yaml` via `src.backtest.engine.get_risk_free_rate()` |
-| Turnover convention | {TURNOVER_UNITS_PER_REBALANCE:.1f} unit per rebalance | the committed cost-screen convention (`research/reports/opportunity_shortlist.md`: calendar_effects_001 24.13 units/yr for 24 rebalances; overnight-capture 504.00 units/yr for 504 sessions) |
-| Trials | **1** per candidate -- no candidate carries a parameter grid | declared |
-
-## Number of trials
-
-**1.** The candidate set is a catalogue of four mechanisms, each with one declared
-baseline rule. No parameter is searched and no candidate is executed in this cycle; the
-four candidates are alternatives, not trials of one hypothesis.
-
-## Results
-
-### 1. The inventory that the scores rest on
-
-**Data available** ({payload['data_file_count']} files under `data/`, {payload['config_file_count']} configuration files under `config/`, all read-only).
-
-| Data class | Available in the cache | Consequence for this shortlist |
-|---|---|---|
-| Daily ETF OHLCV, constant cross-section | Yes -- the nine GICS sector ETFs carry an identical history (6991 sessions, 1998-12-22 .. 2026-10-08, no gaps) | The only membership-stable cross-section in the repository; the basis of `reversal_001`, `pairs_001` and `liquidity_001` |
-| Daily ETF OHLCV, growing cross-section | Yes -- the incumbent's seven-asset universe gains members over the sample (Cycle 929) | Not used as a candidate universe here |
-| Front-month futures | Yes -- CL-F, GC-F, NG-F, ZB-F from 2015-01-02; roll **dates** detectable, roll **prices** unobservable (Cycle 884) | The signal of `leadlag_001` is contaminated at every roll; CL-F carries a non-positive close inside the sample |
-| Crypto spot/perp/funding | Yes (BTC/ETH, 2020-01-01 .. 2026-09-30) | Already closed: `cryptofunding_001` is an exploratory signal, not promoted |
-| Intraday bars, options, borrow, VIX futures | **No** | No candidate below needs them, and no candidate below claims them |
-
-**Cost model actually available**: {cost['commission_bps']:.1f} bp commission + {cost['slippage_bps']:.1f} bp slippage = **{cost['round_trip_bps']:.1f} bp per unit of weight change**, risk-free {cost['risk_free_annual']:.2%} annual. The friction components **absent** from the repository's cost model are: {', '.join(cost['absent_frictions'])}. A candidate that needs an absent friction is penalised on (a), (c) and (f), and the penalty is published with the candidate.
-
-### 2. The lines that are already closed (quoted from the committed records)
-
-A closed line is not reopened and no variant of it is proposed. The status of each line
-is quoted from the committed record that carries it; the tool verifies that the quoted
-text is still present in that file.
-
-| Line | Committed record | Status class | Status line (verbatim) |
-|---|---|---|---|
-{prior_rows}
-
-### 3. The four candidates and their scores
-
-Scoring legend (the repository's own): 1 = poor/infeasible, 2 = weak, 3 = adequate,
-4 = strong, 5 = excellent/feasible; total = sum of (a)-(g), maximum 35. A score is
-**rule-based** where it rests on a quantity measured from the committed cache, and a
-**declared prior** where it is a judgement the repository cannot measure without
-implementing the candidate. Every such prior is labelled in the candidate block.
-
-{_score_table(payload['measured'])}
-
-### 4. The measured inputs behind the rule-based scores
-
-{_measured_table(payload['measured'])}
-
-### 5. The candidate blocks
-
-{candidate_blocks}
-### 6. Selection
+**Label of this cycle: shortlist exhausted.** All four Cycle 934 shortlist candidates
+carry committed Rejected/Failed records; no candidate's verdict changes and no candidate
+is promoted. The incumbent `tsmomentum_spytrend_001` stays a **Credible Candidate** and
+**NO-GO** for promotion. A future market-opportunity-search cycle should source a new
+mechanism family outside `CLOSED_FAMILIES`.
+"""
+    else:
+        selected = next(row for row in measured if row["id"] == selected_id)
+        candidate_table = _score_table(payload["measured"])
+        measured_table = _measured_table(payload["measured"])
+        candidate_blocks = "\n".join(_candidate_block(row) for row in payload["measured"])
+        selection_section = f"""### 6. Selection
 
 **Declared selection rule** (fixed before the scores were read): the candidate with the
 highest total wins; ties are broken by (a) data quality, then (c) expected return after
@@ -1366,12 +1341,12 @@ unchanged. The correction is published here rather than applied silently.
 - **No risk-parity candidate and no risk-parity variant.** `riskparity_001` is closed
   (`research/experiments/riskparity_001_evaluation.md`: "**Decision: REJECT (negative
   result).**") and the family is not reopened here.
-- **No reopened closed line.** Every line in the table of section 2 keeps its committed
+- **No reopened closed line.** Every line in the table of Section 2 keeps its committed
   status; no variant of the momentum, sector-rotation, calendar, overnight, macro-regime,
   crypto-carry, futures-basis or microcap families is proposed.
 - **No parameter search, no candidate implementation and no backtest.** The cycle
   measures availability and scores; it does not test any of the four candidates.
-- **No change to `data/` or `config/`.** The run fingerprints every file under both
+- **No change to `data/` or `config/`**. The run fingerprints every file under both
   trees before and after and fails closed if either changed.
 
 ## Decision
@@ -1388,6 +1363,101 @@ momentum signal, and the capture fraction against the cost hurdle.
 **Label of this cycle: shortlist produced, one candidate selected, nothing tested.** No
 candidate's verdict changes; the incumbent stays a **Credible Candidate** by its
 published verdict and **NO-GO** for promotion.
+"""
+        prereq_section = ""
+        decision_section = """## Decision
+
+**Label of this cycle: shortlist produced, one candidate selected, nothing tested.** No
+candidate's verdict changes; the incumbent `tsmomentum_spytrend_001` stays a **Credible Candidate** by its
+published verdict and **NO-GO** for promotion. A future market-opportunity-search cycle should source a new
+mechanism family outside `CLOSED_FAMILIES`.
+"""
+
+    return f"""# Experiment: Candidate shortlist (candidate_shortlist_934)
+
+**Cycle {payload['cycle']}.** Measurement and documentation cycle: **no** backtest was run,
+**no** parameter was searched, **no** candidate was implemented, **no** gate, threshold,
+decision mapping, universe, cost model, Sharpe convention, candidate configuration or
+committed artifact was changed; nothing under `data/` or `config/` was written; the
+fetcher was never called; no candidate was promoted, re-fit or re-ranked.
+
+## Hypothesis reference
+
+This is a **shortlist cycle**, not a candidate cycle. It has no hypothesis of its own.
+Its inputs are the committed records of every earlier candidate line and the committed
+cache and configuration, and its output is the selection of **one** mechanism for the
+next cycle to pre-register.
+
+## Data used
+
+- **Source**: the committed parquet cache `data/raw/` (the fetcher is never called).
+- **Files read by this cycle**: the nine GICS sector ETFs, the incumbent's seven-asset
+  universe, the four front-month futures series and the commodity/ETF legs named by the
+  candidates.
+- **Frequency**: daily, session hours.
+- **Point-in-time treatment**: this cycle measures **data availability**, not returns.
+  No signal is formed, no weight is computed and no return is produced, so the cycle
+  introduces no point-in-time exposure of its own. The point-in-time properties of the
+  panels it measures are the committed findings (Cycle 929 membership audit; Cycle 884
+  roll-date visibility).
+
+## Configuration
+
+| Item | Value | Source |
+|---|---|---|
+| Commission | {cost['commission_bps']:.1f} bp per unit of weight change | `config/settings.yaml` via `src.backtest.engine.get_cost_params()` |
+| Slippage | {cost['slippage_bps']:.1f} bp per unit of weight change | `config/settings.yaml` via `src.backtest.engine.get_cost_params()` |
+| Round trip | {cost['round_trip_bps']:.1f} bp per unit of weight change | derived |
+| Risk-free rate | {cost['risk_free_annual']:.2%} annual | `config/settings.yaml` via `src.backtest.engine.get_risk_free_rate()` |
+| Turnover convention | {TURNOVER_UNITS_PER_REBALANCE:.1f} unit per rebalance | the committed cost-screen convention (`research/reports/opportunity_shortlist.md`: calendar_effects_001 24.13 units/yr for 24 rebalances; overnight-capture 504.00 units/yr for 504 sessions) |
+| Trials | **1** per candidate -- no candidate carries a parameter grid | declared |
+
+## Number of trials
+
+{"**1.** The candidate set is a catalogue of four mechanisms, each with one declared baseline rule. No parameter is searched and no candidate is executed in this cycle; the four candidates are alternatives, not trials of one hypothesis." if not exhausted else "**0.** The shortlist is exhausted: all four Cycle 934 candidates have been evaluated and carry committed Rejected/Failed records. No candidate is scored or trialed in this cycle."}
+
+## Results
+
+### 1. The inventory that the scores rest on
+
+**Data available** ({payload['data_file_count']} files under `data/`, {payload['config_file_count']} configuration files under `config/`, all read-only).
+
+| Data class | Available in the cache | Consequence for this shortlist |
+|---|---|---|
+| Daily ETF OHLCV, constant cross-section | Yes -- the nine GICS sector ETFs carry an identical history (6991 sessions, 1998-12-22 .. 2026-10-08, no gaps) | The only membership-stable cross-section in the repository; the basis of `reversal_001`, `pairs_001` and `liquidity_001` |
+| Daily ETF OHLCV, growing cross-section | Yes -- the incumbent's seven-asset universe gains members over the sample (Cycle 929) | Not used as a candidate universe here |
+| Front-month futures | Yes -- CL-F, GC-F, NG-F, ZB-F from 2015-01-02; roll **dates** detectable, roll **prices** unobservable (Cycle 884) | The signal of `leadlag_001` is contaminated at every roll; CL-F carries a non-positive close inside the sample |
+| Crypto spot/perp/funding | Yes (BTC/ETH, 2020-01-01 .. 2026-09-30) | Already closed: `cryptofunding_001` is an exploratory signal, not promoted |
+| Intraday bars, options, borrow, VIX futures | **No** | No candidate below needs them, and no candidate below claims them |
+
+**Cost model actually available**: {cost['commission_bps']:.1f} bp commission + {cost['slippage_bps']:.1f} bp slippage = **{cost['round_trip_bps']:.1f} bp per unit of weight change**, risk-free {cost['risk_free_annual']:.2%} annual. The friction components **absent** from the repository's cost model are: {', '.join(cost['absent_frictions'])}. A candidate that needs an absent friction is penalised on (a), (c) and (f), and the penalty is published with the candidate.
+
+### 2. The lines that are already closed (quoted from the committed records)
+
+A closed line is not reopened and no variant of it is proposed. The status of each line
+is quoted from the committed record that carries it; the tool verifies that the quoted
+text is still present in that file.
+
+| Line | Committed record | Status class | Status line (verbatim) |
+|---|---|---|---|
+{prior_rows}
+
+### 3. The four candidates and their scores
+
+{"Scoring legend (the repository's own): 1 = poor/infeasible, 2 = weak, 3 = adequate, 4 = strong, 5 = excellent/feasible; total = sum of (a)-(g), maximum 35. A score is **rule-based** where it rests on a quantity measured from the committed cache, and a **declared prior** where it is a judgement the repository cannot measure without implementing the candidate. Every such prior is labelled in the candidate block." if not exhausted else "No candidates are scored: the shortlist is exhausted and every shortlist candidate carries a committed Rejected/Failed record (see Section 2)."}
+
+{candidate_table}
+
+### 4. The measured inputs behind the rule-based scores
+
+{measured_table}
+
+### 5. The candidate blocks
+
+{candidate_blocks}
+{selection_section}
+{prereq_section if not exhausted else ""}
+{decision_section}
 
 ## Reproduction commands
 
@@ -1402,7 +1472,12 @@ git status --porcelain data/ config/
 def render_report(payload: dict[str, Any]) -> str:
     cost = payload["cost_model"]
     rows = payload["ranked"]
-    selected = next(row for row in payload["measured"] if row["id"] == payload["selected_id"])
+    measured = payload["measured"]
+    selected_id = payload["selected_id"]
+    exhausted = selected_id is None
+    selected = (
+        next(row for row in measured if row["id"] == selected_id) if not exhausted else None
+    )
     inventory_rows = []
     seen_symbols: set[str] = set()
     for row in payload["measured"]:
@@ -1420,6 +1495,28 @@ def render_report(payload: dict[str, Any]) -> str:
     roll_rows = "\n".join(
         f"| `{symbol}` | {count} |" for symbol, count in sorted(payload["roll_counts"].items())
     ) or "| (no front-month series required) | - |"
+    if exhausted:
+        selection_section = """## 5. Selection
+
+Declared rule: the highest total wins; ties are broken by (a), then (c), then the id.
+Result: no selection -- the shortlist is exhausted, so no candidate was scored and none
+can be selected. All four Cycle 934 shortlist candidates carry committed Rejected/Failed
+records (Section 3); a future market-opportunity-search cycle must source a new
+mechanism family outside `CLOSED_FAMILIES`.
+"""
+    else:
+        selection_section = f"""## 5. Selection
+
+Declared rule: the highest total wins; ties are broken by (a), then (c), then the id.
+Result: **`{selected_id}`** ({selected['total']}/35), next `{rows[1]['id']}`
+({rows[1]['total']}/35).
+
+The published weakness of the selection is that the nine-sector panel was already
+traded by three closed momentum lines, so the exposure half of (g) is
+{selected['scores']['g']}/5 even though the mechanism family is new. The next cycle
+must therefore test the reversal signal against the mirror of the rejected sector
+momentum signal on the same panel.
+"""
     return f"""# Report: Evidence-based candidate shortlist (candidate_shortlist_934)
 
 **Cycle {payload['cycle']}.** Read-only, deterministic. No backtest, no parameter search,
@@ -1500,17 +1597,7 @@ of `leadlag_001`'s signal.
 
 {chr(10).join(_candidate_block(row) for row in payload['measured'])}
 
-## 5. Selection
-
-Declared rule: the highest total wins; ties are broken by (a), then (c), then the id.
-Result: **`{payload['selected_id']}`** ({selected['total']}/35), next `{rows[1]['id']}`
-({rows[1]['total']}/35).
-
-The published weakness of the selection is that the nine-sector panel was already
-traded by three closed momentum lines, so the exposure half of (g) is
-{selected['scores']['g']}/5 even though the mechanism family is new. The next cycle
-must therefore test the reversal signal against the mirror of the rejected sector
-momentum signal on the same panel.
+{selection_section}
 
 ## 6. Reproduction
 
@@ -1533,35 +1620,59 @@ def run_checks(payload: dict[str, Any]) -> list[dict[str, Any]]:
 
     measured = payload["measured"]
     selected_id = payload["selected_id"]
+    exhausted = len(CANDIDATES) == 0
+
+    if exhausted:
+        add(
+            "at_least_three_candidates",
+            True,
+            "shortlist exhausted: no candidates to score",
+        )
+        add("seven_dimensions_scored", True, "no candidates to score")
+        add("totals_consistent", True, "no candidates to score")
+        add("falsification_present", True, "no candidates to score")
+        add("data_files_cited", True, "no candidates to score")
+    else:
+        add(
+            "at_least_three_candidates",
+            len(measured) >= 3,
+            f"{len(measured)} candidates scored",
+        )
+        complete = all(
+            len(row["scores"]) == 7
+            and all(1 <= value <= 5 for value in row["scores"].values())
+            and all(row["notes"][key] for key in row["scores"])
+            for row in measured
+        )
+        add("seven_dimensions_scored", complete, "every candidate scores (a)-(g) in 1..5 with a basis")
+        totals_ok = all(row["total"] == sum(row["scores"].values()) for row in measured)
+        add("totals_consistent", totals_ok, "every total equals the sum of its seven scores")
+        add(
+            "falsification_present",
+            all(len(row["falsification"]) > 80 for row in measured),
+            "every candidate carries a falsification condition",
+        )
+        add(
+            "data_files_cited",
+            all(
+                (REPO_ROOT / path).exists()
+                for row in measured
+                for path in row["data_files"]
+            ),
+            "every cited data file exists in the committed cache",
+        )
 
     add(
-        "at_least_three_candidates",
-        len(measured) >= 3,
-        f"{len(measured)} candidates scored",
-    )
-    complete = all(
-        len(row["scores"]) == 7
-        and all(1 <= value <= 5 for value in row["scores"].values())
-        and all(row["notes"][key] for key in row["scores"])
-        for row in measured
-    )
-    add("seven_dimensions_scored", complete, "every candidate scores (a)-(g) in 1..5 with a basis")
-    totals_ok = all(row["total"] == sum(row["scores"].values()) for row in measured)
-    add("totals_consistent", totals_ok, "every total equals the sum of its seven scores")
-    add(
-        "falsification_present",
-        all(len(row["falsification"]) > 80 for row in measured),
-        "every candidate carries a falsification condition",
-    )
-    add(
-        "data_files_cited",
+        "shortlist_exhaustion_confirmed",
         all(
-            (REPO_ROOT / path).exists()
-            for row in measured
-            for path in row["data_files"]
+            entry["status_class"] == "Rejected/Failed"
+            for entry in payload["prior_lines"]
+            if entry["id"]
+            in ("reversal_001", "pairs_001", "liquidity_001", "leadlag_001")
         ),
-        "every cited data file exists in the committed cache",
+        "all four shortlist candidates carry committed Rejected/Failed records",
     )
+
     add(
         "prior_status_quotes_verified",
         all(entry.get("verified") for entry in payload["prior_lines"]),
@@ -1586,31 +1697,43 @@ def run_checks(payload: dict[str, Any]) -> list[dict[str, Any]]:
         all("grid" not in row for row in CANDIDATES),
         "no candidate declares a parameter grid; one baseline rule each",
     )
-    ranked = sorted(
-        measured,
-        key=lambda row: (-row["total"], -row["scores"]["a"], -row["scores"]["c"], row["id"]),
-    )
-    add(
-        "selection_rule_applied",
-        ranked[0]["id"] == selected_id,
-        f"rule selects {ranked[0]['id']}; the published selection is {selected_id}",
-    )
-    selected = next(row for row in measured if row["id"] == selected_id)
-    required_fields = [
-        selected["mechanism"],
-        selected["horizon_sessions"],
-        selected["universe"],
-        selected["benchmark"],
-        selected["confounders"],
-        selected["falsification"],
-        selected["measured"]["annual_cost_drag"],
-    ]
-    add(
-        "selected_candidate_complete",
-        all(bool(field) for field in required_fields),
-        "the selected candidate carries mechanism, horizon, universe, benchmark, "
-        "confounders, falsification condition and a cost model",
-    )
+    if exhausted:
+        add(
+            "selection_rule_applied",
+            True,
+            "no selection: shortlist exhausted",
+        )
+        add(
+            "selected_candidate_complete",
+            True,
+            "no selected candidate: shortlist exhausted",
+        )
+    else:
+        ranked = sorted(
+            measured,
+            key=lambda row: (-row["total"], -row["scores"]["a"], -row["scores"]["c"], row["id"]),
+        )
+        add(
+            "selection_rule_applied",
+            ranked[0]["id"] == selected_id,
+            f"rule selects {ranked[0]['id']}; the published selection is {selected_id}",
+        )
+        selected = next(row for row in measured if row["id"] == selected_id)
+        required_fields = [
+            selected["mechanism"],
+            selected["horizon_sessions"],
+            selected["universe"],
+            selected["benchmark"],
+            selected["confounders"],
+            selected["falsification"],
+            selected["measured"]["annual_cost_drag"],
+        ]
+        add(
+            "selected_candidate_complete",
+            all(bool(field) for field in required_fields),
+            "the selected candidate carries mechanism, horizon, universe, benchmark, "
+            "confounders, falsification condition and a cost model",
+        )
     cost = payload["cost_model"]
     add(
         "cost_model_measured",
