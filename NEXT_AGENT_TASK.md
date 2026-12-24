@@ -10,7 +10,7 @@
   - `git status --short` clean; `git status --porcelain -- data/ config/` empty.
   - `research/experiments/candidate_shortlist_934.md` Section 2 documents all four candidates as Rejected/Failed and the shortlist as exhausted.
 - State: 496 sessions, last_run 2026-12-23, run_history 496, sha `8071ff2145a6332c81fa9b4a8f6cac4b9a5073aaa3ab9485dca21c9965507ab0`. `data/raw` clean. No `provider_digest_20261224.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261224.md`, no bridge/orchestrator process.
-- Pre-gate verdict (recorded, not re-run): `pre_gate_check.sh` EXIT=0 `PRE-GATE OK`; now 1798137302 (2026-12-24T18:35:02Z) < gate 1798149600 (2026-12-24T22:00:00Z), T-12298s; state sha matches; data/raw clean; `GATE_REACHABLE=0` (T-12298s > controller heartbeat budget 5974s; cutoff 1798143276 = 2026-12-24T20:14:36Z). This session must STOP: no mutating cycle, no bridge, no `--force`, no data/raw edit.
+- Pre-gate verdict (re-run this session, 2026-12-24T18:38:31Z): `pre_gate_check.sh` EXIT=0 `PRE-GATE OK`; now 1798137511 (2026-12-24T18:38:31Z) < gate 1798149600 (2026-12-24T22:00:00Z), T-12089s; state sha 8071ff2145a6332c81fa9b4a8f6cac4b9a5073aaa3ab9485dca21c9965507ab0 matches; data/raw clean; no `provider_digest_20261224.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261224.md` / bridge-orchestrator process. `GATE_REACHABLE=0` (T-12089s > controller heartbeat remaining budget 5765s; cutoff 1798143276 = 2026-12-24T20:14:36Z). This session STOPped with NO mutation: no mutating cycle, no bridge, no `--force`, no data/raw edit.
 
 ## Objective — Execute the post-gate runbook for the 2026-12-24T22:00:00Z gate (or STOP before it)
 
@@ -103,4 +103,5 @@ Source a new mechanism family outside `CLOSED_FAMILIES`, or unblock the pre-regi
 
 - Shortlist task re-verified at HEAD `2526466`: 39 passed, 23 passed, script 17/17 PASS, ruff 31==31 pre-existing (0 new), tree clean, data/config untouched, `candidate_shortlist_934.md` Section 2 exhaustion documented.
 - Pre-gate: EXIT=0 `PRE-GATE OK`, `GATE_REACHABLE=0`, now 1798137302, T-12298s, cutoff 1798143276 (2026-12-24T20:14:36Z), remaining 5974s; state sha `8071ff21…` (496/2026-12-23) unchanged; no digest/handoff/bridge.
+- Pre-gate re-run (this session, 2026-12-24T18:38:31Z): EXIT=0 `PRE-GATE OK`, `GATE_REACHABLE=0`, now 1798137511, T-12089s, cutoff 1798143276 (2026-12-24T20:14:36Z), remaining 5765s; state sha `8071ff21…` (496/2026-12-23) unchanged; no digest/handoff/bridge; STOPped with no mutation.
 - Full fresh verification outputs are recorded in `CORRECTIVE_HANDOFF_CURRENT.md` (2026-12-24T18:45Z addendum).
