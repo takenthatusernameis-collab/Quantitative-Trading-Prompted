@@ -2,6 +2,7 @@
 
 ## Status
 
+- Corrective invocation 517 (2026-12-25T03:16Z): applied and verified a bounded lint correction to `research/candidate_shortlist_934.py` (31 → 0 ruff errors: 23 ISC004 parenthesization, 3 RUF100 noqa removal, 3 RUF046 int-cast removal, 1 F541 f-prefix removal, 1 EXE001 via chmod +x). Tool stdout and both committed artifacts byte-identical; 140 focused tests pass; drift/coverage/reconciliation PASS; ruff clean on tool and src/scripts/tests. Only that file (content + executable mode) is modified; data/config untouched. Next task unchanged: post-gate 497→498 late catch-up at/after 2026-12-25T22:00:00Z (epoch 1798236000).
 - Cycle 934 shortlist-closure task COMPLETE and independently re-verified at HEAD `2526466` (2026-12-24T18:33Z, == origin/main, worktree clean before this task's documentation edits):
   - `python research/candidate_shortlist_934.py` → OVERALL: PASS, 17/17 checks (incl. `shortlist_exhaustion_confirmed`, `selection_rule_applied` → reversal_001, `committed_artifacts_unchanged`), EXIT=0; all four candidates (reversal_001, pairs_001, liquidity_001, leadlag_001) carry committed Rejected/Failed records.
   - `python -m pytest -q tests/test_go_no_go_evaluation.py tests/test_csmomentum_baseline_001.py` → 39 passed (7.56s), EXIT=0.

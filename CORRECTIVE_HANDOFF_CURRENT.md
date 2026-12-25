@@ -2098,3 +2098,36 @@ CORRECTIVE_VERIFICATION=PASS — focused verification succeeded fresh: ruff clea
 - Unresolved blocker (temporal, separate from verification): the mutating post-gate extend cycle (497→498, last_run 2026-12-25, digest `provider_digest_20261225.json`, handoff `CORRECTIVE_HANDOFF_POSTGATE_20261225.md`) requires the gate at 2026-12-25T22:00:00Z (epoch 1798236000), beyond this session's cutoff (2026-12-25T02:09:58Z). `pre_gate_check.sh` → `GATE_REACHABLE=0`. No digest/handoff yet (expected before the gate).
 - Next distinct investigation: at/after 2026-12-25T22:00:00Z, follow NEXT_AGENT_TASK.md Step 0 plus the Scheduling/bridge rule with GATE_EPOCH=1798236000 and the CURRENT state sha (derived canonically via `sha256sum data/processed/paper_trading_state.yaml | awk '{print $1}'`); bootstrap `/tmp/kilo-venv` (ephemeral). If `GATE_REACHABLE=1` and no bridge/cycle, launch exactly ONE detached `post_gate_orchestrator.sh --wait-until-gate` via `background_process`; if the session starts after the gate with no digest/handoff and state 497/12-24, run Step 1 exactly once (late catch-up). Acceptance if a clean cycle runs: extend 1 → 498 / one state write / last_run 2026-12-25 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-25 7 assets schema_version=1; handoff OK full cycle; drift 498; coverage attested>=3 PASS; reconciliation PASS; ruff clean; `data/raw` clean; focused suite green; if `sessions extended: 0`, record no-op/blocked and do NOT force. Then regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update the task to the next gate.
 - Verdict: CORRECTIVE_VERIFICATION=PASS — focused verification succeeded fresh (pre_gate EXIT=0 with gate correctly unreachable; tree clean; state sha unchanged; data/raw clean; no bridge). The mutating cycle remains blocked only by the hard clock gate; no repository defect was found. No safe code/state correction is supported before 22:00Z.
+
+## Corrective invocation 517 — durable lint correction (2026-12-25T03:16Z)
+
+### Why this is materially different from 516
+516 only re-verified the temporally-blocked gate and emitted PASS with no durable change. This invocation made a bounded, evidence-backed code correction: the 31 ruff defects in the committed Cycle 934 shortlist tool `research/candidate_shortlist_934.py`, whose clean lint is an explicit post-gate acceptance item. No research pre-registration, gate, cost model, promotion gate, test, data, config, or workflow was touched.
+
+### Changes (only file modified)
+- `research/candidate_shortlist_934.py`: removed 3 unnecessary `int()` casts (RUF046), removed 3 unused `# noqa: E402` comments (RUF100), removed 1 f-prefix with no placeholder (F541), parenthesized 23 implicit string concatenations in list literals (ISC004). Purely syntactic; no runtime semantics changed (verified byte-identical stdout and artifacts).
+- `chmod +x research/candidate_shortlist_934.py` (fixes EXE001 shebang-without-exec-bit; matches the shebang and direct `--no-report` use).
+- Content: 53 insertions / 53 deletions; mode 100644 → 100755. No other file changed.
+
+### Verification (exact commands and outputs, fresh this invocation)
+1. Baseline: `/tmp/kilo-venv/bin/ruff check research/candidate_shortlist_934.py` → "Found 31 errors" (23 ISC004, 3 RUF100, 3 RUF046, 1 F541, 1 EXE001), exit 1.
+2. `/tmp/kilo-venv/bin/ruff check research/candidate_shortlist_934.py --fix --unsafe-fixes` → "Found 31 errors (30 fixed, 1 remaining)"; the remaining EXE001 was fixed by `chmod +x`.
+3. `/tmp/kilo-venv/bin/ruff check research/candidate_shortlist_934.py` → "All checks passed!", exit 0.
+4. `/tmp/kilo-venv/bin/ruff check src scripts tests` → "All checks passed!", exit 0.
+5. `/tmp/kilo-venv/bin/python research/candidate_shortlist_934.py --no-report` → exit 0; stdout byte-identical to the pre-change run (sha256 `a730c52ab14b203239181e91806887ca41704dfaa897f39f018a0f589fe6edf1` before and after).
+6. `/tmp/kilo-venv/bin/python research/candidate_shortlist_934.py` (default, writes its own two artifacts) → exit 0, "OVERALL: PASS", "SELECTED|reversal_001"; committed artifact hashes unchanged: experiments `c114f231c3c5405fce08709287e043216b189417384fff55310476fc415d55e0`, reports `356f05cd8ce6ac17c58e24e96666f083004da6a36a2455a58c16db21344d72a9`.
+7. `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_go_no_go_evaluation.py tests/test_csmomentum_baseline_001.py` → "140 passed in 32.46s", exit 0.
+8. `research/drift_invariant_check.py` → "SUMMARY sessions=497 regime_transitions=10 high_turnover_sessions=10 threshold=0.5", exit 0.
+9. `research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → "OVERALL: PASS" (attested=31), exit 0.
+10. `research/paper_trading_artifact_reconciliation_audit.py` → "OVERALL: PASS" (attested=0), exit 0.
+11. `git status --short` → only `M research/candidate_shortlist_934.py` (content + mode). `data/` and `config/` untouched; no report/experiment artifact changed; `git diff --stat` shows only that one file.
+
+### Durability
+The change is confined to one committed research tool file plus its executable bit. It does not alter any pre-registered hypothesis, cost model, gate, promotion threshold, test, data, or config. The tool still renders byte-identical committed artifacts and still passes its determinism and committed-artifact reproducibility guards. The controller checkpoints this change (repo convention: workers do not commit).
+
+### Unresolved blockers (temporal, unchanged)
+1. Post-gate extend 497→498 for 2026-12-25 requires gate epoch 1798236000 (2026-12-25T22:00:00Z), ~19h away; the pre-gate contract STOPs with no mutation. The late catch-up remains the gated next step.
+2. 3 pre-existing ruff errors remain in `research/go_no_go_evaluation.py` (UP035, PERF402, BLE001), untouched and out of scope under the documented "no new lint errors" acceptance.
+
+### Next distinct investigation
+At/after 2026-12-25T22:00:00Z: run Step 0; if no digest/handoff and state is 497/2026-12-24, run exactly one late catch-up (`GATE_EPOCH=1798236000 STATE_SHA256=<sha> scripts/post_gate_orchestrator.sh`), then verify 497→498 / one write / last_run 2026-12-25 / run_history 498, idempotent 0/0, digest session=2026-12-25, handoff OK full cycle, drift 498, coverage/reconciliation PASS, ruff clean, data/raw clean, focused pytest green; do not force or re-run a successful cycle.

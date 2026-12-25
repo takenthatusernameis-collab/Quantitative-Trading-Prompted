@@ -76,15 +76,15 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.data_cost_inventory_002 import (  # noqa: E402
+from research.data_cost_inventory_002 import (
     fingerprint,
     tracked_artifact_hashes,
 )
-from research.futures_roll_visibility import (  # noqa: E402
+from research.futures_roll_visibility import (
     detect_roll_events,
     volume_ratio,
 )
-from src.backtest.engine import get_cost_params, get_risk_free_rate  # noqa: E402
+from src.backtest.engine import get_cost_params, get_risk_free_rate
 
 CYCLE = "934"
 
@@ -181,25 +181,25 @@ CANDIDATES: list[dict[str, Any]] = [
         "missing_execution_input": None,
         "multi_bet": False,
         "confounders": [
-            "Momentum-crash risk: the book is long the laggards, so a sharp "
-            "rally in the recent winners is a direct loss.",
-            "The nine ETFs are all US equity sectors: the rule is a short-beta "
+            ("Momentum-crash risk: the book is long the laggards, so a sharp "
+            "rally in the recent winners is a direct loss."),
+            ("The nine ETFs are all US equity sectors: the rule is a short-beta "
             "tilt against the 1/N benchmark in a risk-on market, so the "
             "benchmark-relative result, not the absolute return, is the "
-            "relevant statistic.",
-            "The sector panel ends 2026-10-08, eight sessions behind the rest "
-            "of the committed cache.",
-            "Constituent-level (GICS) membership history is not in the "
+            "relevant statistic."),
+            ("The sector panel ends 2026-10-08, eight sessions behind the rest "
+            "of the committed cache."),
+            ("Constituent-level (GICS) membership history is not in the "
             "repository: the sector ETFs' underlying composition changed over "
-            "the sample and cannot be reconstructed.",
-            "ETF expense ratios are embedded in the observed (adjusted) prices "
-            "and are not modelled separately.",
-            "The turnover estimate of one book rotation per rebalance follows "
+            "the sample and cannot be reconstructed."),
+            ("ETF expense ratios are embedded in the observed (adjusted) prices "
+            "and are not modelled separately."),
+            ("The turnover estimate of one book rotation per rebalance follows "
             "the repository's committed cost-screen convention; for a rule that "
             "rotates part of the book the convention is a proxy, not an "
             "upper bound, and the evaluation cycle must measure the realized "
             "turnover rather than assume it (see the Cycle 935 correction "
-            "below).",
+            "below)."),
         ],
         "falsification": (
             "Falsified if ANY of: (i) the walk-forward mean OOS Sharpe (net, "
@@ -260,16 +260,16 @@ CANDIDATES: list[dict[str, Any]] = [
         ),
         "multi_bet": True,
         "confounders": [
-            "Short-sale constraints and recall risk are not modelled: the "
-            "repository has no borrow cost at all.",
-            "Pair-selection multiplicity: six pairs are pre-registered, and "
+            ("Short-sale constraints and recall risk are not modelled: the "
+            "repository has no borrow cost at all."),
+            ("Pair-selection multiplicity: six pairs are pre-registered, and "
             "the spread correlations are high, so the six bets are far from "
-            "independent.",
-            "Structural breaks in the long-run relationship (a pair that stops "
-            "being cointegrated) turn a convergence trade into a value trap.",
-            "The market-neutral construction must be funded and pays the "
+            "independent."),
+            ("Structural breaks in the long-run relationship (a pair that stops "
+            "being cointegrated) turn a convergence trade into a value trap."),
+            ("The market-neutral construction must be funded and pays the "
             "repository's 2% risk-free rate, which the canonical Sharpe "
-            "convention does not net.",
+            "convention does not net."),
         ],
         "falsification": (
             "Falsified if ANY of: (i) the walk-forward mean OOS Sharpe < 0.9; "
@@ -323,15 +323,15 @@ CANDIDATES: list[dict[str, Any]] = [
         "missing_execution_input": None,
         "multi_bet": False,
         "confounders": [
-            "The Amihud score is dominated by the volume denominator, so the "
+            ("The Amihud score is dominated by the volume denominator, so the "
             "ranking partly re-ranks the volume of the ETF wrappers, not the "
-            "liquidity of the underlying sector.",
-            "Volume-based scores are sensitive to the volume spike that follows "
-            "a large price move, which mechanically inverts the signal.",
-            "ETF volume is venue-fragmented and the cached volume is a "
-            "consolidated daily figure.",
-            "Sector ETF expense ratios and index-tracking differences are "
-            "embedded in the observed prices.",
+            "liquidity of the underlying sector."),
+            ("Volume-based scores are sensitive to the volume spike that follows "
+            "a large price move, which mechanically inverts the signal."),
+            ("ETF volume is venue-fragmented and the cached volume is a "
+            "consolidated daily figure."),
+            ("Sector ETF expense ratios and index-tracking differences are "
+            "embedded in the observed prices."),
         ],
         "falsification": (
             "Falsified if ANY of: (i) the walk-forward mean OOS Sharpe < 0.9; "
@@ -395,26 +395,26 @@ CANDIDATES: list[dict[str, Any]] = [
         ),
         "multi_bet": True,
         "confounders": [
-            "The cached front-month futures series is a continuous series whose "
+            ("The cached front-month futures series is a continuous series whose "
             "roll price is unobservable: the return series is contaminated at "
             "every roll event, so roll windows must be excluded, which removes "
-            "part of the sample.",
-            "The committed roll detector classifies a session using up to eight "
+            "part of the sample."),
+            ("The committed roll detector classifies a session using up to eight "
             "forward sessions and four subsequent volume ratios, so the roll "
             "dates are an EX-POST detection: they can be used to clean a "
             "backtest but are not a tradable point-in-time signal, and any "
-            "live rule would have to detect the roll with the same lag.",
-            "CL-F carries a non-positive close inside the sample (the front "
+            "live rule would have to detect the roll with the same lag."),
+            ("CL-F carries a non-positive close inside the sample (the front "
             "month went negative in 2020), which breaks any return computation "
-            "that spans it.",
-            "The futures and the ETF legs have different trading calendars, so "
+            "that spans it."),
+            ("The futures and the ETF legs have different trading calendars, so "
             "the paired panel is only complete on the sessions both markets "
-            "opened.",
-            "The daily bar cannot establish the intraday ordering between the "
+            "opened."),
+            ("The daily bar cannot establish the intraday ordering between the "
             "futures settlement and the ETF close, so the 'lead' is only "
-            "testable in its weaker next-session form.",
-            "The four futures are four different factor exposures (oil, gas, "
-            "gold, rates), so the five pairs are not independent bets.",
+            "testable in its weaker next-session form."),
+            ("The four futures are four different factor exposures (oil, gas, "
+            "gold, rates), so the five pairs are not independent bets."),
         ],
         "falsification": (
             "Falsified if ANY of: (i) the walk-forward mean OOS Sharpe < 0.9; "
@@ -653,7 +653,7 @@ def symbol_facts(symbol: str) -> dict[str, Any]:
     dollar_volume = (close * volume).replace([np.inf, -np.inf], np.nan).dropna()
     return {
         "symbol": symbol,
-        "rows": int(len(frame)),
+        "rows": len(frame),
         "first": str(frame.index.min().date()),
         "last": str(frame.index.max().date()),
         "missing_close": int(close.isna().sum()),
@@ -744,7 +744,7 @@ def roll_event_counts(symbols: list[str]) -> dict[str, int]:
         frame = load_symbol(symbol)
         ratio = volume_ratio(frame["Volume"].astype(float))
         events = detect_roll_events(ratio)
-        out[symbol] = int(len(events))
+        out[symbol] = len(events)
     return out
 
 
@@ -962,7 +962,7 @@ def measure_candidate(candidate: dict[str, Any], cost_per_unit: float,
     gross_prior = int(candidate["gross_prior"])
     cost_score = min(hurdle, gross_prior)
 
-    sessions = int(len(close))
+    sessions = len(close)
     observations = max(1, sessions // horizon)
 
     if candidate["multi_bet"]:
@@ -1161,9 +1161,9 @@ def _score_table(rows: list[dict[str, Any]]) -> str:
 
 def _measured_table(measured: list[dict[str, Any]]) -> str:
     lines = [
-        "| Candidate | Sessions | Window | Turnover (units/yr) | Drag @3 bp/unit | "
+        ("| Candidate | Sessions | Window | Turnover (units/yr) | Drag @3 bp/unit | "
         "Measured gross scale | Required capture | Hurdle | Observations | "
-        "Effective independent bets | Median instrument $volume |",
+        "Effective independent bets | Median instrument $volume |"),
         "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for row in measured:
@@ -1202,15 +1202,15 @@ def _candidate_block(row: dict[str, Any]) -> str:
         f"- **Mechanism**: {row['mechanism']}",
         f"- **Universe**: {', '.join(row['universe'])}",
         f"- **Data files**: {', '.join(f'`{p}`' for p in row['data_files'])}",
-        f"- **Holding horizon**: {row['horizon_sessions']} sessions "
-        f"(rebalanced {row['rebalances_per_year']} times per year)",
+        (f"- **Holding horizon**: {row['horizon_sessions']} sessions "
+        f"(rebalanced {row['rebalances_per_year']} times per year)"),
         f"- **Baseline rule**: {row['baseline_rule']}",
         f"- **Benchmark**: {row['benchmark']}",
-        f"- **Cost model**: {row['measured']['annual_cost_drag']:.4%}/yr "
+        (f"- **Cost model**: {row['measured']['annual_cost_drag']:.4%}/yr "
         f"({row['measured']['turnover_units_per_year']:.2f} units of turnover at "
         f"3 bp/unit); friction components absent from the repository's cost model: "
-        f"{row['missing_execution_input'] or 'none'}",
-        f"- **Known confounders**: " + " ".join(f"({i + 1}) {c}" for i, c in enumerate(row["confounders"])),
+        f"{row['missing_execution_input'] or 'none'}"),
+        "- **Known confounders**: " + " ".join(f"({i + 1}) {c}" for i, c in enumerate(row["confounders"])),
         f"- **Falsification condition**: {row['falsification']}",
         "",
         "| Dimension | Score | Basis (measured where measurable) |",
