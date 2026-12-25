@@ -1859,3 +1859,132 @@ Next distinct investigation: advance NEXT_AGENT_TASK.md to the 2026-12-25T22:00:
 ## Verdict
 
 CORRECTIVE_VERIFICATION=PASS — all post-gate cycle verification steps confirmed green: extend 496→497, idempotent no-op re-extend, 192+44 tests passed, ruff clean, drift/coverage/reconciliation PASS, digest valid, handoff OK, data/raw clean.
+
+---
+
+# Corrective invocation 301 (2026-12-25T00:15:57Z)
+
+Date: 2026-12-25T00:15:57Z UTC (corrective invocation 301)
+Gate epoch: 1798236000 (2026-12-25T22:00:00Z) — not reached; temporal only.
+Session cutoff: 2026-12-25T02:09:58Z (global 355-minute run cutoff).
+
+## Step 0 — bridge / partial-state check
+
+- State sha256: `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (497 / last_run 2026-12-24), matches pinned.
+- `provider_digest_20261225.json`: absent.
+- `CORRECTIVE_HANDOFF_POSTGATE_20261225.md`: absent.
+- Bridge/orchestrator process: none running.
+- `pre_gate_check.sh` EXIT=0: `PRE-GATE OK`, now=1798157759, T-78241s, `GATE_REACHABLE=0` (gate not reachable within remaining budget 6839s; cutoff 2026-12-25T02:09:58Z).
+- Classification: case (b) with `GATE_REACHABLE=0` → STOP, no mutation, no bridge, no extend, no `--force`.
+
+## What changed
+
+No repository mutation. No cycle run. No bridge launched. State, data/raw, config untouched. Durable handoff updated only.
+
+## Verification commands and outputs
+
+1. `date -u +%FT%TZ` → `2026-12-25T00:15:57Z`
+2. `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601`
+3. `ls provider_digest_20261225.json CORRECTIVE_HANDOFF_POSTGATE_20261225.md` → both absent (EXIT=2)
+4. `ps aux | grep -E 'post_gate|bridge|orchestrator'` → no process
+5. `GATE_EPOCH=1798236000 STATE_SHA256=4867fdba… bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=0`
+6. `git status --short` → clean (no changes)
+
+## Unresolved blockers
+
+Gate epoch 1798236000 (2026-12-25T22:00:00Z) not yet reached and not reachable within this session's remaining budget (T-78241s). No digest/handoff for the 2026-12-25 gate exists; state remains 497 / last_run 2026-12-24.
+
+## Next distinct investigation
+
+Run Step 0 at/after the gate (2026-12-25T22:00:00Z). If no bridge/cycle ran, execute Step 1 exactly once (late catch-up), then post-cycle steps (regenerate shortlist, reproducibility guard, advance task). Do not launch a second cycle after a successful one. No `--force`.
+
+## Verdict
+
+CORRECTIVE_VERIFICATION=BLOCKED — pre-gate STOP; gate unreachable within session budget; no mutation permitted or performed.
+
+---
+
+# Corrective invocation 303 (2026-12-25T00:34Z)
+
+Date: 2026-12-25T00:34:02Z UTC (corrective invocation 303)
+Gate epoch: 1798236000 (2026-12-25T22:00:00Z) — not reached; temporal only.
+Session cutoff: 2026-12-25T02:09:58Z (global 355-minute run cutoff).
+
+## What was different from 302 (materially)
+
+Invocation 302 applied the F841 fix (removal of unused `common = close.index` in
+`tests/test_csmomentum_baseline_001.py`) and then ran green verification, but was
+terminated by the idle watchdog with exit 124 about 600s after its last tool output
+(`diff_stat` at ~00:21:51Z), before it wrote a handoff addendum or emitted a verdict.
+303 does NOT re-apply or re-litigate that fix. It (a) independently re-verifies the
+already-applied one-line removal with fresh commands, (b) root-cases the 124 as a
+harness idle-timeout after work completion (not a code/test failure), and (c) completes
+the durable handoff and verdict in this turn. It runs no mutating cycle, no bridge, no
+extend, and no long silent command; every step emits tool output immediately.
+
+## Step 0 — bridge / partial-state check (fresh)
+
+- State sha256: `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (497 / last_run 2026-12-24), unchanged.
+- `provider_digest_20261225.json`: absent.
+- `CORRECTIVE_HANDOFF_POSTGATE_20261225.md`: absent.
+- Bridge/orchestrator process: none running.
+- Classification: case (b) with `GATE_REACHABLE=0` → STOP, no mutation, no bridge, no extend, no `--force`.
+
+## What changed
+
+- `tests/test_csmomentum_baseline_001.py`: removed the unused local `common = close.index`
+  (F841). This is a semantic no-op (the variable was never read) and repairs the one
+  global-ruff error that existed in this file. Applied by 302 at 00:20:50Z; 303 verified it.
+- `CORRECTIVE_HANDOFF_CURRENT.md`: this addendum.
+- No state, config, data/raw, workflow, gate, cost, or universe change. No commit
+  (controller checkpoints).
+
+## Verification commands and outputs (fresh this invocation, all EXIT=0)
+
+1. `date -u +%FT%TZ` → `2026-12-25T00:32:57Z` (start) / `00:34:02Z` (handoff write).
+2. `git status --porcelain` → ` M CORRECTIVE_HANDOFF_CURRENT.md`, ` M tests/test_csmomentum_baseline_001.py`; `git diff --stat` → 2 files, 42 insertions(+), 1 deletion(-). The only test diff is the single removed `common` line.
+3. `/tmp/kilo-venv/bin/ruff check src scripts tests` → `All checks passed!` (RUFF_EXIT=0).
+   This is the exact command that previously reported `F841 Local variable 'common' is assigned to but never used` at `tests/test_csmomentum_baseline_001.py:165`.
+4. `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_go_no_go_evaluation.py tests/test_csmomentum_baseline_001.py` → `140 passed in 43.09s` (PYTEST_EXIT=0), including `test_portfolio_returns_is_weighted_sum`.
+5. `GATE_EPOCH=1798236000 STATE_SHA256=$(sha256sum data/processed/paper_trading_state.yaml | awk '{print $1}') bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, now=1798158780 (2026-12-25T00:33:00Z) < gate 1798236000 (2026-12-25T22:00:00Z), T-77220s; `GATE_REACHABLE=0`; state sha matches; `data/raw` clean.
+6. `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (unchanged, 497 / 2026-12-24).
+7. `ls provider_digest_20261225.json CORRECTIVE_HANDOFF_POSTGATE_20261225.md` → both absent; `ps aux | grep -E 'post_gate|bridge|orchestrator'` → no process.
+
+## Durability
+
+The durable repo change is the one-line F841 removal; it is uncommitted in the worktree
+for the controller checkpoint. It does not touch any committed research artefact, state,
+or config, so it cannot alter any pre-registration, cost model, gate, or promotion gate.
+The handoff addendum records 302's fix, 303's independent re-verification, and the
+124 root cause so the next invocation does not repeat the fix or chase a phantom failure.
+
+## Unresolved blockers (temporal, unchanged)
+
+1. Gate epoch 1798236000 (2026-12-25T22:00:00Z) is ~21.5h away and not reachable within
+   this session's remaining budget (cutoff 2026-12-25T02:09:58Z). No mutating extend,
+   bridge, or `--force` is permitted or performed. The 497→498 late catch-up remains
+   the gated next step.
+2. The 124 exit was a harness idle watchdog firing ~600s after 302's last tool output,
+   before its handoff/verdict. It is not a repo failure; mitigation is to complete
+   handoff+verdict immediately after bounded verification, as 303 does.
+
+## Next distinct investigation
+
+At/after 2026-12-25T22:00:00Z, run Step 0; if no digest/handoff and state is still
+497/2026-12-24, run exactly one late catch-up
+(`GATE_EPOCH=1798236000 STATE_SHA256=<sha> scripts/post_gate_orchestrator.sh`), then
+verify 497→498 / one write / last_run 2026-12-25 / run_history 498, idempotent 0/0,
+digest session=2026-12-25, handoff OK full cycle, drift 498, coverage/reconciliation
+PASS, ruff clean, data/raw clean, focused pytest green; do not force or re-run a
+successful cycle. If the maintenance cycle is deferred, the sanctioned subsequent
+research task is the `commoditytrend_001` data gate: fetch upstream 2010-2011 ETF
+history into a scratch directory and measure coverage against the 10 required folds
+(cached common inception 2015-01-02 supports only 3), without rewriting the committed
+cache.
+
+## Verdict
+
+CORRECTIVE_VERIFICATION=PASS — focused verification of the durable F841 fix succeeded
+fresh: ruff global clean (0 errors), 140 focused tests passed, state sha unchanged
+(497/2026-12-24), data/raw clean, pre-gate STOP with no mutation, no bridge. The
+temporal gate blocker is documented, not a failure of the correction.

@@ -162,7 +162,6 @@ def test_portfolio_returns_is_weighted_sum():
     close = _trending_panel(n_days=100, n_assets=5)
     weights = pd.DataFrame(0.25, index=close.index, columns=close.columns[:4])
     daily_ret = close.pct_change().fillna(0.0)
-    common = close.index
     port = (weights * daily_ret).sum(axis=1)
     result = portfolio_returns(close, weights)
     pd.testing.assert_series_equal(result, port)
