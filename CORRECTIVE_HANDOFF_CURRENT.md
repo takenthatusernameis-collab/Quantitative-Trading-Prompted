@@ -1988,3 +1988,89 @@ CORRECTIVE_VERIFICATION=PASS — focused verification of the durable F841 fix su
 fresh: ruff global clean (0 errors), 140 focused tests passed, state sha unchanged
 (497/2026-12-24), data/raw clean, pre-gate STOP with no mutation, no bridge. The
 temporal gate blocker is documented, not a failure of the correction.
+
+---
+
+# Corrective invocation 304 (2026-12-25T00:36Z)
+
+Date: 2026-12-25T00:36:26Z UTC (corrective invocation 304)
+Gate epoch: 1798236000 (2026-12-25T22:00:00Z) — not reached; temporal only.
+Session cutoff: 2026-12-25T02:09:58Z (global 355-minute run cutoff).
+
+## What was different from 303 (materially)
+
+303 completed its verification and handoff; the controller checkpointed it as HEAD
+`02ac146` (2026-12-25T00:34:21Z): the one-line F841 removal in
+`tests/test_csmomentum_baseline_001.py` plus the 303 addendum. 304 does NOT
+re-apply or re-litigate that fix. It (a) independently re-verifies the committed
+tree at `02ac146` with fresh commands, (b) re-runs the pre-gate cheap path, and
+(c) records the durable handoff and verdict. It runs no mutating cycle, no bridge,
+no extend, and no long silent command; every step emits tool output immediately.
+
+## Step 0 — bridge / partial-state check (fresh)
+
+- State sha256: `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (497 / last_run 2026-12-24), unchanged.
+- `provider_digest_20261225.json`: absent.
+- `CORRECTIVE_HANDOFF_POSTGATE_20261225.md`: absent.
+- Bridge/orchestrator process: none running.
+- `pre_gate_check.sh` EXIT=0: `PRE-GATE OK`, now=1798158986 (2026-12-25T00:36:27Z) < gate 1798236000 (2026-12-25T22:00:00Z), T-77014s, `GATE_REACHABLE=0` (remaining budget 5612s; cutoff 2026-12-25T02:09:58Z); state sha matches; `data/raw` clean.
+- Classification: case (b) with `GATE_REACHABLE=0` → STOP, no mutation, no bridge, no extend, no `--force`.
+
+## What changed
+
+- `CORRECTIVE_HANDOFF_CURRENT.md`: this addendum.
+- `NEXT_AGENT_TASK.md`: status block updated with the 303/304 committed-baseline evidence and the gated next step.
+- No source/code/test/state/config/data/workflow/gate/cost/universe change. No commit
+  (controller checkpoints).
+
+## Verification commands and outputs (fresh this invocation)
+
+1. `git status --short` → clean at start (before this entry's doc edits); HEAD `02ac146`.
+2. `/tmp/kilo-venv/bin/ruff check src scripts tests` → `All checks passed!` (RUFF_EXIT=0).
+3. `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_go_no_go_evaluation.py tests/test_csmomentum_baseline_001.py` → `140 passed in 43.27s` (PYTEST_EXIT=0).
+4. `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` → all OK,
+   `SUMMARY sessions=497 regime_transitions=10 high_turnover_sessions=10 threshold=0.5` (DRIFT_EXIT=0).
+5. `/tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → `SUMMARY sessions=497 covered=466 unverified=31 attested=31 ...` `OVERALL: PASS` (COVERAGE_EXIT=0).
+6. `/tmp/kilo-venv/bin/python research/paper_trading_artifact_reconciliation_audit.py` → `SUMMARY sessions=497 attested=0 unattested=0 window=2025-01-02..2026-12-24` `OVERALL: PASS` (RECON_EXIT=0).
+7. `git status --porcelain -- data/ config/` → empty (data/config untouched);
+   `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba…` unchanged (497/2026-12-24);
+   `ls provider_digest_20261225.json CORRECTIVE_HANDOFF_POSTGATE_20261225.md` → both absent;
+   `ps aux | grep -E 'post_gate|bridge|orchestrator'` → no process.
+8. `GATE_EPOCH=1798236000 STATE_SHA256=$(sha256sum data/processed/paper_trading_state.yaml | awk '{print $1}') bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=0`.
+
+## Durability
+
+The only durable repo changes are this handoff addendum and the status-block update
+in `NEXT_AGENT_TASK.md`; both are documentation. Neither touches any committed
+research artefact, state, config, cost model, gate, or promotion gate. The committed
+F841 fix (`02ac146`) is verified clean and is not re-applied. No commit
+(controller checkpoints).
+
+## Unresolved blockers (temporal, unchanged)
+
+1. Gate epoch 1798236000 (2026-12-25T22:00:00Z) is ~21.4h away and not reachable within
+   this session's remaining budget (cutoff 2026-12-25T02:09:58Z). No mutating extend,
+   bridge, or `--force` is permitted or performed. The 497→498 late catch-up remains
+   the gated next step.
+2. No further blocker: the committed baseline is green and the pre-gate verdict is stable.
+
+## Next distinct investigation
+
+At/after 2026-12-25T22:00:00Z, run Step 0; if no digest/handoff and state is still
+497/2026-12-24, run exactly one late catch-up
+(`GATE_EPOCH=1798236000 STATE_SHA256=<sha> scripts/post_gate_orchestrator.sh`), then
+verify 497→498 / one write / last_run 2026-12-25 / run_history 498, idempotent 0/0,
+digest session=2026-12-25, handoff OK full cycle, drift 498, coverage/reconciliation
+PASS, ruff clean, data/raw clean, focused pytest green; do not force or re-run a
+successful cycle. If the maintenance cycle is deferred, the sanctioned subsequent
+research task is the `commoditytrend_001` data gate: fetch upstream 2010-2011 ETF
+history into a scratch directory and measure coverage against the 10 required folds
+(cached common inception 2015-01-02 supports only 3), without rewriting the committed
+cache.
+
+## Verdict
+
+CORRECTIVE_VERIFICATION=PASS — committed baseline `02ac146` re-verified fresh:
+ruff clean, 140 focused tests passed, drift/coverage/reconciliation PASS, state sha
+unchanged (497/2026-12-24), data/config clean, pre-gate STOP with no mutation, no
+bridge. The temporal gate blocker is documented, not a failure of the correction.
