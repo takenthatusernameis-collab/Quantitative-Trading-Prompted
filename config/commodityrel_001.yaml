@@ -1,0 +1,178 @@
+# Frozen pre-registered configuration for `commodityrel_001` (gold vs broad commodities relative value).
+
+# Pre-registered (Cycle 952) by the evidence-based market-opportunity search's
+# feasible-family continuation: the commodity relative-value family is not in
+# CLOSED_FAMILIES and passed the Cycle 951 feasibility screen with a positive
+# net benchmark-relative excess (+1.264097 %/yr) but a net Sharpe below 0.9
+# (0.296158), so it remains an exploratory signal pending a pre-registered
+# out-of-sample test. This config freezes the rule BEFORE any evaluation
+# executes: no gate, threshold, decision mapping, universe, cost model,
+# Sharpe convention, parameter, or drift flag is changed after a result is
+# known. Code revision at freeze: current working tree.
+#
+# The Cycle 951 screen's data gate PASSed on the committed cache
+# (common inception 2006-02-06, 5201 common sessions vs the 4536 business days
+# required for 15 frozen-design folds, deadline 2011-10-20), so the data gate
+# here is satisfied and an evaluation may run.
+
+candidate_id: "commodityrel_001"
+
+universe:
+  - "GLD"   # gold (long history, 2004-11-18 -> 2026-11-10)
+  - "DBC"   # broad commodity index (2006-02-06 -> 2026-10-08)
+  # Two non-redundant exposures: a precious metal and a broad commodity
+  # index. The universe is fixed at two assets; no third instrument is
+  # added post-result.
+
+#: The family is long-only cross-asset relative value. It is distinct from
+#: every closed line in CLOSED_FAMILIES: not short-leg market-neutral pairs
+#: (pairs_001), not absolute time-series momentum (commoditytrend_001),
+#: not cross-sectional momentum ranking (csmomentum_001/sector rotation),
+#: not risk parity (no vol target), not calendar/rebalancing (month-end is
+#: the neutral execution convention, not the mechanism), not overnight,
+#: not macro-regime overlay, not crypto funding carry, not microcap momentum.
+#: Disclosed overlap: both instruments sit inside the rejected csmomentum_001
+#: 18-ETF book, and DBC's embedded roll yield is not measurable from the cache.
+
+signal:
+  type: "relative_value_trailing_return"
+  lookback_sessions: 252      # trailing 252-session total return
+  skip_sessions: 21           # skip the most recent 21 sessions
+  # signal(t) = Close[t-21] / Close[t-252] - 1, formed at each month-end t;
+  # hold the instrument with the HIGHER signal (pairwise relative, no ranking
+  # beyond the two assets, no cross-section).
+  comparison: "higher_signal_wins"
+  construction: "100% in the relative winner, 0% in the other"
+  direction: "long_only"
+  rebalance_freq: "monthly"
+  rebalance_schedule: "month_end"   # last session of each calendar month
+  signal_lag_sessions: 1            # weights formed at t are effective at t+1
+  always_invested_after_warmup: true   # no cash leg; the book holds one asset
+  benchmark: "50/50 buy-and-hold of GLD and DBC over the same performance window"
+
+portfolio:
+  equal_weight_across_held: false
+  weight_per_held_asset: "1.0"   # 100% in the held winner
+  cash_weight_when_none_held: 0.0  # not applicable (always invested)
+  gross_exposure_max: 1.0        # long-only; no leverage, no short leg,
+                                 # no borrow, no margin
+
+risk_overlay:
+  none: true   # no volatility target, no drawdown control, no trend filter,
+               # no regime gate; the rule is the signal and nothing else
+
+cost_model:
+  # The repository's committed model, read from src/backtest/engine.py:
+  # 1.0 bp commission + 2.0 bp slippage per unit of weight change.
+  commission_bps: 1.0
+  slippage_bps: 2.0
+  total_round_trip_bps: 3.0     # per unit of weight change
+  risk_free_rate_annual: 0.02   # src/backtest/engine.py::get_risk_free_rate
+  # Components NOT in the committed model and NOT measurable from the cache:
+  #   borrow        : not applicable (long-only, no short leg)
+  #   margin        : not applicable (no leverage, no futures)
+  #   quoted spread : no spread data in cache. BLOCKED.
+  #   market impact : not modelled, not measurable. BLOCKED.
+  #   latency       : not modelled; signal is monthly close-to-close.
+  #   roll          : DBC holds an embedded, time-varying roll yield not
+  #                   observable from the cache. BLOCKED; disclosed as a
+  #                   confound. The benchmark holds the same instruments so
+  #                   the comparison absorbs the average roll term.
+  #   embedded fees : fund expense ratios not in the cache; published band
+  #                   0.40-0.85 %/yr, reported beside the primary figure.
+  declared_prior_not_measured:
+    - "quoted bid-ask spread (no spread data in the cache)"
+    - "market impact (not modelled, not measurable)"
+    - "latency (not modelled)"
+    - "embedded roll yield of DBC (not observable)"
+    - "embedded fund expense ratios (0.40-0.85 %/yr band, published, not in the cache)"
+
+execution:
+  price_field: "Close"
+  timezone: "UTC"
+  trading_hours: "session"
+  annualization: 252
+
+# ----------------------------------------------------------------------
+# DATA GATE (pre-registered; satisfied by the committed cache)
+# ----------------------------------------------------------------------
+# The frozen walk-forward design (10y train / 12m test / 6m step, 21-day
+# purge and embargo) needs 2520 + 252 + (folds-1)*126 business days for
+# `folds` folds. Fifteen folds needs 4,536 business days, i.e. a common
+# inception on or before 2011-10-20.
+data_gate:
+  min_folds: 15
+  min_business_days: 4536
+  common_inception_must_be_on_or_before: "2011-10-20"
+  measured_common_inception: "2006-02-06"
+  measured_business_days: 5201
+  status_at_freeze: "PASS"
+  evidence_for_the_gate_being_satisfied:
+    - "Committed cache files: data/raw/GLD.parquet (5529 rows, 2004-11-18 -> 2026-11-10)"
+    - "data/raw/DBC.parquet (5201 rows, 2006-02-06 -> 2026-10-08)"
+    - "Common panel: 5201 sessions, 2006-02-06 -> 2026-10-08 (inner join, UTC)"
+    - "0 NaN closes, 0 duplicate timestamps, 0 non-positive closes"
+
+history_start: "2006-02-06"
+history_end: "2026-10-08"
+seed: 42   # engine and bootstrap are deterministic
+
+# Data integrity measured at freeze time (cache-only, no fetch):
+#   GLD 5529 rows 2004-11-18 -> 2026-11-10; DBC 5201 rows 2006-02-06 ->
+#   2026-10-08. Common panel 2006-02-06 -> 2026-10-08. 0 NaN closes,
+#   0 duplicate timestamps, 0 non-positive closes.
+data:
+  source: "committed_cache"
+  cached: true
+  fetch_new: false
+  frequency: "daily"
+  common_start: "2006-02-06"
+  common_end: "2026-10-08"
+  close_completeness: 1.0
+
+# Pre-registered evaluation metadata
+evaluation:
+  walk_forward:
+    train_years: 10
+    test_months: 12
+    step_months: 6
+    purge_days: 21
+    embargo_days: 21
+  promotion_gates:
+    wf_mean_oos_sharpe_min: 0.9
+    positive_fold_rate_min: 0.5
+    pooled_oos_trades_min: 100
+  multiple_testing:
+    # One declared baseline rule; no grid, no parameter sweep.
+    total_configs: 1
+    declared_trial_count_for_dsr: 1
+    dsr_method: "compute_dsr"
+    bootstrap_seed: 20240101
+    n_bootstrap: 2000
+  benchmarks:
+    - "equal_weight_2"   # 50/50 buy-and-hold of GLD and DBC
+  cost_hurdle:
+    definition: >
+      3.0 bp per unit of weight change charged on the realised absolute
+      weight change; the hurdle is compared with the measured gross capture
+      of the benchmark's move per rebalance.
+
+# ----------------------------------------------------------------------
+# Pre-registered falsification conditions
+# ----------------------------------------------------------------------
+falsification_conditions:
+  - id: "wf_mean_oos_sharpe"
+    fires: "walk-forward mean OOS Sharpe < 0.9"
+  - id: "benchmark_relative_excess_ci"
+    fires: >
+      the benchmark-relative net excess has a moving-block bootstrap 95% CI
+      that includes zero (block 4, 2,000 draws, seed 20240101)
+  - id: "fold_or_trade_gate"
+    fires: "the positive-fold rate < 0.5 or the pooled OOS trades <= 100"
+  - id: "gross_capture_below_cost_hurdle"
+    fires: "the measured gross capture fraction is below the measured cost hurdle"
+  - id: "expense_ratio_band"
+    fires: >
+      the verdict holds only after the declared embedded-expense-ratio band
+      (0.40-0.85 %/yr) is deducted from the net figures. A pass that
+      survives only the primary cost model is reported as a conditional pass.

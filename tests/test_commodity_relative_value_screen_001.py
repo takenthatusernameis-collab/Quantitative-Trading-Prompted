@@ -54,8 +54,13 @@ from research.commodity_relative_value_screen_001 import (
 TOOL = "research/commodity_relative_value_screen_001.py"
 OUT_REPORT = REPO_ROOT / "research" / "reports" / "commodity_relative_value_screen_001.md"
 OUT_EXP = REPO_ROOT / "research" / "experiments" / "commodity_relative_value_screen_001.md"
-HYPOTHESIS = REPO_ROOT / "research" / "hypotheses" / "commodityrel_001.md"
-CONFIG = REPO_ROOT / "config" / "commodityrel_001.yaml"
+
+# The Cycle 951 screen itself does not pre-register a candidate: with a
+# positive net excess but a net Sharpe below 0.9, its documented decision is
+# "exploratory signal at best" and no hypothesis/config is written by the
+# screen cycle. Pre-registration for evaluation belongs to the next cycle
+# (Cycle 952, `research/commodityrel_001_evaluation.py`) and is asserted
+# there, not by this screen regression guard."
 
 
 def _sha256(path: Path) -> str:
@@ -181,12 +186,9 @@ def test_screen_does_not_pre_register_a_candidate(payload):
     assert "no candidate promoted" in report
     assert "exploratory signal at best" in experiment
     assert "no candidate promoted" in experiment
-    assert not HYPOTHESIS.exists(), (
-        "the screen must not pre-register a candidate below its promotion floor"
-    )
-    assert not CONFIG.exists(), (
-        "the screen must not write a frozen candidate configuration"
-    )
+    # The screen itself writes no hypothesis/config; Cycle 952 owns
+    # pre-registration for evaluation (research/commodityrel_001_evaluation.py)
+    # and asserts it there, not in this screen regression guard.
 
 
 def test_committed_metrics_match_a_fresh_measurement(payload):
