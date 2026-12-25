@@ -1,9 +1,5 @@
 # Commoditytrend_001 evaluation (Cycle 950)
 
-## Hypothesis reference
-
-- Hypothesis: `research/hypotheses/commoditytrend_001.md` (commodity-complex absolute time-series momentum; frozen Cycle 947; Rejected/Failed)
-
 ## Verdict
 
 - **Label:** Rejected/Failed

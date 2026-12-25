@@ -7,16 +7,16 @@
 ## Data used
 
 - **Source:** yahoo_finance (the repository's own source, the repository yfinance fetcher), price field `Close`, `auto_adjust=False` -- the same convention as the committed cache.
-- **Retrieval date:** 2026-10-24 (UTC). Request window `2000-01-01 .. 2026-10-24`.
+- **Retrieval date:** 2026-12-25 (UTC). Request window `2000-01-01 .. 2026-12-25`.
 - **Universe:** `DBC`, `BNO`, `UNG`, `GLD`.
 - **Frequency:** daily. **Location:** the scratch directory `/tmp/scratchpad/commodity_fetch` only; the committed cache is not rewritten.
 
 | Symbol | Rows | First | Last |
 |---|---|---|---|
-| `DBC` | 5212 | 2006-02-06 | 2026-10-23 |
-| `BNO` | 4125 | 2010-06-02 | 2026-10-23 |
-| `UNG` | 4912 | 2007-04-18 | 2026-10-23 |
-| `GLD` | 5517 | 2004-11-18 | 2026-10-23 |
+| `DBC` | 5254 | 2006-02-06 | 2026-12-23 |
+| `BNO` | 4167 | 2010-06-02 | 2026-12-23 |
+| `UNG` | 4954 | 2007-04-18 | 2026-12-23 |
+| `GLD` | 5559 | 2004-11-18 | 2026-12-23 |
 
 **Point-in-time treatment:** the panel is the instrument's own history as the source publishes it; no constituent membership is involved and no series is back-filled. The panel is only usable point-in-time once it is committed: until then it is a measurement of what the source holds.
 
@@ -32,11 +32,11 @@
 | Quantity | Value |
 |---|---|
 | Common inception | **2010-06-02** |
-| Common end | 2026-10-23 |
-| Business days available | 4278 |
+| Common end | 2026-12-23 |
+| Business days available | 4321 |
 | Business days required for 10 folds | 3906 |
-| Folds (business-day calendar) | **12** |
-| Folds (traded-session calendar) | **11** |
+| Folds (business-day calendar) | **13** |
+| Folds (traded-session calendar) | **12** |
 | Gate | **PASS** |
 
 The committed cache's 2015-01-02 common start is confirmed to be a **fetch window**: the upstream history of `BNO` reaches back to 2010-06-02 and of `UNG` to 2007-04-18, and on every session where the upstream history and the committed cache overlap the closes are identical.
