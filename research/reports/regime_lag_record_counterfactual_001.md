@@ -1,6 +1,6 @@
 # Paper record under point-in-time regime exposure (record-level counterfactual)
 
-*Generated: 2026-12-24T22:07:18Z*
+*Generated: 2026-12-25T23:01:05Z*
 *Candidate: `tsmomentum_spytrend_001` (incumbent). Nothing is promoted, re-fit or re-ranked.*
 *Reproduction: `/tmp/kilo-venv/bin/python research/regime_lag_record_counterfactual_001.py`*
 
@@ -105,4 +105,4 @@ each, which is exactly what the window table above prices.
 ```
 
 data/ digest before/after: `cf5beb04ade66b4c9c9906c0bdbad3bbd4f5288c2cfe80b371ca7ab0058b8265` (unchanged)
-config/ digest before/after: `1d0b6aae818c8595211ef50c3ba3215c6cb5c21135b9f7714a3b7964cb614ec1` (unchanged)
+config/ digest before/after: `a35b43cb9c377bfc7b3e7c7773fb3b8529293a8b7d982fedcdc1f2b2bcebbafb` (unchanged)
