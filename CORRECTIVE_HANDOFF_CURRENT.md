@@ -2131,3 +2131,110 @@ The change is confined to one committed research tool file plus its executable b
 
 ### Next distinct investigation
 At/after 2026-12-25T22:00:00Z: run Step 0; if no digest/handoff and state is 497/2026-12-24, run exactly one late catch-up (`GATE_EPOCH=1798236000 STATE_SHA256=<sha> scripts/post_gate_orchestrator.sh`), then verify 497→498 / one write / last_run 2026-12-25 / run_history 498, idempotent 0/0, digest session=2026-12-25, handoff OK full cycle, drift 498, coverage/reconciliation PASS, ruff clean, data/raw clean, focused pytest green; do not force or re-run a successful cycle.
+
+## Cycle 952 — commodity relative-value screen: cost-drag bug fix, missing regression test, and clock-blocked gate (2026-12-25T04:35Z)
+
+### What was wrong and what changed (materially different from another status-line stop)
+
+This session did not merely re-run the pre-gate check. It found and fixed a
+real measurement defect in the newest committed research artifact
+(`research/commodity_relative_value_screen_001.py`, Cycle 951) and supplied
+the regression test that the screen's own reproduction command referenced but
+the repository did not contain.
+
+1. **Cost-drag 252x bug (fixed).** The screen computed
+   `cost_drag_annual = costs.sum() / (len(index) / 252.0) * 252.0`. The
+   division by years already annualizes the total cost; the extra `* 252.0`
+   multiplied the annualized drag by 252 again. The committed report/experiment
+   therefore printed **22.045747%/yr** while the correct simple annualized drag
+   is **0.087483%/yr** (turnover 2.916104 units/yr × 3 bp/unit = 0.000874831;
+   gross-minus-net annualized difference is 0.000939247, consistent to
+   annualization). Net returns, the benchmark-relative excess, turnover,
+   switches and the net Sharpe were **not** affected because `net = gross -
+   costs` was correct; only the diagnostic and any pre-registered capture
+   hurdle computed from it would have been corrupted. The fix removes the
+   stray `* 252.0`; both regenerated documents now print 0.087483%.
+2. **Missing regression test (added).** The screen's reproduction block cites
+   `tests/test_commodity_relative_value_screen_001.py`, which did not exist
+   (`pytest` reported "file or directory not found"). The new 6-test guard pins:
+   read-only execution and data/config fingerprints, deterministic stdout,
+   committed report/experiment byte-reproducibility from a fresh run, frozen
+   constants (GLD/DBC, 252/21, 1-session lag, month-end, 15-fold gate,
+   2011-10-20 deadline, 3 bp, 2% rf), the corrected cost drag
+   (0.000874831), the measured panel/switch/rebalance counts, and the screen's
+   decision not to pre-register below the 0.9 floor (no hypothesis/config
+   exists).
+3. **Lint cleanup on the screen (fixed).** Removed 3 unused `# noqa: E402`
+   (RUF100), 2 unnecessary `int()` casts (RUF046), 2 unused local assignments
+   in `render_report` (F841), restored import order (I001), and set the
+   executable bit (EXE001). The screen is ruff-clean and its rendered output
+   is unchanged apart from the corrected cost-drag line.
+4. **Committed as `db5d034`** with the screen source, both regenerated
+   documents, and the new test. `git status` clean after the commit.
+
+### Verification (fresh this invocation, all EXIT=0)
+
+- `/tmp/kilo-venv/bin/python research/commodity_relative_value_screen_001.py`
+  → OVERALL PASS; `SCREEN|commodityrel_001|EXCESS_NET_ANNUAL|0.01264097|
+  NET_SHARPE|0.296158|TURNOVER_UNITS_PER_YEAR|2.916104|SWITCHES|30`;
+  `RESULT|positive|NET_SHARPE_GE_0.9|false`. Committed report/experiment
+  reproduce byte-identically (the test re-renders and compares; the only diff
+  before regeneration was the cost-drag line, now 0.087483%).
+- `/tmp/kilo-venv/bin/pytest -q tests/test_commodity_relative_value_screen_001.py`
+  → **6 passed in 2.69s**.
+- `/tmp/kilo-venv/bin/ruff check research/commodity_relative_value_screen_001.py
+  tests/test_commodity_relative_value_screen_001.py` → **All checks passed!**
+- Focused gate suite (screen + candidate_shortlist_934 + post_gate_orchestrator
+  + pre_gate_check + go_no_go_evaluation + csmomentum_baseline_001) →
+  **170 passed in 34.15s**, EXIT=0.
+- Pre-gate Step 0: `GATE_EPOCH=1798236000
+  STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601
+  bash scripts/pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`, now
+  2026-12-25T04:35Z, gate 2026-12-25T22:00:00Z, T-63900s,
+  `GATE_REACHABLE=0` (cutoff 2026-12-25T08:05:35Z, remaining budget ~13817s);
+  state sha unchanged (497/2026-12-24); no
+  `provider_digest_20261225.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261225.md`;
+  no bridge/orchestrator process; `data/raw` clean.
+
+### Commodity relative-value decision (unchanged by the bug fix)
+
+The screen's decision is **exploratory signal at best, not a credible candidate**:
+net excess +1.264097%/yr, net Sharpe 0.296158 (< 0.9), 30 switches, turnover
+2.916104 units/yr, corrected cost drag 0.087483%/yr. Per the screen's documented
+rule, no `research/hypotheses/commodityrel_001.md` and no
+`config/commodityrel_001.yaml` were written; the 6-test guard asserts that
+absence. The cost-drag bug did not change the net Sharpe or the excess, so the
+decision stands. The bug fix matters for any *future* pre-registered evaluation
+because a capture hurdle or cost screen derived from the old 22%/yr figure
+would be wrong by 252x.
+
+### Next task (single, clock-aware)
+
+- **If the gate is reachable or the session starts after 2026-12-25T22:00:00Z:**
+  run the post-gate runbook exactly once (late catch-up if no digest/handoff and
+  state is 497/2026-12-24), verify 497→498 / one write / last_run 2026-12-25 /
+  run_history 498, idempotent 0/0, digest session=2026-12-25, handoff OK full
+  cycle, drift 498, coverage/reconciliation PASS, ruff clean, data/raw clean,
+  focused pytest green; do not force or re-run a successful cycle.
+- **If the session starts before the gate (the normal pre-gate state):** the
+  actionable research task is to **pre-register `commodityrel_001` and run its
+  frozen walk-forward evaluation with the corrected cost model**, treating the
+  screen's 0.9 as the promotion floor rather than a prohibition on falsification
+  testing. The pre-registration must freeze the exact screen constants (252/21,
+  month-end, 1-session lag, 100% winner, 50/50 benchmark, 3 bp/unit, 2% rf),
+  the 10y/12m/6m/21d-purge+embargo design, the gates (mean OOS Sharpe ≥ 0.9,
+  positive fold rate ≥ 0.5, pooled OOS trades > 100, benchmark-relative net
+  excess moving-block 95% CI excluding zero, measured gross capture ≥ cost
+  hurdle), and the cost model (corrected: 3 bp/unit, no 252x inflation). If the
+  evaluation fails any gate, record a clean rejection and source a different
+  family outside `CLOSED_FAMILIES`; do not pre-register a variant from the same
+  result. If the next agent instead judges the screen's 0.9 rule binding, record
+  the screen rejection and source a different family; either way, do not mutate
+  the paper-trading state before the gate.
+
+### Durable repo change
+
+`db5d034` (screen source + regenerated report/experiment + new regression
+test). No `data/`, `config/`, state, gate, cost-model, universe, workflow or
+post-gate artifact changed. The post-gate cycle remains clock-blocked until
+2026-12-25T22:00:00Z.
