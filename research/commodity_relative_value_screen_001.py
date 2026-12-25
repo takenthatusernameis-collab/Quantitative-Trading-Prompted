@@ -61,16 +61,16 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.data_cost_inventory_002 import (  # noqa: E402
+from research.data_cost_inventory_002 import (
     fingerprint,
     tracked_artifact_hashes,
 )
-from src.backtest.engine import (  # noqa: E402
+from research.market_opportunity_search_001 import month_end_sessions
+from src.backtest.engine import (
     compute_metrics,
     get_cost_params,
     get_risk_free_rate,
 )
-from research.market_opportunity_search_001 import month_end_sessions  # noqa: E402
 
 CYCLE = "951"
 
@@ -235,18 +235,18 @@ def build_payload() -> dict[str, Any]:
         "min_folds": MIN_FOLDS,
         "business_days_for_min_folds": BUSINESS_DAYS_FOR_MIN_FOLDS,
         "data_gate_deadline": DATA_GATE_DEADLINE,
-        "panel_rows": int(len(close)),
+        "panel_rows": len(close),
         "first": str(close.index.min().date()),
         "last": str(close.index.max().date()),
         "investable_first": str(first.date()),
-        "performance_rows": int(len(index)),
+        "performance_rows": len(index),
         "rebalances": int(rebalances),
         "switches": switches,
         "turnover_sessions": int((turnover > 1e-12).sum()),
         "turnover_units_per_year": float(
             turnover.sum() / (len(index) / 252.0)
         ),
-        "cost_drag_annual": float(costs.sum() / (len(index) / 252.0) * 252.0),
+        "cost_drag_annual": float(costs.sum() / (len(index) / 252.0)),
         "gross_annual": annual(gross),
         "net_annual": annual(net),
         "gross_vol": volatility(gross),
@@ -321,10 +321,8 @@ def _decision(payload: dict[str, Any]) -> str:
 
 
 def render_report(payload: dict[str, Any]) -> str:
-    net = payload["net_metrics"]
     gross = payload["gross_metrics"]
     bench = payload["benchmark_metrics"]
-    excess = payload["excess_metrics"]
     single = payload["single"]
     return f"""# Report: Pre-declared feasibility screen for a new mechanism family (`commodity_relative_value_screen_001`)
 
