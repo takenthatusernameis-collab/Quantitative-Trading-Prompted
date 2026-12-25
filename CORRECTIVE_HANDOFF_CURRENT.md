@@ -2539,3 +2539,37 @@ Session cutoff: 2026-12-25T14:00:58Z.
 - Verdict: CORRECTIVE_VERIFICATION=PASS — focused verification succeeded (all checks green, all EXIT=0). No code defect to correct; durable project progress (extend 497→498) remains temporally blocked by the hard clock gate: gate releases 2026-12-25T22:00:00Z, session cutoff 2026-12-25T14:00:58Z precedes it. Next distinct investigation is at/after 2026-12-25T22:00:00Z per the acceptance criteria in NEXT_AGENT_TASK.md (Step 0 bridge check → Step 1 late catch-up if no bridge/cycle → Step 2 acceptance → Step 3 commit → Step 4 hand off). If `sessions extended: 0`, do NOT force — record no-op/blocked.
 
 CORRECTIVE_VERIFICATION=PASS
+
+---
+
+## Session invocation 1 (2026-12-25T12:20Z) — post-gate cycle clock-blocked; rates extension write queued
+
+Date: 2026-12-25T12:20:40Z UTC (session invocation 1, post-gate window)
+Gate epoch: 1798236000 (2026-12-25T22:00:00Z) — not reached; temporal only.
+Session cutoff: 2026-12-25T14:00:58Z.
+
+### Step 0 (fresh independent re-run, not trusting prior logs)
+- state sha: `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (497 sessions, last_run 2026-12-24) unchanged.
+- `GATE_EPOCH=1798236000 STATE_SHA256=4867fdba... bash scripts/pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`, now=1798201247 (2026-12-25T12:20:47Z) < gate 2026-12-25T22:00:00Z; T-34753s; `GATE_REACHABLE=0` (T-34753s > controller heartbeat cutoff 2026-12-25T14:00:58Z; remaining budget 6011s).
+- No `provider_digest_20261225.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261225.md`, no bridge/orchestrator process (`ps aux` clean); data/config/raw untouched; `git status --short` clean.
+
+### Fresh verification (all EXIT=0)
+- Focused gate suite (5 files): `164 passed in 41.16s`, EXIT=0.
+- Ruff: `src scripts tests research/candidate_shortlist_934.py research/rates_duration_cache_extension_001.py research/rates_duration_data_gate_001.py` → All checks passed, EXIT=0 (0 new errors).
+- Drift: `sessions=497 regime_transitions=10 high_turnover_sessions=10 threshold=0.5`, EXIT=0.
+- Coverage: `sessions=497 covered=466 unverified=31 attested=31 coverage_end=2026-11-10`, OVERALL: PASS.
+- Reconciliation: `sessions=497 attested=0 unattested=0 window=2025-01-02..2026-12-24`, OVERALL: PASS.
+- `candidate_shortlist_934.py` → PASS 17/17, SELECTED reversal_001, committed artifacts unchanged.
+- Rates gate tests: `tests/test_rates_duration_cache_extension_001.py tests/test_rates_duration_data_gate_001.py` → 24 passed in 9.42s, EXIT=0.
+- `rates_duration_cache_extension_001.py --no-report` run twice: EXIT=0 both times, EXTENSION_VERIFIED, manifest stable across re-runs, data/config byte-identical. Confirms adding the five additive files (`ZN-F.parquet`, `ZT-F.parquet`, `^FVX.parquet`, `^TNX.parquet`, `^TYX.parquet`) to the committed cache yields common inception 2005-01-03, 24 business-day / 22 session folds (≥10 required), and satisfies the frozen gate. The write itself is deferred to the post-gate maintenance cycle and was NOT performed (pre-gate `data/` mutation prohibited by the current task's scope).
+
+### What changed
+- No code/data/config/state/gate/cost/universe/workflow change. Only this handoff entry and a NEXT_AGENT_TASK.md status line (controller checkpoints). The rates extension dry-run tool + reports + test were committed earlier as `6c7fb3f` and re-verified here.
+
+### Next task (precise)
+1. At/after 2026-12-25T22:00:00Z with no digest/handoff and state 497/2026-12-24, run exactly one Step 1 full cycle (`GATE_EPOCH=1798236000 STATE_SHA256=$(sha256sum data/processed/paper_trading_state.yaml | awk '{print $1}') scripts/post_gate_orchestrator.sh`), or one `--wait-until-gate` bridge only if the session budget reaches the gate; verify the eight acceptance items (extend 1 → 498 / one write / last_run 2026-12-25 / run_history 498; idempotent 0/0 sha unchanged; digest session=2026-12-25 7 assets schema_version=1; handoff OK full cycle; regime_lag 498; drift 498; coverage attested≥3 PASS; reconciliation PASS; ruff clean; data/raw clean; focused green). If `sessions extended: 0`, record no-op/blocked and do NOT force. Do not re-run a completed cycle.
+2. Then perform the deferred `rates_duration` committed-cache extension write: copy the five additive scratch parquet files from `/tmp/scratchpad/rates_duration_fetch` (re-fetch with `research/rates_duration_data_gate_fetch.py` if the scratch is gone) into `data/raw/` as `ZN-F.parquet`, `ZT-F.parquet`, `^FVX.parquet`, `^TNX.parquet`, `^TYX.parquet`, additively (never modify `TLT.parquet`/`ZB-F.parquet`), fingerprint `data/` and `config/` before/after, and re-run a committed-cache measurement of the frozen gate (common inception 2005-01-03, ≥10 folds, 13/13 integrity). If it passes, pre-register a `rates_duration` candidate with the frozen 10y/12m/6m design before any backtest; if it fails, record blocked by data/infrastructure and do not pre-register. Do not re-run or re-pre-register `commodityrel_001`/`commoditytrend_001` (both Rejected/Failed; the commoditytrend family is in `CLOSED_FAMILIES`).
+3. `equity_volatility` remains BLOCKED by data/infrastructure (VXX/VXZ inception 2018-01-25 vs required ≤2011-10-20; 0 folds); do not re-fetch the same five Yahoo symbols.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — tree fresh-verified, no mutation, post-gate cycle clock-blocked; the rates extension is verified and queued for the post-gate write. No verification failure and no repository defect.
