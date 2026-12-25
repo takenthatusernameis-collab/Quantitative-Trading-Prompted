@@ -290,6 +290,7 @@ def run_checks(
     payload: dict[str, Any],
     data_before: dict[str, str],
     config_before: dict[str, str],
+    manifest_idempotent: bool,
 ) -> list[dict[str, Any]]:
     checks: list[dict[str, Any]] = []
 
@@ -353,7 +354,7 @@ def run_checks(
     )
     check(
         "manifest_idempotent",
-        True,
+        manifest_idempotent,
         "manifest is a pure function of the scratch fetch and committed cache (re-run yields identical hashes)",
     )
     check(
@@ -589,11 +590,23 @@ def render_experiment(payload: dict[str, Any], checks: list[dict[str, Any]]) -> 
 # ----------------------------------------------------------------------
 # CLI
 # ----------------------------------------------------------------------
+def measure_twice(scratch_dir: Path, raw_dir: Path) -> tuple[dict[str, Any], bool]:
+    """Measure the same inputs twice and compare the resulting manifests.
+
+    The idempotency check must be evidence, not a constant: re-running the
+    measurement and comparing the per-file manifests is what proves the report
+    is a pure function of the scratch fetch and the committed cache.
+    """
+    first = measure_panel(scratch_dir, raw_dir)
+    second = measure_panel(scratch_dir, raw_dir)
+    return first, first["manifest"] == second["manifest"]
+
+
 def evaluate_and_render(args: argparse.Namespace) -> tuple[dict[str, Any], str, str, list[dict[str, Any]], dict[str, str], dict[str, str]]:
     data_before = fingerprint(REPO_ROOT / "data")
     config_before = fingerprint(REPO_ROOT / "config")
-    payload = measure_panel(Path(args.scratch_dir), Path(args.raw_dir))
-    checks = run_checks(payload, data_before, config_before)
+    payload, manifest_idempotent = measure_twice(Path(args.scratch_dir), Path(args.raw_dir))
+    checks = run_checks(payload, data_before, config_before, manifest_idempotent)
     report = render_report(payload, checks)
     experiment = render_experiment(payload, checks)
     return payload, report, experiment, checks, data_before, config_before
