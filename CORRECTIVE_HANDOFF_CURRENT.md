@@ -2536,7 +2536,6 @@ Session cutoff: 2026-12-25T14:00:58Z.
 ### What changed
 - No code/data/config mutation (gate clock-blocked per acceptance criterion 4). Only this durable handoff entry appended.
 
-### Unresolved blockers
-- Temporal: post-gate maintenance cycle (extend 497→498, epoch 1798236000) cannot run until GATE_REACHABLE=1. Next step: at/after 2026-12-25T22:00:00Z with no digest/handoff, run exactly one Step 1 (`GATE_EPOCH=1798236000 STATE_SHA256=<sha> scripts/post_gate_orchestrator.sh`) or one `--wait-until-gate` bridge only if the session budget reaches the gate; do not re-run a completed cycle and do not `--force`. Then verify the eight acceptance items and advance the task. Research backlog (only after maintenance cycle): `equity_volatility` data-readiness audit (scratch fetch only, no data/raw write, no pre-registration/backtest until measured data gate PASSes).
+- Verdict: CORRECTIVE_VERIFICATION=PASS — focused verification succeeded (all checks green, all EXIT=0). No code defect to correct; durable project progress (extend 497→498) remains temporally blocked by the hard clock gate: gate releases 2026-12-25T22:00:00Z, session cutoff 2026-12-25T14:00:58Z precedes it. Next distinct investigation is at/after 2026-12-25T22:00:00Z per the acceptance criteria in NEXT_AGENT_TASK.md (Step 0 bridge check → Step 1 late catch-up if no bridge/cycle → Step 2 acceptance → Step 3 commit → Step 4 hand off). If `sessions extended: 0`, do NOT force — record no-op/blocked.
 
 CORRECTIVE_VERIFICATION=PASS
