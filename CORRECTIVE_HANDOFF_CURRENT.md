@@ -2512,3 +2512,31 @@ At/after 2026-12-25T22:00:00Z with no digest/handoff and state 497/2026-12-24, r
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — durable project progress produced and committed (Cycle 954 rates_duration data gate, 5 artifacts + lint fixes, 139 focused tests pass, ruff clean, records regenerate byte-identically, drift OK, pre-gate EXIT=0 with gate correctly unreachable, data/config/raw clean, state sha unchanged). The post-gate extend remains clock-blocked until 22:00Z; no verification failure and no repository defect beyond the fixed lint issues.
+
+---
+
+## Corrective invocation 327 (2026-12-25T11:09Z)
+
+Date: 2026-12-25T11:09:44Z UTC (corrective invocation 327)
+Gate epoch: 1798236000 (2026-12-25T22:00:00Z) — not reached; temporal only.
+Session cutoff: 2026-12-25T14:00:58Z.
+
+### Step 0 (fresh independent re-run)
+- state sha: `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (497 sessions, last_run 2026-12-24) unchanged.
+- `GATE_EPOCH=1798236000 STATE_SHA256=4867fdba... bash scripts/pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`, now=2026-12-25T11:08:03Z < gate 2026-12-25T22:00:00Z; T-39117s; `GATE_REACHABLE=0` (T-39117s > controller heartbeat, cutoff 2026-12-25T14:00:58Z; remaining budget 10375s).
+- No `provider_digest_20261225.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261225.md`, no bridge/orchestrator process (`ps aux` clean); `git status --short` clean; `git status --porcelain -- data/ config/` empty; data/raw clean.
+
+### Verification (all EXIT=0)
+- Focused gate suite: `timeout 120 /tmp/kilo-venv/bin/python -m pytest tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_go_no_go_evaluation.py tests/test_csmomentum_baseline_001.py -q` → 140 passed in 41.88s, EXIT=0.
+- Ruff: `timeout 60 /tmp/kilo-venv/bin/ruff check src scripts tests research/candidate_shortlist_934.py` → All checks passed, EXIT=0.
+- Drift: `timeout 60 /tmp/kilo-venv/bin/python research/drift_invariant_check.py` → sessions=497 regime_transitions=10 high_turnover_sessions=10 threshold=0.5, EXIT=0.
+- Coverage: `timeout 120 /tmp/kilo-venv/bin/python research/paper_record_raw_coverage_audit.py --extend-before 2026-11-30` → sessions=497 covered=466 unverified=31 attested=31 coverage_end=2026-11-10, OVERALL: PASS.
+- Reconciliation: `timeout 120 /tmp/kilo-venv/bin/python research/paper_trading_artifact_reconciliation_audit.py` → sessions=497 attested=0 unattested=0 window=2025-01-02..2026-12-24, OVERALL: PASS.
+
+### What changed
+- No code/data/config mutation (gate clock-blocked per acceptance criterion 4). Only this durable handoff entry appended.
+
+### Unresolved blockers
+- Temporal: post-gate maintenance cycle (extend 497→498, epoch 1798236000) cannot run until GATE_REACHABLE=1. Next step: at/after 2026-12-25T22:00:00Z with no digest/handoff, run exactly one Step 1 (`GATE_EPOCH=1798236000 STATE_SHA256=<sha> scripts/post_gate_orchestrator.sh`) or one `--wait-until-gate` bridge only if the session budget reaches the gate; do not re-run a completed cycle and do not `--force`. Then verify the eight acceptance items and advance the task. Research backlog (only after maintenance cycle): `equity_volatility` data-readiness audit (scratch fetch only, no data/raw write, no pre-registration/backtest until measured data gate PASSes).
+
+CORRECTIVE_VERIFICATION=PASS
