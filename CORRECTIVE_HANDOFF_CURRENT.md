@@ -2068,9 +2068,17 @@ history into a scratch directory and measure coverage against the 10 required fo
 (cached common inception 2015-01-02 supports only 3), without rewriting the committed
 cache.
 
+## Fresh addendum — corrective invocation 230 (2026-12-25T01:15Z)
+
+- Entry: HEAD `02ac146` == origin/main; worktree clean; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24); `data/raw` clean. `/tmp/kilo-venv` present. No bridge process. No outstanding supervisor advice. Diagnostic log /home/runner/work/_temp/kilo-session-13-recovery-229.log contains only a Kilo platform model-signup error, not a project defect.
+- Step 0: `date -u +%FT%TZ` → 2026-12-25T01:16:13Z; `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba…` unchanged (497/2026-12-24); `GATE_EPOCH=1798236000 STATE_SHA256=<sha> bash scripts/pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`, now=1798161373 (2026-12-25T01:16:13Z) < gate 1798236000 (2026-12-25T22:00:00Z), T-74627s, `GATE_REACHABLE=0` (remaining budget 3225s, cutoff 2026-12-25T02:09:58Z); state sha matches; `data/raw` clean.
+- Classification: case (b) with `GATE_REACHABLE=0` → STOP, no mutation, no bridge, no extend, no `--force`.
+- `ls provider_digest_20261225.json CORRECTIVE_HANDOFF_POSTGATE_20261225.md` → both absent; `ps aux | grep -E 'post_gate|bridge|orchestrator'` → no process.
+- Focused verification: `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_go_no_go_evaluation.py tests/test_csmomentum_baseline_001.py` → `140 passed in 39.91s` PYTEST_EXIT=0; `/tmp/kilo-venv/bin/ruff check src scripts tests` → `All checks passed!` RUFF_EXIT=0.
+- What changed: nothing (no durable project change; handoff addendum only).
+- Unresolved blocker (temporal, unchanged): gate epoch 1798236000 not reached and not reachable within this session; no `provider_digest_20261225.json` or `CORRECTIVE_HANDOFF_POSTGATE_20261225.md` exist yet; 497→498 late catch-up remains the gated next step.
+- Next distinct investigation: at/after 2026-12-25T22:00:00Z, run Step 0; if no digest/handoff and state is still 497/2026-12-24, run exactly one late catch-up (`GATE_EPOCH=1798236000 STATE_SHA256=<sha> scripts/post_gate_orchestrator.sh`), then verify 497→498 / one write / last_run 2026-12-25 / run_history 498, idempotent 0/0, digest session=2026-12-25, handoff OK full cycle, drift 498, coverage/reconciliation PASS, ruff clean, data/raw clean, focused pytest green; do not force or re-run a successful cycle.
+
 ## Verdict
 
-CORRECTIVE_VERIFICATION=PASS — committed baseline `02ac146` re-verified fresh:
-ruff clean, 140 focused tests passed, drift/coverage/reconciliation PASS, state sha
-unchanged (497/2026-12-24), data/config clean, pre-gate STOP with no mutation, no
-bridge. The temporal gate blocker is documented, not a failure of the correction.
+CORRECTIVE_VERIFICATION=PASS — focused verification succeeded fresh: ruff clean, 140 focused tests passed, pre-gate STOP with no mutation, state sha unchanged (497/2026-12-24), data/config clean, no bridge. The temporal gate blocker is documented, not a failure of the correction.
