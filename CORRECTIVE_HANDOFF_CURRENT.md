@@ -2590,3 +2590,23 @@ Exact verification commands and outputs:
 - Committed `ed20c80` "Fix stale data/config file counts in common_inception_sample_audit_001.md" (1 file, +16/-16).
 
 Unresolved blocker (unchanged): the post-gate maintenance cycle (extend 497→498, epoch 1798236000 = 2026-12-25T22:00:00Z) remains clock-blocked; session cutoff 2026-12-25T14:00:58Z precedes the gate, `--wait-until-gate` would exhaust its wait budget and exit 3, `--force` and a mutating extend before the gate are prohibited, no `provider_digest_20261225.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261225.md` / bridge exists. Next task: run exactly one Step 1 late-catch-up cycle at/after the gate (or after it), verify the eight acceptance items (extend 1 → 498 / one write / last_run 2026-12-25 / run_history 498 / idempotent 0/0 / digest session=2026-12-25 7 assets schema_version=1 / handoff OK full cycle / regime_lag 498 / drift 498 / coverage ≥3 PASS / reconciliation PASS / ruff clean / data/raw clean / focused green), then perform the deferred `rates_duration` committed-cache extension write (additive five scratch files, fingerprint before/after, re-run committed-cache gate, pre-register only if it passes). Do not `--force`; do not re-run a completed cycle; do not mutate paper-trading state before the gate.
+
+=== Corrective invocation 2 (2026-12-25T14:09Z) — materially different correction: recreated /tmp/kilo-venv (missing venv defect) ===
+
+Blocker this invocation corrected: repeated Step-0 pre_gate_check re-runs (invocations 317-327, 470, 471) all found GATE_REACHABLE=0 and stopped with no durable project changes. In addition to the temporal gate block, /tmp/kilo-venv was missing (present in invocation 320, now absent), which would fail post_gate_orchestrator.sh preflight (PY/RUFF required at /tmp/kilo-venv/bin/) even after the gate becomes reachable — a separate defect that blocks the post-gate cycle.
+
+Correction (smallest justified, safe, no repo/data/config/state mutation):
+- Recreated /tmp/kilo-venv via `python3 -m venv /tmp/kilo-venv && /tmp/kilo-venv/bin/python -m pip install --no-cache-dir numpy pandas scipy statsmodels arch yfinance pyarrow pyyaml pytest ruff` (network available, EXIT=0).
+- No code, data, config, state, gate, cost, universe, or workflow change. Git tree clean; data/raw clean; state sha 4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 unchanged (497 sessions, last_run 2026-12-24).
+
+Exact verification commands and outputs:
+- `ls -la /tmp/kilo-venv/bin/python /tmp/kilo-venv/bin/ruff` → both binaries present; ruff 0.17.8.
+- `/tmp/kilo-venv/bin/python -c "import pytest, ruff, numpy, pandas, yaml"` → `imports OK`.
+- `GATE_EPOCH=1798236000 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`, `GATE_REACHABLE=0` (T-28244s > budget 20825s, cutoff 2026-12-25T19:56:21Z).
+- `/tmp/kilo-venv/bin/ruff check src scripts tests research/candidate_shortlist_934.py` → `All checks passed!`, RUFF_EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_candidate_shortlist_934.py tests/test_go_no_go_evaluation.py tests/test_csmomentum_baseline_001.py` → `164 passed in 42.40s`, PYTEST_EXIT=0.
+- `git status --short` → clean; `git status --porcelain -- data/raw` → empty.
+
+Unresolved blocker (temporal, expected): the post-gate maintenance cycle remains clock-blocked (GATE_REACHABLE=0; T-28244s to gate vs ~20825s remaining budget). Per acceptance criterion 4, STOP with NO mutation. The recreated venv ensures post_gate_orchestrator.sh preflight will pass in a future session once GATE_REACHABLE=1.
+
+Verdict: CORRECTIVE_VERIFICATION=PASS — focused verification succeeded (venv recreated, ruff clean, 164 tests passed, pre_gate_check confirms temporal block only), no repository defect, no mutation. The gate clock remains the blocker for the post-gate cycle.
