@@ -2573,3 +2573,20 @@ Session cutoff: 2026-12-25T14:00:58Z.
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — tree fresh-verified, no mutation, post-gate cycle clock-blocked; the rates extension is verified and queued for the post-gate write. No verification failure and no repository defect.
+
+=== Corrective invocation 1 (2026-12-25T13:11Z) — materially different correction: fixed a committed-artifact defect ===
+
+Blocker this invocation corrected: repeated Step-0 pre-gate re-runs produced no durable project changes. Instead of repeating the read-only gate check, investigated a real repository defect surfaced by the full test suite: `tests/test_common_inception_sample_audit.py::test_committed_report_file_counts_match_committed_tree` failed because the committed audit report recorded stale `data_files`/`config_files` counts (2069/19) that no longer match `git ls-files` (data=2076, config=20). The audit's own check compares recorded counts against `git ls-files`, but reads the *pre-run* report, so a single regeneration still FAILs in-run.
+
+Correction (smallest justified, safe, read-only w.r.t. data/config/state):
+- Regenerated `research/reports/common_inception_sample_audit_001.md` (the tool writes only the research report; no data/, config/, state, cost, universe, gate, or workflow change; no pre-registration or backtest).
+- Ran the tool twice: run 1 rewrote counts to 2076/20 but its in-run check still read the stale 2069/19 → `committed_report_file_counts_match_committed_tree: FAIL`, OVERALL not OK; run 2 read the corrected report → check PASS, `OVERALL: PASS`.
+
+Exact verification commands and outputs:
+- `grep '"data_files":' research/reports/common_inception_sample_audit_001.md` → `2076`; `'"config_files":'` → `20` (matches `git ls-files -- data/ | wc -l` → 2076, `git ls-files -- config/ | wc -l` → 20).
+- `python -m pytest -q tests/test_common_inception_sample_audit.py` → `29 passed in 41.40s`, EXIT=0.
+- `/tmp/kilo-venv/bin/ruff check research/common_inception_sample_audit.py tests/test_common_inception_sample_audit.py` → 28 errors, all pre-existing in untouched files (git status shows only the report changed; no new lint introduced).
+- `git status --short` → clean after commit; `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24).
+- Committed `ed20c80` "Fix stale data/config file counts in common_inception_sample_audit_001.md" (1 file, +16/-16).
+
+Unresolved blocker (unchanged): the post-gate maintenance cycle (extend 497→498, epoch 1798236000 = 2026-12-25T22:00:00Z) remains clock-blocked; session cutoff 2026-12-25T14:00:58Z precedes the gate, `--wait-until-gate` would exhaust its wait budget and exit 3, `--force` and a mutating extend before the gate are prohibited, no `provider_digest_20261225.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261225.md` / bridge exists. Next task: run exactly one Step 1 late-catch-up cycle at/after the gate (or after it), verify the eight acceptance items (extend 1 → 498 / one write / last_run 2026-12-25 / run_history 498 / idempotent 0/0 / digest session=2026-12-25 7 assets schema_version=1 / handoff OK full cycle / regime_lag 498 / drift 498 / coverage ≥3 PASS / reconciliation PASS / ruff clean / data/raw clean / focused green), then perform the deferred `rates_duration` committed-cache extension write (additive five scratch files, fingerprint before/after, re-run committed-cache gate, pre-register only if it passes). Do not `--force`; do not re-run a completed cycle; do not mutate paper-trading state before the gate.
