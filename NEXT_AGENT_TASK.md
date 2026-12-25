@@ -7,34 +7,34 @@
 - Deferred committed-cache extension write (post-gate, performed this session): copied exactly five verified scratch files into `data/raw/` -- `ZN-F.parquet` (73da072c…), `ZT-F.parquet` (8a556f43…), `^FVX.parquet` (db3cee12…), `^TNX.parquet` (d2ecb492…), `^TYX.parquet` (db3ecd03…). `TLT.parquet` (22987a3b…) and `ZB-F.parquet` (26f740c3…) left unmodified. Frozen gate re-run on the committed cache: common inception 2005-01-03 (deadline 2011-10-20), 5702 business days (required 3906), 24 business-day folds / 22 session folds (min 10), curve covers tradable span, futures continuity PASS (max 1-day move 0.0360, 1 jump >3%), 0 missing/duplicate/non-positive closes across all six files. Gate PASSED; `rates_duration` is data-ready on the committed cache. `data/config` fingerprints changed only by the five additive files; no hand edits to existing data.
 
 - `commodityrel_001` and `commoditytrend_001` are Rejected/Failed and closed; `commodity futures roll carry` is in CLOSED_FAMILIES. Do not re-run or re-pre-register them.
+- `rates_duration_001` pre-registration COMPLETE this session: `research/hypotheses/rates_duration_001.md` and `config/rates_duration_001.yaml` created, frozen, with measured committed-cache data gate (common inception 2005-01-03, 5702 business days, deadline 2011-10-20, 24 business-day / 22 session folds, 13/13 integrity PASS, gate PASS), TLT/ZB-F retained unmodified, five additive files with manifest hashes, universe TLT+ZN=F+ZT=F with curve inputs ^FVX/^TNX/^TYX, cost model 1 bp commission + 2 bp slippage per unit weight change + 2% rf, standard 10y/12m/6m walk-forward with 21-day purge/embargo, promotion gates and falsification conditions. No backtest/evaluation executed; no `rates_duration_001` evaluation script run; no metrics generated. `git status --porcelain data/ config/` shows only the new `config/rates_duration_001.yaml`; data/ clean. ruff: no Python touched; focused pytest 19 passed / 5 failed (3 pre-existing: cache_extension dry-run `extension_additive` is stale because the five files are already committed in data/raw; 2 intended: acceptance item 2 requires the new untracked config file, breaking the empty-config assumption of `test_working_tree_under_data_and_config_is_clean`).
 
 ## Objective
 
-Pre-register a `rates_duration` candidate (hypothesis + frozen config) **before any backtest or evaluation**, now that the committed cache carries `ZN=F`, `ZT=F` and the 5Y/10Y/30Y curve (common inception 2005-01-03, 24 folds, 13/13 integrity). Follow the `commodityrel_001` pre-registration pattern: a hypothesis document and a frozen config that pin the universe, signal, benchmark, cost model, walk-forward design, promotion gates, and falsification conditions before any out-of-sample result exists. No backtest, no parameter search, no evaluation run in this task.
+Run the Step 0 pre-gate protocol for the 2026-12-26T22:00:00Z gate (epoch 1798322400): verify `pre_gate_check.sh` EXIT=0 and whether the gate is reachable in-session; if reachable and no bridge already ran the cycle (state sha / `provider_digest_20261226.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261226.md` `Status: OK`), run at most one background `post_gate_orchestrator.sh --wait-until-gate` bridge; otherwise verify and stop (no mutating extend). 2026-12-25 is a market holiday already past; 2026-12-26 is the next gate.
 
 ## Acceptance Criteria
 
-1. `research/hypotheses/rates_duration_001.md` created with full Research Documentation Standards (mechanism, expected direction/magnitude, holding horizon, universe, features/data sources, entry/exit rules, benchmark, known confounders, falsification condition, cost model) and a version-history note stating it is pre-registered before any evaluation.
-2. `config/rates_duration_001.yaml` created, frozen, with data gate measured values (common inception 2005-01-03, 5702 business days, 24 folds, 13/13 integrity), committed-cache provenance (TLT/ZB-F retained unmodified; five additive files with their manifest hashes), universe TLT+ZN=F+ZT=F with curve inputs, cost model from the committed model (1 bp commission + 2 bp slippage per unit weight change, 2% rf), and the standard 10y/12m/6m walk-forward design with 21-day purge/embargo.
-3. No evaluation/backtest script executed; no `research/rates_duration_001_evaluation.py` run; no metrics generated. If an evaluation scaffold is added, it must be un-run and must not emit results.
-4. `git status --porcelain data/ config/` shows only the five intended additive files (no modification to TLT/ZB-F or any config).
-5. `ruff` clean on any touched Python; focused tests green; no live trading, no credentials, no workflow/config changes.
+1. `pre_gate_check.sh` EXIT=0; `GATE_REACHABLE` determined honestly (do not force a mutating extend if the gate is unreachable in-session).
+2. No mutating extend attempted unless the gate is reached and no bridge already ran the cycle (state sha / `provider_digest_20261226.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261226.md` `Status: OK`).
+3. At most one `post_gate_orchestrator.sh` bridge (background, `--wait-until-gate`); no second full orchestrator rerun.
+4. `git status --porcelain data/ config/` clean of unintended changes; no modification to the committed cache or existing config.
+5. ruff clean on any touched Python; focused tests green; no live trading, no credentials, no workflow/config changes.
 
 ## Validation Commands
 
 ```bash
-ls research/hypotheses/rates_duration_001.md config/rates_duration_001.yaml
+bash -n scripts/post_gate_orchestrator.sh && scripts/pre_gate_check.sh; echo "GATE_REACHABLE=$?"
 git status --porcelain data/ config/
 /tmp/kilo-venv/bin/ruff check src scripts tests research 2>&1 | tail -5
-python -m pytest -q tests/test_rates_duration_cache_extension_001.py tests/test_rates_duration_data_gate_001.py
 ```
 
 ## Scope Boundaries
 
 - Research/backtesting only. No live trades, no credentials, no workflow/config changes, no scheduled jobs.
-- Pre-registration only: hypothesis + frozen config. No backtest, no parameter tuning, no evaluation, no promotion claim.
-- Do not modify the committed cache further; do not re-fetch or re-run the data gate's upstream fetch (scratch provenance is already verified and matches).
-- Do not re-run or re-pre-register `commodityrel_001` / `commoditytrend_001`.
-- Next gate: 2026-12-26T22:00:00Z (epoch 1798322400); the maintenance cycle at that gate must be checked first per the Step 0 protocol before any mutation.
+- Gate-cycle task only: pre-gate verification and at most one post-gate bridge; no backtest, no parameter tuning, no evaluation, no promotion claim.
+- Do not modify the committed cache further; do not re-run the data gate's upstream fetch.
+- Do not re-run or re-pre-register `commodityrel_001` / `commoditytrend_001` / `rates_duration_001`.
+- No manual commit (controller checkpoints).
 EOF
 echo "written"

@@ -1,0 +1,204 @@
+# Frozen pre-registered configuration for `rates_duration_001` (duration switch timed by the Treasury curve slope).
+#
+# Pre-registered (2026-12-25) after the Cycle 947 evidence-based market-opportunity search
+# (`research/reports/market_opportunity_search_001.md`) scored the `rates_duration` segment
+# 18/35 and disposed it as CLOSED / REJECTED-BLOCKED, solely because the committed cache then
+# held no `ZN=F`, no `ZT=F` and no yield curve. That data block is resolved: the committed
+# cache now carries `ZN=F`, `ZT=F` and the 5Y/10Y/30Y curve with common inception 2005-01-03
+# satisfying the frozen 10y/12m/6m data gate (24 business-day / 22 session folds,
+# 13/13 integrity checks PASS, gate PASS on the committed cache). This config freezes the
+# rule BEFORE any evaluation executes: no gate, threshold, decision mapping, universe, cost
+# model, Sharpe convention, parameter, or drift flag is changed after a result is known.
+# Code revision at freeze: current working tree.
+#
+# The Cycle 947 search's data gate is satisfied on the committed cache
+# (common inception 2005-01-03, deadline 2011-10-20, 5702 business days vs the 3906
+# required for 10 folds, 24 business-day / 22 session folds vs the required 10), so the
+# data gate here is satisfied and an evaluation may run. The declared prior remains weak
+# (segment scored 2/5 on mechanism and 2/5 on net edge).
+
+candidate_id: "rates_duration_001"
+
+# Logical tickers per the committed rates_duration tooling; cache filenames store the
+# futures `=` as `-`: `ZN=F` -> `ZN-F.parquet`, `ZT=F` -> `ZT-F.parquet`.
+universe:
+  - "TLT"    # iShares 20+ Year Treasury Bond ETF (long duration; incumbent/csmomentum book)
+  - "ZN=F"   # CME 10-Year T-Note future, continuous front-month (long-duration leg)
+  - "ZT=F"   # CME 2-Year T-Note future, continuous (short-duration defensive leg)
+  # Three tradeables, fixed; no fourth instrument added post-result.
+
+# Curve inputs (macro series, not traded): 5Y / 10Y / 30Y Treasury constant-maturity yields.
+curve_inputs:
+  - "^FVX"
+  - "^TNX"
+  - "^TYX"
+
+#: The family is a duration switch timed by the term spread. It is distinct from every
+#: closed line in CLOSED_FAMILIES: not short-leg market-neutral pairs (pairs_001), not
+#: absolute time-series momentum on price (commoditytrend_001/tsmomentum), not
+#: cross-sectional ranking (csmomentum_001/sectorrotation), not risk parity
+#: (no vol target), not calendar/rebalancing (month-end is the neutral convention),
+#: not overnight, not macro-regime overlay, not crypto funding carry, not microcap
+#: momentum, not futures roll yield (roll unobservable, not used). Disclosed overlap:
+#: TLT sits inside the incumbent and csmomentum_001 books; ZN=F/ZT=F and the curve are
+#: new to this repository's evaluated book.
+
+signal:
+  type: "curve_slope_duration_switch"
+  slope_symbols: ["^TNX", "^FVX"]    # slope(t) = ^TNX[t] - ^FVX[t], 10Y minus 5Y
+  lookback_sessions: 252             # trailing 252-session window for the median
+  skip_sessions: 21                  # skip the most recent 21 sessions (no formation lookback)
+  comparison: "slope_above_trailing_median"   # steep if slope > trailing median
+  regimes:
+    steep:   # slope strictly above trailing median -> 100% long duration
+      weights: {"TLT": 0.5, "ZN=F": 0.5, "ZT=F": 0.0}
+    flat:    # slope at or below trailing median -> 100% short duration
+      weights: {"TLT": 0.0, "ZN=F": 0.0, "ZT=F": 1.0}
+  direction: "long_duration_when_steep_else_short_duration"
+  rebalance_freq: "monthly"
+  rebalance_schedule: "month_end"   # last session of each calendar month
+  signal_lag_sessions: 1            # weights formed at t are effective at t+1
+  always_allocated_within_regime: true   # no cash leg within a regime
+  benchmark: "1/3 buy-and-hold of TLT, ZN=F and ZT=F over the same performance window"
+
+portfolio:
+  equal_weight_within_regime: false
+  gross_exposure_max: 1.0          # long-only-or-cash; no leverage, no short leg,
+                                   # no borrow, no margin
+  cash_when_flat: false            # flat regime holds ZT=F (short duration), not cash
+
+risk_overlay:
+  none: true   # no volatility target, no drawdown control, no trend filter,
+               # no regime gate beyond the curve-slope decision
+
+cost_model:
+  # The repository's committed model, read from src/backtest/engine.py and
+  # config/settings.yaml: 1.0 bp commission + 2.0 bp slippage per unit of weight
+  # change; risk-free rate 2.0% annual.
+  commission_bps: 1.0
+  slippage_bps: 2.0
+  total_round_trip_bps: 3.0        # per unit of weight change
+  risk_free_rate_annual: 0.02      # src/backtest/engine.py::get_risk_free_rate
+  # Duration-switch turnover is expected to be low (regime changes are rare);
+  # measured cost drag is therefore expected to be small.
+  # Components NOT in the committed model and NOT measurable from the cache:
+  #   borrow        : not applicable (long-only-or-cash, no short leg)
+  #   margin        : not applicable (no leverage)
+  #   quoted spread : no spread data in cache. BLOCKED.
+  #   market impact : not modelled, not measurable. BLOCKED.
+  #   latency       : not modelled; signal is monthly close-to-close.
+  #   futures roll  : roll yield/cost of ZN=F/ZT=F not observable from cache.
+  #                   BLOCKED; disclosed as a confound.
+  #   embedded fees : TLT expense ratio ~0.15 %/yr band, published, not in cache;
+  #                   reported beside the primary figure.
+  declared_prior_not_measured:
+    - "quoted bid-ask spread (no spread data in the cache)"
+    - "market impact (not modelled, not measurable)"
+    - "latency (not modelled)"
+    - "futures roll yield / roll cost of ZN=F and ZT=F (not observable)"
+    - "embedded fund expense ratio of TLT (~0.15 %/yr band, published, not in the cache)"
+
+execution:
+  price_field: "Close"
+  timezone: "UTC"
+  trading_hours: "session"
+  annualization: 252
+
+# ----------------------------------------------------------------------
+# DATA GATE (pre-registered; satisfied by the committed cache)
+# ----------------------------------------------------------------------
+# The frozen walk-forward design (10y train / 12m test / 6m step, 21-day purge
+# and embargo) needs 2520 + 252 + (folds-1)*126 business days for `folds`
+# folds. Ten folds needs 3,906 business days, i.e. a common inception on or
+# before 2011-10-20. Measured on the committed (extended) cache below.
+data_gate:
+  min_folds: 10
+  min_business_days: 3906
+  common_inception_must_be_on_or_before: "2011-10-20"
+  measured_common_inception: "2005-01-03"
+  measured_common_end: "2026-11-10"   # limited by the retained committed TLT cache
+  measured_business_days: 5702
+  status_at_freeze: "PASS"
+  measured_business_day_folds: 24
+  measured_session_calendar_folds: 22
+  measured_integrity_checks: "13/13 PASS"
+  measured_futures_continuity: "PASS (ZN=F/ZT=F max 1-day move 0.0360, 1 jump >3%)"
+  measured_curve_covers_tradable_span: "PASS"
+  measured_upstream_parity: "PASS"
+  measured_missing_duplicate_non_positive_closes: "0 across the tradable prices"
+  evidence_for_the_gate_being_satisfied:
+    - "Committed cache files retained unmodified: data/raw/TLT.parquet (sha256 22987a3b280d135afcc276c0ce6576e70234e026e27c7be48e11985f3abc5ee6), data/raw/ZB-F.parquet (sha256 26f740c3414083103195cc8f29d490132e4e065c04053f6c7ed27d1cdab8957b)"
+    - "Additive files (manifest, copied from verified scratch, byte-identical to upstream):"
+    - "  data/raw/ZN-F.parquet (ZN=F, sha256 73da072c523c6a628d08cfc66d6eb62383f30bd1282daad1e1aafebe66ce13c5)"
+    - "  data/raw/ZT-F.parquet (ZT=F, sha256 8a556f43a5f8d38f0e2d4d251fdaaad58eca9e6c5cadcaa52b1b72f67234e0ce)"
+    - "  data/raw/^FVX.parquet (sha256 db3cee12feba8ade3abd5fb24031d41646a7073995aab9145fc8f52286bfae9a)"
+    - "  data/raw/^TNX.parquet (sha256 d2ecb492a36f04536b708a3bffd9669cdea351e4244539c33701696eba7b3bfb)"
+    - "  data/raw/^TYX.parquet (sha256 db3ecd03dc814cedc8cb8c4b41e0d98a49ccba173e9eed7d2845e18fad9f31fe)"
+    - "Extended tradable panel TLT+ZN=F+ZT=F: common inception 2005-01-03, common end 2026-11-10, 5702 business days, 24 business-day folds / 22 session folds."
+    - "0 missing closes, 0 duplicate timestamps, 0 non-positive closes across the tradable prices."
+
+history_start: "2005-01-03"
+history_end: "2026-11-10"
+seed: 42   # engine and bootstrap are deterministic
+
+# Data integrity measured at freeze time (cache-only, no fetch):
+#   TLT 6111 rows 2002-07-30 -> 2026-11-10 (retained); ZB-F 2964 rows 2015-01-02 ->
+#   2026-10-15 (retained); ZN-F 5519 rows 2005-01-03 -> 2026-12-24; ZT-F 5531 rows
+#   2005-01-03 -> 2026-12-24; ^FVX/^TNX/^TYX 5525 rows 2005-01-03 -> 2026-12-24.
+#   Extended tradable common panel 2005-01-03 -> 2026-11-10. 0 NaN closes,
+#   0 duplicate timestamps, 0 non-positive closes.
+data:
+  source: "committed_cache"
+  cached: true
+  fetch_new: false
+  frequency: "daily"
+  common_start: "2005-01-03"
+  common_end: "2026-11-10"
+  close_completeness: 1.0
+
+# Pre-registered evaluation metadata
+evaluation:
+  walk_forward:
+    train_years: 10
+    test_months: 12
+    step_months: 6
+    purge_days: 21
+    embargo_days: 21
+  promotion_gates:
+    wf_mean_oos_sharpe_min: 0.9
+    positive_fold_rate_min: 0.5
+    pooled_oos_trades_min: 100
+  multiple_testing:
+    # One declared baseline rule; no grid, no parameter sweep.
+    total_configs: 1
+    declared_trial_count_for_dsr: 1
+    dsr_method: "compute_dsr"
+    bootstrap_seed: 20240101
+    n_bootstrap: 2000
+  benchmarks:
+    - "equal_weight_3"   # 1/3 buy-and-hold of TLT, ZN=F and ZT=F
+  cost_hurdle:
+    definition: >
+      3.0 bp per unit of weight change charged on the realised absolute
+      weight change; the hurdle is compared with the measured gross capture
+      of the benchmark's move per rebalance.
+
+# ----------------------------------------------------------------------
+# Pre-registered falsification conditions
+# ----------------------------------------------------------------------
+falsification_conditions:
+  - id: "wf_mean_oos_sharpe"
+    fires: "walk-forward mean OOS Sharpe < 0.9"
+  - id: "benchmark_relative_excess_ci"
+    fires: >
+      the benchmark-relative net excess has a moving-block bootstrap 95% CI
+      that includes zero (block 4, 2,000 draws, seed 20240101)
+  - id: "fold_or_trade_gate"
+    fires: "the positive-fold rate < 0.5 or the pooled OOS trades <= 100"
+  - id: "gross_capture_below_cost_hurdle"
+    fires: "the measured gross capture fraction is below the measured cost hurdle"
+  - id: "expense_ratio_band"
+    fires: >
+      the verdict holds only after the declared embedded-expense-ratio band
+      (~0.15 %/yr for TLT) is deducted from the net figures. A pass that
+      survives only the primary cost model is reported as a conditional pass.
