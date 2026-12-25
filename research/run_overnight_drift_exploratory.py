@@ -7,13 +7,14 @@ returns, and produces a summary report. This is an EXPLORATORY DIAGNOSTIC ONLY â
 alpha claims are made.
 """
 
-import os
 import sys
-import pandas as pd
-import numpy as np
-from pathlib import Path
-from scipy import stats
 import warnings
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from scipy import stats
+
 warnings.filterwarnings('ignore')
 
 # Add src to path for any utility imports

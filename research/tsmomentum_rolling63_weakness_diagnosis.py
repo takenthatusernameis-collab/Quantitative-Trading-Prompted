@@ -63,34 +63,34 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.run_cycle6 import (  # noqa: E402
+from research.run_cycle6 import (
     COMMISSION_BPS,
     DD_THRESHOLD,
+    LOOKBACK,
+    SKIP,
     SLIPPAGE_BPS,
     SPY_SMA_WINDOW,
     SYMBOLS,
     TOP_FRACTION,
-    LOOKBACK,
-    SKIP,
     VOL_TARGET,
     VOL_TARGET_LOOKBACK,
     _apply_overlay,
 )
-from research.tsmomentum_fold_regime_attribution import (  # noqa: E402
+from research.tsmomentum_fold_regime_attribution import (
     evaluate_folds,
     run_attribution,
 )
-from research.tsmomentum_walkforward_embargo_audit import (  # noqa: E402
+from research.tsmomentum_walkforward_embargo_audit import (
     AuditError,
     fingerprint,
     load_close_from_cache,
     published_splits,
     tracked_artifact_hashes,
 )
-from src.evaluation.sharpe import SHARPE_CONVENTION_ID, sharpe_ratio  # noqa: E402
-from src.features.momentum import build_weights  # noqa: E402
-from src.simulation.evaluation import GoNoGoConfig, evaluate_go_no_go  # noqa: E402
-from src.simulation.paper_trading import (  # noqa: E402
+from src.evaluation.sharpe import SHARPE_CONVENTION_ID, sharpe_ratio
+from src.features.momentum import build_weights
+from src.simulation.evaluation import GoNoGoConfig, evaluate_go_no_go
+from src.simulation.paper_trading import (
     PaperTradingConfig,
     PaperTradingState,
 )
@@ -382,7 +382,7 @@ def walk_forward_summary(net_ret: pd.Series, weights: pd.DataFrame) -> dict[str,
         "worst_fold": sp["fold"],
         "worst_fold_test_start": sp["test_start"],
         "worst_fold_test_end": sp["test_end"],
-        "worst_fold_n_sessions": int(len(fold_returns)),
+        "worst_fold_n_sessions": len(fold_returns),
         "worst_fold_n_flat_sessions": int(np.sum(np.abs(fold_returns) < 1e-9)),
         "worst_fold_mean": float(np.mean(fold_returns)) if len(fold_returns) else float("nan"),
         "worst_fold_std": float(np.std(fold_returns, ddof=1)) if len(fold_returns) else float("nan"),
@@ -519,7 +519,7 @@ def run_diagnosis(
     vol_values = np.asarray([float(h.get("vol_scale", 1.0)) for h in run_history])
     positions = np.asarray([int(h.get("n_positions", 0)) for h in run_history])
     record_state = {
-        "n_run_history": int(len(run_history)),
+        "n_run_history": len(run_history),
         "n_risk_off_sessions": int(np.sum(exposure_values < 1.0)),
         "n_drawdown_overlay_sessions": int(np.sum(dd_values < 1.0)),
         "vol_scale_min": float(np.min(vol_values)),
@@ -875,7 +875,7 @@ def run_diagnosis(
     correlations.append(
         {
             "variable": "strategy_window_realised_vol",
-            "n": int(len(roll)),
+            "n": len(roll),
             "spearman": rho_rv,
             "ci95": [
                 float(np.percentile(boot_corr["strategy_window_realised_vol"], 2.5)),
@@ -1053,7 +1053,7 @@ def run_diagnosis(
         "monthly_profile": monthly,
         "worst_windows": worst_windows,
         "non_overlapping": {
-            "n": int(len(non_overlap)),
+            "n": len(non_overlap),
             "mean": float(np.mean(non_overlap)),
             "median": float(np.median(non_overlap)),
             "min": float(np.min(non_overlap)),

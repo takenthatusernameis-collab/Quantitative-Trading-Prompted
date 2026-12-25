@@ -59,26 +59,26 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.csmomentum_common_inception_audit import (  # noqa: E402
+from research.csmomentum_common_inception_audit import (
     aligned_close_from_cache,
     fail,
     fingerprint,
     load_policy,
 )
-from research.month_end_candidate_reaudit import (  # noqa: E402
+from research.month_end_candidate_reaudit import (
     build_csmomentum,
     gates_for,
     walkforward,
 )
-from research.promotion_feasibility_backtest import load_yaml, scan_raw_cache  # noqa: E402
-from src.backtest.engine import (  # noqa: E402
+from research.promotion_feasibility_backtest import load_yaml, scan_raw_cache
+from src.backtest.engine import (
     compute_metrics,
     get_cost_params,
     get_risk_free_rate,
 )
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
-from src.evaluation.walkforward import generate_walkforward_splits  # noqa: E402
-from src.features.momentum import compute_momentum  # noqa: E402
+from src.evaluation.sharpe import sharpe_ratio
+from src.evaluation.walkforward import generate_walkforward_splits
+from src.features.momentum import compute_momentum
 
 CONFIG_CAND = REPO_ROOT / "config" / "csmomentum_candidate_001.yaml"
 POLICY_DEFAULT = REPO_ROOT / "config" / "sample_policy.yaml"
@@ -185,10 +185,10 @@ def path_summary(
 ) -> dict[str, Any]:
     """Full-sample summary of one execution path (repository conventions)."""
     if len(net) < 2:
-        return {"sessions": int(len(net))}
+        return {"sessions": len(net)}
     bt = compute_metrics(net, weights, *get_cost_params(), get_risk_free_rate())
     return {
-        "sessions": int(len(net)),
+        "sessions": len(net),
         "start_date": net.index[0].date().isoformat(),
         "end_date": net.index[-1].date().isoformat(),
         "sharpe_backtest_scale": float(bt["sharpe_ratio"]),
@@ -239,13 +239,13 @@ def breadth_stats(breadth: pd.Series) -> dict[str, Any]:
     held = breadth[breadth > 0]
     below = breadth[breadth < BREADTH_FALLBACK]
     return {
-        "sessions": int(len(breadth)),
+        "sessions": len(breadth),
         "opening_breadth": int(breadth.iloc[0]),
         "breadth_min": int(breadth.min()),
         "breadth_median": float(breadth.median()),
         "breadth_max": int(breadth.max()),
         "sessions_with_zero_selectable_assets": int((breadth == 0).sum()),
-        "sessions_below_fallback": int(len(below)),
+        "sessions_below_fallback": len(below),
         "first_session_below_fallback": (
             below.index.min().date().isoformat() if not below.empty else None
         ),
@@ -290,8 +290,8 @@ def fold_diagnostics(
                 "train_end": sp["train_end"],
                 "test_start": sp["test_start"],
                 "test_end": sp["test_end"],
-                "train_sessions_in_sample": int(len(train_idx)),
-                "test_sessions_in_sample": int(len(test_idx)),
+                "train_sessions_in_sample": len(train_idx),
+                "test_sessions_in_sample": len(test_idx),
                 "train_end_assets_priced": int(train_priced.iloc[-1]) if len(train_idx) else 0,
                 "train_end_assets_valid_momentum": (
                     int(train_valid.iloc[-1]) if len(train_idx) else 0
@@ -601,7 +601,7 @@ def main(argv: list[str] | None = None) -> int:
             "split_anchor": item["split_anchor"],
             "start_date": item["net"].index[0].date().isoformat(),
             "end_date": item["net"].index[-1].date().isoformat(),
-            "sessions": int(len(item["net"])),
+            "sessions": len(item["net"]),
             "price_width_min": int(frame.notna().sum(axis=1).reindex(item["net"].index).min()),
             "price_width_max": int(frame.notna().sum(axis=1).reindex(item["net"].index).max()),
             "path": path_summary(item["net"], item["weights"]),
@@ -691,8 +691,8 @@ def main(argv: list[str] | None = None) -> int:
     check(
         "aligned_index_matches_the_raw_cache_union",
         set(close_full.index) == set(raw_union_index),
-        observed=int(len(close_full.index)),
-        expected=int(len(raw_union_index)),
+        observed=len(close_full.index),
+        expected=len(raw_union_index),
     )
     check(
         "union_sample_reproduces_the_committed_config_faithful_record",

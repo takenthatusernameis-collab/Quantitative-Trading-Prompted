@@ -9,48 +9,37 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.csmomentum_common_inception_audit import (  # noqa: E402
+from research.csmomentum_common_inception_audit import (
     aligned_close_from_cache,
-    breadth_stats,
     fail,
     fingerprint,
     load_policy,
     scan_raw_cache,
 )
-from research.csmomentum_sample_gate_audit import (  # noqa: E402
-    BREADTH_FALLBACK,
+from research.csmomentum_sample_gate_audit import (
     COMMITTED_ARTIFACTS,
     EVALUATION_SAMPLE,
-    SAMPLE_ORDER,
     UNION_SAMPLE,
     WINDOW_SAMPLE,
     build_gate_table,
-    compare_published,
     decimals_of,
-    diagnostic_counts,
-    fold_diagnostics,
     max_disjoint_test_windows,
     mean_consecutive_overlap_days,
-    path_summary,
     sha256_file,
 )
-from research.month_end_candidate_reaudit import (  # noqa: E402
+from research.month_end_candidate_reaudit import (
     build_csmomentum,
-    gates_for,
     walkforward,
 )
-from research.promotion_feasibility_backtest import load_yaml  # noqa: E402
-from src.backtest.engine import get_cost_params, get_risk_free_rate  # noqa: E402
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
-from src.evaluation.walkforward import generate_walkforward_splits  # noqa: E402
-from src.features.momentum import compute_momentum  # noqa: E402
+from research.promotion_feasibility_backtest import load_yaml
+from src.backtest.engine import get_cost_params
+from src.evaluation.walkforward import generate_walkforward_splits
 
 CONFIG_CAND = REPO_ROOT / "config" / "csmomentum_candidate_001.yaml"
 POLICY_DEFAULT = REPO_ROOT / "config" / "sample_policy.yaml"
@@ -468,7 +457,7 @@ def main(argv: list[str] | None = None) -> int:
     report_lines.append("## Summary")
     report_lines.append("")
     report_lines.append(f"- Candidate: `{CANDIDATE_ID}`")
-    report_lines.append(f"- Gate scale: `backtest_sharpe_ratio` (backtest scale only)")
+    report_lines.append("- Gate scale: `backtest_sharpe_ratio` (backtest scale only)")
     report_lines.append(f"- Common inception (re-derived): `{ci_str}`")
     report_lines.append(f"- Verdict (published): **{results_pub[UNION_SAMPLE]['decision']['label']}**")
     report_lines.append(f"- Verdict survives Design A: **{'YES' if payload['delta_published_vs_design_a_union']['verdict_survives'] else 'NO'}**")
@@ -489,8 +478,8 @@ def main(argv: list[str] | None = None) -> int:
     report_lines.append("")
     report_lines.append("### 2.1 Published design (as in Cycle 907)")
     report_lines.append("")
-    report_lines.append(f"| Sample | Folds | WF mean OOS Sharpe (backtest) | Median | Positive folds | Pooled OOS trades | Mean consecutive overlap (days) | Max disjoint test windows | Decision |")
-    report_lines.append(f"|---|---|---|---|---|---|---|---|---|")
+    report_lines.append("| Sample | Folds | WF mean OOS Sharpe (backtest) | Median | Positive folds | Pooled OOS trades | Mean consecutive overlap (days) | Max disjoint test windows | Decision |")
+    report_lines.append("|---|---|---|---|---|---|---|---|---|")
     for name in SAMPLES:
         wf = results_pub[name]["wf"]
         indep = pub_indep[name]
@@ -498,8 +487,8 @@ def main(argv: list[str] | None = None) -> int:
     report_lines.append("")
     report_lines.append("### 2.2 Design A (non-overlapping test windows, primary sensitivity)")
     report_lines.append("")
-    report_lines.append(f"| Sample | Folds | WF mean OOS Sharpe (backtest) | Median | Positive folds | Pooled OOS trades | Mean consecutive overlap (days) | Max disjoint test windows | Decision |")
-    report_lines.append(f"|---|---|---|---|---|---|---|---|---|")
+    report_lines.append("| Sample | Folds | WF mean OOS Sharpe (backtest) | Median | Positive folds | Pooled OOS trades | Mean consecutive overlap (days) | Max disjoint test windows | Decision |")
+    report_lines.append("|---|---|---|---|---|---|---|---|---|")
     for name in SAMPLES:
         wf = results_a[name]["wf"]
         indep = a_indep[name]
@@ -507,8 +496,8 @@ def main(argv: list[str] | None = None) -> int:
     report_lines.append("")
     report_lines.append("### 2.3 Design B (configuration's embargo applied literally, informational)")
     report_lines.append("")
-    report_lines.append(f"| Sample | Folds | WF mean OOS Sharpe (backtest) | Median | Positive folds | Pooled OOS trades | Mean consecutive overlap (days) | Max disjoint test windows | Decision |")
-    report_lines.append(f"|---|---|---|---|---|---|---|---|---|")
+    report_lines.append("| Sample | Folds | WF mean OOS Sharpe (backtest) | Median | Positive folds | Pooled OOS trades | Mean consecutive overlap (days) | Max disjoint test windows | Decision |")
+    report_lines.append("|---|---|---|---|---|---|---|---|---|")
     for name in SAMPLES:
         wf = results_b[name]["wf"]
         indep = b_indep[name]
@@ -569,7 +558,7 @@ def main(argv: list[str] | None = None) -> int:
     exp_lines.append("Quantify how much of `csmomentum_001`'s walk-forward evidence survives a non-overlapping (embargoed) fold design, publish delta against published protocol, and state whether the published Rejected/Failed verdict survives (sensitivity only).")
     exp_lines.append("")
     exp_lines.append("## Data")
-    exp_lines.append(f"- Source: committed raw cache `data/raw/*.parquet` (cache-only, fetcher never called)")
+    exp_lines.append("- Source: committed raw cache `data/raw/*.parquet` (cache-only, fetcher never called)")
     exp_lines.append(f"- Universe: {universe}")
     exp_lines.append(f"- Common inception (re-derived): {ci_str}")
     exp_lines.append(f"- Test end: {test_end}")

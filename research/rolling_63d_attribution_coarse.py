@@ -16,9 +16,9 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
-from src.evaluation.drift import sharpe_persistence  # noqa: E402
-from src.simulation.paper_trading import PaperTradingState  # noqa: E402
+from src.evaluation.drift import sharpe_persistence
+from src.evaluation.sharpe import sharpe_ratio
+from src.simulation.paper_trading import PaperTradingState
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STATE_PATH = REPO_ROOT / "data" / "processed" / "paper_trading_state.yaml"
@@ -82,7 +82,7 @@ def main() -> int:
     for r in rows:
         print(
             f"{r['bucket']:<18}{r['sessions']:>9}{r['share_sessions']:>14}"
-            f"{str(r['share_return']):>13}{str(r['sharpe']):>10}{str(r['mean_daily_ret']):>12}"
+            f"{r['share_return']!s:>13}{r['sharpe']!s:>10}{r['mean_daily_ret']!s:>12}"
         )
 
     shares = [r["share_return"] for r in rows if r["share_return"] is not None]

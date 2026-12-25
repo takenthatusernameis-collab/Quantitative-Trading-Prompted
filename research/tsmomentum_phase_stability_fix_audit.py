@@ -31,7 +31,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.tsmomentum_walkforward_embargo_audit import (  # noqa: E402
+from research.tsmomentum_walkforward_embargo_audit import (
     CANDIDATE_ID,
     END_DATE,
     EXPERIMENTS_DIR,
@@ -55,23 +55,21 @@ from research.tsmomentum_walkforward_embargo_audit import (  # noqa: E402
     WF_TEST_MONTHS,
     WF_TRAIN_YEARS,
     AuditError,
-    build_candidate_path,
+    _apply_overlay,
     build_anchor,
+    build_candidate_path,
     decision_from_gates,
     evaluate_design,
     fail,
     fingerprint,
     gate_table,
     load_close_from_cache,
-    mean_consecutive_overlap_days,
-    max_disjoint_test_windows,
     published_splits,
     resolve_published_record,
     tracked_artifact_hashes,
-    _apply_overlay,
 )
-from src.backtest.engine import get_cost_params, get_risk_free_rate  # noqa: E402
-from src.features.momentum import build_weights  # noqa: E402
+from src.backtest.engine import get_cost_params, get_risk_free_rate
+from src.features.momentum import build_weights
 
 CYCLE = "913"
 THIN_TRADE_MAX = 10  # folds at or below this trade count are "thin-trade" folds

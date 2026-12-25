@@ -9,7 +9,6 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import pandas as pd
 import yaml
 
@@ -102,7 +101,7 @@ def scan_raw_cache(universe: list[str]) -> tuple[dict[str, dict[str, Any]], dict
         per_symbol_stats[sym] = {
             "first_date": index.min().date().isoformat(),
             "last_date": index.max().date().isoformat(),
-            "row_count": int(len(index)),
+            "row_count": len(index),
         }
     union_index = pd.DatetimeIndex(sorted(set().union(*indexes)))
     return per_symbol_stats, raw_hashes, union_index
@@ -155,7 +154,7 @@ def reference_sample_checks(net_ret: pd.Series) -> list[dict[str, Any]]:
                 "psr": REF_INCUMBENT_PSR,
             },
             "observed": {
-                "sessions": int(len(reference)),
+                "sessions": len(reference),
                 "sharpe": ref_sharpe,
                 "max_drawdown": ref_mdd,
                 "psr": ref_psr,
@@ -216,7 +215,7 @@ def main() -> int:
     union_fingerprint = {
         "first_date": union_index.min().date().isoformat(),
         "last_date": union_index.max().date().isoformat(),
-        "count": int(len(union_index)),
+        "count": len(union_index),
     }
 
     net_ret, weights, metrics = run_backtest(
@@ -247,7 +246,7 @@ def main() -> int:
     realized_index = pd.DatetimeIndex(net_ret.index)
     realized_start = realized_index.min().date().isoformat()
     realized_end = realized_index.max().date().isoformat()
-    realized_count = int(len(realized_index))
+    realized_count = len(realized_index)
     realized_equals_union = bool(
         realized_count == union_fingerprint["count"]
         and realized_start == union_fingerprint["first_date"]

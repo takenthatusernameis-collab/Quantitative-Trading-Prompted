@@ -57,18 +57,18 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.data_cost_inventory_002 import (  # noqa: E402
+from research.data_cost_inventory_002 import (
     fingerprint,
     moving_block_bootstrap_mean,
     tracked_artifact_hashes,
 )
-from research.month_end_candidate_reaudit import path_returns  # noqa: E402
-from src.backtest.engine import compute_metrics  # noqa: E402
-from src.backtest.rebalance import build_month_end_weights  # noqa: E402
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
-from src.evaluation.statistics import compute_dsr  # noqa: E402
-from src.evaluation.walkforward import generate_walkforward_splits  # noqa: E402
-from src.features.momentum import compute_momentum  # noqa: E402
+from research.month_end_candidate_reaudit import path_returns
+from src.backtest.engine import compute_metrics
+from src.backtest.rebalance import build_month_end_weights
+from src.evaluation.sharpe import sharpe_ratio
+from src.evaluation.statistics import compute_dsr
+from src.evaluation.walkforward import generate_walkforward_splits
+from src.features.momentum import compute_momentum
 
 CYCLE = "935"
 
@@ -314,7 +314,7 @@ def evaluate(
                 "fold": number,
                 "test_start": str(window[0].date()),
                 "test_end": str(window[-1].date()),
-                "sessions": int(len(window)),
+                "sessions": len(window),
                 "test_sharpe": float(candidate_sharpe),
                 "test_sharpe_backtest": float(metrics["sharpe_ratio"]),
                 "benchmark_sharpe": float(bench_sharpe),
@@ -392,7 +392,7 @@ def evaluate(
             "ci_low": float(boot["ci_low"]),
             "ci_high": float(boot["ci_high"]),
         },
-        "oos_sessions": int(len(oos_index)),
+        "oos_sessions": len(oos_index),
         "absolute_oos_sharpe": float(absolute_sharpe),
         "absolute_oos_ann_return": float(oos_net.mean() * 252.0),
         "oos_index": [str(date.date()) for date in oos_index],
@@ -884,7 +884,7 @@ def build_payload() -> dict[str, Any]:
     payload = {
         "cycle": CYCLE,
         "config": config,
-        "sessions": int(len(close)),
+        "sessions": len(close),
         "evaluation": evaluation,
         "capture": capture,
         "post_2009": {"excess": post_excess, "folds": len(post_folds)},

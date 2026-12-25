@@ -61,16 +61,16 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from src.backtest.engine import compute_metrics, get_cost_params, get_risk_free_rate  # noqa: E402
-from src.backtest.rebalance import build_month_end_weights, month_end_sessions  # noqa: E402
-from src.evaluation.risk import realized_vol_scale  # noqa: E402
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
-from src.evaluation.utils import fetch_close_prices, max_drawdown  # noqa: E402
-from src.evaluation.walkforward import (  # noqa: E402
+from src.backtest.engine import compute_metrics, get_cost_params, get_risk_free_rate
+from src.backtest.rebalance import build_month_end_weights, month_end_sessions
+from src.evaluation.risk import realized_vol_scale
+from src.evaluation.sharpe import sharpe_ratio
+from src.evaluation.utils import fetch_close_prices, max_drawdown
+from src.evaluation.walkforward import (
     generate_walkforward_splits,
     summarize_walkforward,
 )
-from src.features.momentum import (  # noqa: E402
+from src.features.momentum import (
     build_weights,
     compute_momentum,
     select_top_decile,
@@ -305,7 +305,7 @@ def walkforward(
                 "fold": i + 1,
                 "test_start": sp["test_start"],
                 "test_end": sp["test_end"],
-                "test_sessions": int(len(r)),
+                "test_sessions": len(r),
                 "test_sharpe": float(bt["sharpe_ratio"]),
                 "test_sharpe_canonical": float(sharpe_ratio(r)),
                 "test_ann_return": float(bt["annualized_return"]),

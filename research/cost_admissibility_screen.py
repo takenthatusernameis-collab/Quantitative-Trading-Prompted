@@ -64,10 +64,11 @@ from __future__ import annotations
 
 import hashlib
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -77,22 +78,22 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.month_end_candidate_reaudit import (  # noqa: E402
+from research.month_end_candidate_reaudit import (
     build_csmomentum as build_csmomentum_path,
 )
-from research.month_end_candidate_reaudit import (  # noqa: E402
+from research.month_end_candidate_reaudit import (
     build_macroregime as build_macroregime_path,
 )
-from research.sectorrotation_long_sample_feasibility import (  # noqa: E402
+from research.sectorrotation_long_sample_feasibility import (
     build_monthly_weights as build_sectorrotation_weights,
 )
-from research.sectorrotation_long_sample_feasibility import (  # noqa: E402
+from research.sectorrotation_long_sample_feasibility import (
     month_end_dates as sectorrotation_month_end_dates,
 )
-from src.backtest.engine import compute_metrics, get_cost_params, get_risk_free_rate  # noqa: E402
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
-from src.evaluation.walkforward import generate_walkforward_splits  # noqa: E402
-from src.features.momentum import compute_momentum, select_top_decile  # noqa: E402
+from src.backtest.engine import compute_metrics, get_cost_params, get_risk_free_rate
+from src.evaluation.sharpe import sharpe_ratio
+from src.evaluation.walkforward import generate_walkforward_splits
+from src.features.momentum import compute_momentum, select_top_decile
 
 RAW_DIR = REPO_ROOT / "data" / "raw"
 PROCESSED_DIR = REPO_ROOT / "data" / "processed"
@@ -541,7 +542,7 @@ def walkforward_table(
                 "fold": i + 1,
                 "test_start": sp["test_start"],
                 "test_end": sp["test_end"],
-                "n_sessions": int(len(idx)),
+                "n_sessions": len(idx),
                 "test_sharpe": float(m["sharpe_ratio"]),
                 "test_canonical_sharpe": float(sharpe_ratio(r)),
                 "test_ann_return": float(m["annualized_return"]),
@@ -1385,7 +1386,7 @@ def screen_candidate(cand: Candidate) -> dict[str, Any]:
     """Compute every cost-admissibility quantity for one candidate."""
     gross = cand.gross
     turnover = cand.turnover
-    n_sessions = int(len(gross))
+    n_sessions = len(gross)
     annual_turnover = annual_turnover_units(turnover)
     gross_ann = annualized_return(gross)
     gross_ann_arith = float(gross.mean() * 252.0)
@@ -1566,11 +1567,11 @@ def screen_candidate(cand: Candidate) -> dict[str, Any]:
             )
             <= 1e-12
         ),
-        "wf_folds": int(len(df)),
+        "wf_folds": len(df),
         "wf_mean_oos_sharpe": float(df["test_sharpe"].mean()) if not df.empty else float("nan"),
         "wf_positive_fold_rate": float((df["test_sharpe"] > 0).mean()) if not df.empty else float("nan"),
         "wf_pooled_trades": int(df["test_trades"].sum()) if not df.empty else 0,
-        "wf_pooled_sessions": int(len(pooled)),
+        "wf_pooled_sessions": len(pooled),
         "benchmark_wf_mean_oos_sharpe": (
             float(bench_df["test_sharpe"].mean()) if not bench_df.empty else float("nan")
         ),
@@ -2073,7 +2074,7 @@ def verify_overnight_leg_identity() -> dict[str, Any]:
     identity = (((1.0 + overnight) * (1.0 + intraday) - 1.0) - c2c).abs().iloc[1:]
     return {
         "max_abs_error": float(identity.max().max()),
-        "sessions": int(len(cal)),
+        "sessions": len(cal),
         "missing_opens": int(open_.isna().sum().sum()),
     }
 
@@ -2103,7 +2104,7 @@ def verify_calendar_against_committed() -> dict[str, Any]:
         "weights_max_abs_diff": w_diff,
         "gross_max_abs_diff": gross_diff,
         "turnover_max_abs_diff": turn_diff,
-        "sessions": int(len(common)),
+        "sessions": len(common),
     }
 
 
@@ -2125,7 +2126,7 @@ def verify_incumbent_artifact() -> dict[str, Any]:
         "cost_max_abs_diff": cost_diff,
         "net_max_abs_diff": net_diff,
         "weight_max_abs_diff": weight_diff,
-        "sessions": int(len(sim)),
+        "sessions": len(sim),
         "start": str(sim.index.min().date()),
         "end": str(sim.index.max().date()),
     }

@@ -614,7 +614,7 @@ def run_grid(close: pd.DataFrame) -> dict:
     within = plateau_df[
         (plateau_df["test_sharpe"] - baseline_test_sharpe).abs() <= threshold
     ]
-    n_within = int(len(within))
+    n_within = len(within)
     plateau_pass = n_within >= GATE_PLATEAU_MIN_LOOKBACKS
 
     print(f"  Baseline (252,21,0.5) test Sharpe: {baseline_test_sharpe:.4f} (rank {baseline_rank}/{N_GRID_CONFIGS})")
@@ -1227,13 +1227,13 @@ cross-sectional momentum in liquid US ETFs, and with the repository's own
 parameter-peak caveat (Cycle 3).
 """
     elif gates["label"] == "Credible candidate for further validation":
-        md += f"""All four promotion gates passed. Per the pre-registered decision
+        md += """All four promotion gates passed. Per the pre-registered decision
 discipline, `csmomentum_001` advances as a **credible candidate for further
 validation**. Cycle 14 will explore risk overlays (vol-target, DD control,
 regime filter) on the frozen baseline.
 """
     else:
-        md += f"""The pre-registered falsification condition is not met, but one or more
+        md += """The pre-registered falsification condition is not met, but one or more
 promotion gates (pooled trades / plateau) failed. Per the pre-registered
 decision discipline, `csmomentum_001` is an **exploratory signal**: some
 promise, gates not fully cleared; Cycle 14 will conduct limited follow-up.
@@ -1350,7 +1350,7 @@ def main() -> None:
     print("\n" + "=" * 60)
     print("CYCLE 13 COMPLETE")
     print("=" * 60)
-    print(f"Promotion gates:")
+    print("Promotion gates:")
     print(f"  1. WF mean OOS Sharpe >= {GATE_WF_SHARPE_MIN}: {gates['mean_wf_sharpe']:.4f} "
           f"({'PASS' if gates['gate1_wf_sharpe'] else 'FAIL'})")
     print(f"  2. Positive fold rate >= {GATE_POSITIVE_FOLD_RATE_MIN:.0%}: {gates['pct_positive']:.1%} "

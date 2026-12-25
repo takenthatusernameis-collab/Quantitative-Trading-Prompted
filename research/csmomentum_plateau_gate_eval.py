@@ -61,23 +61,23 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.csmomentum_common_inception_audit import (  # noqa: E402
+from research.csmomentum_common_inception_audit import (
     aligned_close_from_cache,
     fingerprint,
 )
-from research.month_end_candidate_reaudit import (  # noqa: E402
+from research.month_end_candidate_reaudit import (
     compare_published,
     path_metrics,
     path_returns,
     walkforward,
 )
-from research.promotion_feasibility_backtest import load_yaml, scan_raw_cache  # noqa: E402
-from src.backtest.engine import get_cost_params  # noqa: E402
-from src.backtest.rebalance import build_month_end_weights  # noqa: E402
-from src.evaluation.sharpe import backtest_sharpe_ratio  # noqa: E402
-from src.evaluation.statistics import compute_dsr, compute_psr  # noqa: E402
-from src.evaluation.walkforward import generate_walkforward_splits  # noqa: E402
-from src.features.momentum import compute_momentum, select_top_decile  # noqa: E402
+from research.promotion_feasibility_backtest import load_yaml, scan_raw_cache
+from src.backtest.engine import get_cost_params
+from src.backtest.rebalance import build_month_end_weights
+from src.evaluation.sharpe import backtest_sharpe_ratio
+from src.evaluation.statistics import compute_dsr, compute_psr
+from src.evaluation.walkforward import generate_walkforward_splits
+from src.features.momentum import compute_momentum, select_top_decile
 
 CONFIG_CAND = REPO_ROOT / "config" / "csmomentum_candidate_001.yaml"
 RAW_DIR = REPO_ROOT / "data" / "raw"
@@ -309,7 +309,7 @@ def plateau_gate(
         "threshold_rule": "max(0.1, 10% x |baseline test Sharpe|)",
         "lookbacks": rows,
         "n_within": int(n_within),
-        "n_lookbacks": int(len(sub)),
+        "n_lookbacks": len(sub),
         "fraction": float(fraction),
         "min_lookbacks_required": int(min_lookbacks),
         "passed": bool(n_within >= min_lookbacks),
@@ -641,8 +641,8 @@ def evaluate() -> dict[str, Any]:
     gate1_min = float(gate_cfg["wf_mean_oos_sharpe_min"])
     clearing = grid[grid["wf_mean_test_sharpe"] >= gate1_min]
     robustness = {
-        "n_configs": int(len(grid)),
-        "n_clearing_gate1": int(len(clearing)),
+        "n_configs": len(grid),
+        "n_clearing_gate1": len(clearing),
         "clearing": [
             {
                 "lookback": int(r["lookback"]),
@@ -686,7 +686,7 @@ def evaluate() -> dict[str, Any]:
     )
     dsr_actual = compute_dsr(
         test_net,
-        n_configs=int(len(grid)),
+        n_configs=len(grid),
         n_bootstrap=N_BOOTSTRAP,
         block_size=BLOCK_SIZE,
         seed=SEED,
@@ -756,7 +756,7 @@ def evaluate() -> dict[str, Any]:
         "test_window_median": float(test_holding.median()),
         "test_window_min": int(test_holding.min()),
         "test_window_max": int(test_holding.max()),
-        "test_window_sessions": int(len(test_holding)),
+        "test_window_sessions": len(test_holding),
         "note": (
             "the shared selection module holds every asset whose cross-sectional RANK is "
             ">= max_rank x (1 - top_fraction) (the rule documented in "
@@ -832,8 +832,8 @@ def evaluate() -> dict[str, Any]:
     )
     check(
         "grid_size_is_the_pre_registered_unique_combination_count",
-        int(len(grid)) == 18,
-        observed=int(len(grid)),
+        len(grid) == 18,
+        observed=len(grid),
         expected=18,
     )
     check(
@@ -873,14 +873,14 @@ def evaluate() -> dict[str, Any]:
             "union_sample": {
                 "start": close_union.index[0].date().isoformat(),
                 "end": close_union.index[-1].date().isoformat(),
-                "sessions": int(len(close_union)),
+                "sessions": len(close_union),
                 "price_width_min": int(close_union.notna().sum(axis=1).min()),
                 "price_width_max": int(close_union.notna().sum(axis=1).max()),
             },
             "common_inception_slice": {
                 "start": close_slice.index[0].date().isoformat(),
                 "end": close_slice.index[-1].date().isoformat(),
-                "sessions": int(len(close_slice)),
+                "sessions": len(close_slice),
                 "common_inception": common_inception.date().isoformat(),
                 "price_width_min": int(close_slice.notna().sum(axis=1).min()),
                 "price_width_max": int(close_slice.notna().sum(axis=1).max()),
@@ -958,7 +958,7 @@ def evaluate() -> dict[str, Any]:
                 "e_max": float(dsr_pre["e_max"]),
             },
             "dsr_actual_n": {
-                "n_configs": int(len(grid)),
+                "n_configs": len(grid),
                 "dsr": float(dsr_actual["dsr"]),
                 "dsr_probability": float(dsr_actual["dsr_probability"]),
                 "sr_observed": float(dsr_actual["sr_observed"]),

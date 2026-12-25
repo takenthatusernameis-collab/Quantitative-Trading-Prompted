@@ -630,7 +630,7 @@ def inspect_raw_file(path: Path, rel_path: str) -> dict[str, Any]:
     return {
         "path": rel_path,
         "provenance": _provenance_for(rel_path),
-        "rows": int(len(frame)),
+        "rows": len(frame),
         "columns": list(frame.columns),
         "price_column": price_col or "-",
         "first": stamps[0].isoformat(),
@@ -721,7 +721,7 @@ def build_processed_inventory(processed_dir: Path) -> list[dict[str, Any]]:
             except Exception:  # noqa: S112 - non-parquet processed file (e.g. .yaml); skip silently
                 continue
             parquet_files += 1
-            rows += int(len(frame))
+            rows += len(frame)
             index = frame.index
             stamps = None
             if isinstance(index, pd.DatetimeIndex) and len(index):

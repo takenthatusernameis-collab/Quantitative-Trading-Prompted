@@ -53,15 +53,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.data_cost_inventory_002 import (  # noqa: E402
+from research.data_cost_inventory_002 import (
     fingerprint,
     moving_block_bootstrap_mean,
     tracked_artifact_hashes,
 )
-from src.backtest.engine import compute_metrics  # noqa: E402
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
-from src.evaluation.statistics import compute_dsr  # noqa: E402
-from src.evaluation.walkforward import generate_walkforward_splits  # noqa: E402
+from src.evaluation.sharpe import sharpe_ratio
+from src.evaluation.statistics import compute_dsr
+from src.evaluation.walkforward import generate_walkforward_splits
 
 CYCLE = "938"
 
@@ -323,7 +322,7 @@ def evaluate(close: pd.DataFrame, config: dict[str, Any], volume: pd.DataFrame) 
             {
                 "test_start": split["test_start"],
                 "test_end": split["test_end"],
-                "sessions": int(len(oos_idx)),
+                "sessions": len(oos_idx),
                 "sharpe_canonical": float(s_sharpe),
                 "sharpe_backtest": float(sharpe_ratio(s + rf_annual / 252.0)),  # rough
                 "benchmark_sharpe": float(b_sharpe),
@@ -524,7 +523,7 @@ def render_experiment(payload: dict[str, Any]) -> str:
     if verdict_res["falsified"]:
         lines.append(f"The candidate is **falsified**: condition(s) {', '.join(verdict_res['fired'])} fired. It is labelled **{verdict_res['label']}**; it is not promoted, not simulated and not paper-traded, and its configuration is retired as written (no variant is opened).")
     else:
-        lines.append(f"The candidate passes all pre-registered falsification conditions.")
+        lines.append("The candidate passes all pre-registered falsification conditions.")
     lines.append("")
     lines.append("**No other candidate's verdict changes.** The incumbent `tsmomentum_spytrend_001` stays a **Credible Candidate** and **NO-GO** for promotion; every closed line keeps its committed status.")
     lines.append("")
@@ -555,7 +554,7 @@ def build_payload() -> dict[str, Any]:
     payload = {
         "cycle": CYCLE,
         "config": config,
-        "sessions": int(len(close)),
+        "sessions": len(close),
         "evaluation": evaluation,
     }
     payload["verdict"] = verdict(payload)

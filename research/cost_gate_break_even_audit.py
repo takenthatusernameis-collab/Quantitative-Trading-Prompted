@@ -16,7 +16,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from src.backtest.engine import get_cost_params, get_risk_free_rate  # noqa: E402
+from src.backtest.engine import get_cost_params, get_risk_free_rate
 
 REPORTS_DIR = REPO_ROOT / "research" / "reports"
 EXPERIMENTS_DIR = REPO_ROOT / "research" / "experiments"
@@ -132,12 +132,12 @@ def compute_bid_ask_floor() -> dict[str, Any]:
 
 def tsmom_build_path_with_cost(close: pd.DataFrame, cost_frac: float):
     from research.tsmomentum_walkforward_embargo_audit import (
-        build_weights,
         LOOKBACK,
         SKIP,
-        TOP_FRACTION,
         SPY_SMA_WINDOW,
+        TOP_FRACTION,
         _apply_overlay,
+        build_weights,
     )
 
     weights = build_weights(close, lookback=LOOKBACK, skip=SKIP, top_fraction=TOP_FRACTION)
@@ -175,9 +175,9 @@ def tsmom_gate_metrics_at_cost_full(cost_frac: float) -> dict[str, Any]:
         return _CACHE[("tsmom", float(cost_frac))]
     from research.tsmomentum_walkforward_embargo_audit import (
         SYMBOLS,
-        load_close_from_cache,
         evaluate_design,
         gate_table,
+        load_close_from_cache,
         published_splits,
     )
 
@@ -205,11 +205,17 @@ def tsmom_gate_metrics_at_cost_full(cost_frac: float) -> dict[str, Any]:
 def csmom_gate_metrics_at_cost_full(cost_frac: float) -> dict[str, Any]:
     if ("csmom", float(cost_frac)) in _CACHE:
         return _CACHE[("csmom", float(cost_frac))]
-    from research.month_end_candidate_reaudit import build_csmomentum, walkforward, CONFIG_CS
-    from research.csmomentum_sample_gate_audit import aligned_close_from_cache
+    from research.csmomentum_sample_gate_audit import (
+        aligned_close_from_cache,
+        build_gate_table,
+    )
+    from research.month_end_candidate_reaudit import (
+        CONFIG_CS,
+        build_csmomentum,
+        walkforward,
+    )
     from research.promotion_feasibility_backtest import load_yaml
     from src.evaluation.walkforward import generate_walkforward_splits
-    from research.csmomentum_sample_gate_audit import build_gate_table
 
     cand = load_yaml(CONFIG_CS)
     universe = list(cand["universe"])
@@ -257,11 +263,11 @@ def sector_gate_metrics_at_cost_full(cost_frac: float) -> dict[str, Any]:
     if "sector_data" not in _CACHE:
         from research.sectorrotation_long_sample_feasibility import (
             CONFIG_CAND,
-            load_yaml,
             build_monthly_weights,
             compute_momentum,
-            select_top_decile,
+            load_yaml,
             month_end_dates,
+            select_top_decile,
         )
         from research.tsmomentum_walkforward_embargo_audit import load_close_from_cache
         from src.evaluation.walkforward import generate_walkforward_splits
@@ -295,7 +301,10 @@ def sector_gate_metrics_at_cost_full(cost_frac: float) -> dict[str, Any]:
         _CACHE["sector_data"] = {"close": close, "weights": weights, "splits": splits}
     d = _CACHE["sector_data"]
     close, weights, splits = d["close"], d["weights"], d["splits"]
-    from research.sectorrotation_long_sample_feasibility import portfolio_returns, evaluate_walkforward
+    from research.sectorrotation_long_sample_feasibility import (
+        evaluate_walkforward,
+        portfolio_returns,
+    )
     net_ret, turnover = portfolio_returns(close, weights, float(cost_frac))
     rows = evaluate_walkforward(net_ret, turnover, splits)
     sharpes = [r["test_sharpe"] for r in rows if not np.isnan(r["test_sharpe"])]

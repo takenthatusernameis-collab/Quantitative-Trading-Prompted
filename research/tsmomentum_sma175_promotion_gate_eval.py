@@ -4,8 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
-import json
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -19,21 +17,11 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from research.run_cycle6 import (
-    DD_THRESHOLD,
-    END_DATE,
     LOOKBACK,
     SKIP,
     SPY_SMA_WINDOW,
-    START_DATE,
     SYMBOLS,
     TOP_FRACTION,
-    VOL_TARGET,
-    VOL_TARGET_LOOKBACK,
-    WF_EMBARGO_DAYS,
-    WF_PURGE_DAYS,
-    WF_STEP_MONTHS,
-    WF_TEST_MONTHS,
-    WF_TRAIN_YEARS,
     _apply_overlay,
 )
 from src.evaluation.sharpe import (
@@ -197,7 +185,7 @@ def evaluate() -> dict[str, Any]:
     cum63 = (1.0 + rolling63).cumprod()
     rolling_63d_max_dd = float((cum63 / cum63.expanding().max() - 1.0).min()) if len(cum63) > 0 else 0.0
     regime_flips = count_regime_flips_from_exposure(close, spy_sma_window=SMA_NEW)
-    track_record_length = int(len(net_ret))
+    track_record_length = len(net_ret)
     psr_res = (
         compute_psr(
             net_ret,

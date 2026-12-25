@@ -40,18 +40,18 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.sectorrotation_long_sample_feasibility import (  # noqa: E402
+from research.sectorrotation_long_sample_feasibility import (
     build_monthly_weights,
     month_end_dates,
     portfolio_returns,
 )
-from src.backtest.engine import get_cost_params, run_backtest  # noqa: E402
-from src.backtest.rebalance import month_end_sessions  # noqa: E402
-from src.data.yfinance_fetcher import fetch_universe  # noqa: E402
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
-from src.evaluation.statistics import compute_psr  # noqa: E402
-from src.evaluation.utils import max_drawdown  # noqa: E402
-from src.features.momentum import build_weights, compute_momentum, select_top_decile  # noqa: E402
+from src.backtest.engine import get_cost_params, run_backtest
+from src.backtest.rebalance import month_end_sessions
+from src.data.yfinance_fetcher import fetch_universe
+from src.evaluation.sharpe import sharpe_ratio
+from src.evaluation.statistics import compute_psr
+from src.evaluation.utils import max_drawdown
+from src.features.momentum import build_weights, compute_momentum, select_top_decile
 
 CONFIG_CAND = REPO_ROOT / "config" / "sectorrotation_candidate_001.yaml"
 CONFIG_INCUMBENT = REPO_ROOT / "config" / "simulation_candidate_001.yaml"

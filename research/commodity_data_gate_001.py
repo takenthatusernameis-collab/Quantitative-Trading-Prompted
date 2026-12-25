@@ -63,7 +63,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from src.evaluation.walkforward import (  # noqa: E402
+from src.evaluation.walkforward import (
     generate_walkforward_splits,
 )
 
@@ -153,8 +153,8 @@ def measure_symbol(symbol: str, frame: pd.DataFrame) -> dict[str, Any]:
     worst_date = worst.idxmax() if len(worst.dropna()) else None
     return {
         "symbol": symbol,
-        "rows": int(len(frame)),
-        "close_rows": int(len(close)),
+        "rows": len(frame),
+        "close_rows": len(close),
         "first": str(frame.index[0].date()),
         "last": str(frame.index[-1].date()),
         "missing_prices": int(frame[PRICE_FIELD].isna().sum()),
@@ -213,10 +213,10 @@ def compare_with_cache(
     return {
         "symbol": symbol,
         "cache_present": True,
-        "overlap_sessions": int(len(common)),
+        "overlap_sessions": len(common),
         "identical_sessions": identical,
         "max_abs_diff": max_diff,
-        "extension_sessions": int(len(extension)),
+        "extension_sessions": len(extension),
         "extension_first": str(extension[0].date()) if len(extension) else "-",
         "extension_last": str(extension[-1].date()) if len(extension) else "-",
         "cache_first": str(cache.index[0].date()),
@@ -312,7 +312,7 @@ def measure_panel(scratch_dir: Path, raw_dir: Path) -> dict[str, Any]:
     gate = {
         "common_inception": str(common_inception.date()),
         "common_end": str(common_end.date()),
-        "business_days": int(len(business_days)),
+        "business_days": len(business_days),
         "required_business_days": REQUIRED_BUSINESS_DAYS,
         "common_inception_deadline": COMMON_INCEPTION_DEADLINE,
         "session_calendar_folds": len(session_folds),
@@ -336,7 +336,7 @@ def measure_panel(scratch_dir: Path, raw_dir: Path) -> dict[str, Any]:
         "gate": gate,
         "bdate_splits": bdate_splits,
         "session_splits": session_folds,
-        "session_count": int(len(session_index)),
+        "session_count": len(session_index),
         "session_first": str(session_index[0].date()),
         "session_last": str(session_index[-1].date()),
     }

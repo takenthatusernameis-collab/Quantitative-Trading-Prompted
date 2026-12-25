@@ -49,10 +49,10 @@ from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
-from src.evaluation.statistics import block_bootstrap_sharpe  # noqa: E402
-from src.simulation.engine import _load_market_data, run_simulation  # noqa: E402
-from src.simulation.paper_trading import (  # noqa: E402
+from src.evaluation.sharpe import sharpe_ratio
+from src.evaluation.statistics import block_bootstrap_sharpe
+from src.simulation.engine import _load_market_data, run_simulation
+from src.simulation.paper_trading import (
     PaperTradingConfig,
     PaperTradingState,
     run_daily_paper_update,
@@ -205,7 +205,7 @@ def decompose_window(layers: dict, sl: slice) -> dict:
         "residual": residual,
         "observed": c_net,
         "arithmetic": arithmetic,
-        "n_sessions": int(len(net)),
+        "n_sessions": len(net),
         "regime_off_sessions": int((layers["regime"].iloc[sl] == 0).sum()),
         "vol_scale_mean": float(layers["vol_scale"].iloc[sl].mean()),
         "dd_scale_min": float(layers["dd_scale"].iloc[sl].min()),
@@ -430,7 +430,7 @@ def main() -> int:
     print("=== Trailing-window attribution (read-only) ===")
     print(f"state file          : {STATE_PATH}")
     print(f"last_run_date       : {state.get('last_run_date')}  sessions: {len(dates)}")
-    print(f"sharpe convention   : arithmetic_annualized_rf0 (canonical)")
+    print("sharpe convention   : arithmetic_annualized_rf0 (canonical)")
 
     sim = run_simulation(config, config.history_start, dates[-1])
     close, _ = _load_market_data(list(config.universe), config.history_start, dates[-1])

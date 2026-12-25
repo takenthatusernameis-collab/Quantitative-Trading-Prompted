@@ -25,7 +25,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.tsmomentum_walkforward_embargo_audit import (  # noqa: E402
+from research.tsmomentum_walkforward_embargo_audit import (
     CANDIDATE_ID,
     EXPERIMENTS_DIR,
     GATE_WF_MEAN_MIN,
@@ -37,7 +37,7 @@ from research.tsmomentum_walkforward_embargo_audit import (  # noqa: E402
     resolve_published_record,
     tracked_artifact_hashes,
 )
-from research.tsmomentum_walkforward_mean_robustness_audit import (  # noqa: E402
+from research.tsmomentum_walkforward_mean_robustness_audit import (
     run_audit as run_robustness_audit,
 )
 

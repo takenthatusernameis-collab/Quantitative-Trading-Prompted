@@ -44,6 +44,7 @@ Read-only and decision-neutral:
 
 from __future__ import annotations
 
+import argparse
 import ast
 import hashlib
 import json
@@ -53,7 +54,6 @@ import sys
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
-import argparse
 
 import numpy as np
 import pandas as pd
@@ -62,21 +62,21 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.promotion_feasibility_backtest import (  # noqa: E402
+from research.promotion_feasibility_backtest import (
     PSR_TARGET_BACKTEST_SCALE,
     count_regime_flips,
     load_yaml,
     rolling_window,
     scan_raw_cache,
 )
-from src.backtest import engine  # noqa: E402
-from src.backtest.engine import run_backtest  # noqa: E402
-from src.data.yfinance_fetcher import fetch_universe  # noqa: E402
-from src.evaluation.sharpe import backtest_sharpe_ratio, sharpe_ratio  # noqa: E402
-from src.evaluation.statistics import compute_psr  # noqa: E402
-from src.evaluation.utils import max_drawdown  # noqa: E402
-from src.features.momentum import compute_momentum  # noqa: E402
-from src.simulation.evaluation import (  # noqa: E402
+from src.backtest import engine
+from src.backtest.engine import run_backtest
+from src.data.yfinance_fetcher import fetch_universe
+from src.evaluation.sharpe import backtest_sharpe_ratio, sharpe_ratio
+from src.evaluation.statistics import compute_psr
+from src.evaluation.utils import max_drawdown
+from src.features.momentum import compute_momentum
+from src.simulation.evaluation import (
     classify_psr,
     evaluate_promotion_gates,
     map_decision,
@@ -219,14 +219,14 @@ def sample_metrics(net_ret: pd.Series) -> dict[str, Any]:
     rolling_sharpe_63d, rolling_mdd_63d = rolling_window(net_ret, ROLLING_WINDOW)
     psr_res = compute_psr(net_ret, sr_target=PSR_TARGET_BACKTEST_SCALE, seed=PSR_SEED)
     return {
-        "sessions": int(len(net_ret)),
+        "sessions": len(net_ret),
         "start_date": net_ret.index.min().date().isoformat(),
         "end_date": net_ret.index.max().date().isoformat(),
         "paper_sharpe": sharpe_ratio(net_ret),
         "paper_max_dd": max_drawdown(net_ret),
         "rolling_sharpe_63d": rolling_sharpe_63d,
         "rolling_63d_max_dd": rolling_mdd_63d,
-        "paper_days": int(len(net_ret)),
+        "paper_days": len(net_ret),
         "sharpe_observed_canonical": float(psr_res["sharpe_observed"]),
         "sharpe_se": float(psr_res["sharpe_se"]),
         "sharpe_backtest_scale": backtest_sharpe_ratio(net_ret),
@@ -393,7 +393,7 @@ def main(argv: list[str] | None = None) -> int:
     union_realized = {
         "start_date": realized_index.min().date().isoformat(),
         "end_date": realized_index.max().date().isoformat(),
-        "sessions": int(len(realized_index)),
+        "sessions": len(realized_index),
         "equals_raw_cache_union": bool(
             len(realized_index) == len(union_index)
             and realized_index.equals(union_index)
@@ -410,14 +410,14 @@ def main(argv: list[str] | None = None) -> int:
     peak = union_cum.loc[:trough].idxmax()
     era = {
         "before_common_inception": {
-            "sessions": int(len(pre_net)),
+            "sessions": len(pre_net),
             "start_date": pre_net.index.min().date().isoformat(),
             "end_date": pre_net.index.max().date().isoformat(),
             "sharpe": sharpe_ratio(pre_net),
             "max_drawdown": max_drawdown(pre_net),
         },
         "from_common_inception": {
-            "sessions": int(len(window_net)),
+            "sessions": len(window_net),
             "start_date": window_net.index.min().date().isoformat(),
             "end_date": window_net.index.max().date().isoformat(),
             "sharpe": sharpe_ratio(window_net),
@@ -490,7 +490,7 @@ def main(argv: list[str] | None = None) -> int:
         width = union_width.reindex(series.index)
         breadth = momentum_breadth.reindex(series.index)
         samples[name]["cross_section"] = {
-            "sessions": int(len(series)),
+            "sessions": len(series),
             "opening_date": series.index.min().date().isoformat(),
             "opening_width": int(width.iloc[0]),
             "price_width_min": int(width.min()),
@@ -520,7 +520,7 @@ def main(argv: list[str] | None = None) -> int:
             slice_nonzero.index.min().date().isoformat() if not slice_nonzero.empty else None
         ),
         "first_session_with_a_position": first_position_date,
-        "sessions_differing_from_the_warmup_variant": int(len(differing)),
+        "sessions_differing_from_the_warmup_variant": len(differing),
         "first_differing_session": (
             differing.min().date().isoformat() if len(differing) else None
         ),
@@ -710,7 +710,7 @@ def main(argv: list[str] | None = None) -> int:
             "expected": {
                 "first_date": union_index.min().date().isoformat(),
                 "last_date": union_index.max().date().isoformat(),
-                "count": int(len(union_index)),
+                "count": len(union_index),
             },
             "observed": union_realized,
             "pass": bool(union_realized["equals_raw_cache_union"]),
@@ -751,8 +751,8 @@ def main(argv: list[str] | None = None) -> int:
             "name": "common_inception_sample_sessions_are_a_subset_of_the_union_sample",
             "expected": "every common-inception session exists in the union sample",
             "observed": {
-                "slice_sessions": int(len(slice_net)),
-                "window_sessions": int(len(window_net)),
+                "slice_sessions": len(slice_net),
+                "window_sessions": len(window_net),
                 "subset": bool(
                     set(slice_net.index).issubset(set(union_net.index))
                     and set(window_net.index).issubset(set(union_net.index))
@@ -830,7 +830,7 @@ def main(argv: list[str] | None = None) -> int:
             "universe": universe,
             "union_start_date": union_start,
             "union_end_date": union_end,
-            "union_sessions": int(len(union_index)),
+            "union_sessions": len(union_index),
             "common_inception": common_inception_str,
             "per_symbol_stats": per_symbol_stats,
             "sha256_raw_files": raw_hashes,

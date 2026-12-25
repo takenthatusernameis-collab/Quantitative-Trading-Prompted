@@ -23,8 +23,8 @@ import argparse
 import hashlib
 import json
 import sys
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable
 
 import numpy as np
 import pandas as pd
@@ -104,8 +104,8 @@ def fingerprint(paths: Iterable[Path]) -> dict[str, str]:
 
 
 def read_only_targets() -> list[Path]:
-    targets = list(sorted(RAW_DIR.glob("*.parquet")))
-    targets += list(sorted(CONFIG_DIR.glob("*.yaml")))
+    targets = sorted(RAW_DIR.glob("*.parquet"))
+    targets += sorted(CONFIG_DIR.glob("*.yaml"))
     targets += [STATE_PATH]
     return targets
 
@@ -518,9 +518,9 @@ def write_report(ctx: dict) -> None:
     lines.append(f"| Sample (simulation engine) | {ctx['sample_start']} .. {ctx['sample_end']} ({ctx['n_sessions']} sessions) |")
     lines.append(f"| Universe | {', '.join(config.universe)} |")
     lines.append(f"| Cost model | {config.commission_bps + config.slippage_bps:.1f} bp per unit of weight change |")
-    lines.append(f"| Configuration | `config/simulation_candidate_001.yaml` (frozen, unmodified) |")
-    lines.append(f"| Engine | `src/simulation/engine.py:run_simulation` |")
-    lines.append(f"| Layer construction | `research/trailing_window_attribution.py:build_layers` (imported) |")
+    lines.append("| Configuration | `config/simulation_candidate_001.yaml` (frozen, unmodified) |")
+    lines.append("| Engine | `src/simulation/engine.py:run_simulation` |")
+    lines.append("| Layer construction | `research/trailing_window_attribution.py:build_layers` (imported) |")
     lines.append(f"| Paper record reproduced | {ctx['reproduces_paper_record']} (max diff {ctx['record_diff']:.3e}) |")
     lines.append(f"| Cycle 862 trailing window reproduced | {ctx['continuity_ok']} (max diff {max(abs(v) for v in ctx['continuity_diffs'].values())*100:.3e} pp) |")
     lines.append(f"| Committed backtest artifact reproduced | {ctx['backtest_reproduced']} |")
@@ -549,25 +549,25 @@ def write_report(ctx: dict) -> None:
     )
     lines.append("")
     lines.append(
-        f"The committed artifact publishes two windows side by side: `label_start_date` is"
+        "The committed artifact publishes two windows side by side: `label_start_date` is"
     )
     lines.append(
-        f"the **common** (max of per-symbol) inception, and `realized_start_date` (published"
+        "the **common** (max of per-symbol) inception, and `realized_start_date` (published"
     )
     lines.append(
-        f"as `start_date`) is the sample the backtest actually computed."
+        "as `start_date`) is the sample the backtest actually computed."
     )
     lines.append(
-        f"`src/backtest/engine.py:run_backtest` does not slice the price frame to the common"
+        "`src/backtest/engine.py:run_backtest` does not slice the price frame to the common"
     )
     lines.append(
-        f"inception, so the realized sample is the union calendar from SPY's inception"
+        "inception, so the realized sample is the union calendar from SPY's inception"
     )
     lines.append(
         f"({ctx['backtest_net'].index[0].date()}), i.e. {len(ctx['backtest_net'])} sessions, and the"
     )
     lines.append(
-        f"published metrics reproduce bit-exactly. This measurement uses the same realized sample."
+        "published metrics reproduce bit-exactly. This measurement uses the same realized sample."
     )
     lines.append("")
     lines.append(
@@ -618,13 +618,13 @@ def write_report(ctx: dict) -> None:
     )
     lines.append("")
     lines.append(
-        f"The drawdown overlay and the gross-exposure cap are **inert** on this sample"
+        "The drawdown overlay and the gross-exposure cap are **inert** on this sample"
     )
     lines.append(
         f"(`dd_scale < 1` on 0 of {ctx['n_sessions']} sessions, maximum gross exposure exactly"
     )
     lines.append(
-        f"1.000000), so the incumbent's entire overlay stack is the SPY-trend filter plus the"
+        "1.000000), so the incumbent's entire overlay stack is the SPY-trend filter plus the"
     )
     lines.append("volatility scaler.")
     lines.append("")
@@ -698,7 +698,7 @@ def write_report(ctx: dict) -> None:
     lines.append("### 5.1 Qualification of the literal verdicts (mandatory)")
     lines.append("")
     lines.append(
-        f"**F1 is triggered by its second clause only** (the full-sample *compounded*"
+        "**F1 is triggered by its second clause only** (the full-sample *compounded*"
     )
     lines.append(
         f"vol-overlay contribution is negative, {full['effects']['vol_overlay_effect']*100:+.2f}%),"
@@ -709,7 +709,7 @@ def write_report(ctx: dict) -> None:
         f"({full['sharpe']['base']:+.6f})."
     )
     lines.append(
-        f"The same measurement shows the isolated overlay comparison (L1 -> L2) as"
+        "The same measurement shows the isolated overlay comparison (L1 -> L2) as"
     )
     lines.append(
         f"Sharpe {full['sharpe']['gated']:+.6f} -> {full['sharpe']['vol_targeted']:+.6f} and max"
@@ -732,7 +732,7 @@ def write_report(ctx: dict) -> None:
     lines.append("in section 2).")
     lines.append("")
     lines.append(
-        f"**F2 is true but modest**: the trailing window's overlay damage sits at the"
+        "**F2 is true but modest**: the trailing window's overlay damage sits at the"
     )
     lines.append(
         f"{rolling['vol_overlay_effect']['percentile_rank']:.1f}th percentile of"
@@ -747,10 +747,10 @@ def write_report(ctx: dict) -> None:
                  f"({rolling['vol_overlay_effect']['stats']['median']*100:+.4f}%).")
     lines.append("")
     lines.append(
-        f"**F3 is false and is the most decision-relevant reading of this cycle**: over the"
+        "**F3 is false and is the most decision-relevant reading of this cycle**: over the"
     )
     lines.append(
-        f"trailing 63 sessions the *raw signal* was profitable (L0-net Sharpe"
+        "trailing 63 sessions the *raw signal* was profitable (L0-net Sharpe"
     )
     lines.append(
         f"{ctx['l0_trailing_sharpe']:+.6f}, compounded"

@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -34,7 +33,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from src.data.yfinance_fetcher import _ensure_utc, YFinanceFetcher  # noqa: E402
+from src.data.yfinance_fetcher import _ensure_utc
 
 SYMBOLS = ("DBC", "BNO", "UNG", "GLD")
 RAW_DIR = REPO_ROOT / "data" / "raw"

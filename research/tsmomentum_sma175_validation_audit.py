@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -16,7 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.run_cycle6 import (  # noqa: E402
+from research.run_cycle6 import (
     DD_THRESHOLD,
     END_DATE,
     LOOKBACK,
@@ -34,9 +33,9 @@ from research.run_cycle6 import (  # noqa: E402
     WF_TRAIN_YEARS,
     _apply_overlay,
 )
-from src.backtest.engine import get_cost_params, get_risk_free_rate  # noqa: E402
-from src.evaluation.walkforward import evaluate_walkforward, summarize_walkforward  # noqa: E402
-from src.features.momentum import build_weights  # noqa: E402
+from src.backtest.engine import get_cost_params, get_risk_free_rate
+from src.evaluation.walkforward import evaluate_walkforward, summarize_walkforward
+from src.features.momentum import build_weights
 
 CANDIDATE_ID = "tsmomentum_spytrend_001"
 CYCLE = "914"

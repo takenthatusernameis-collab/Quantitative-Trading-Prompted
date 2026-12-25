@@ -87,36 +87,33 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.data_cost_inventory_002 import (  # noqa: E402
+from research.data_cost_inventory_002 import (
     fingerprint,
     moving_block_bootstrap_mean,
     tracked_artifact_hashes,
 )
-from research.month_end_candidate_reaudit import path_returns  # noqa: E402
-from research.riskparity_001_eval import (  # noqa: E402
-    BASELINE as RISKPARITY_BASELINE,
-    build_weights as build_riskparity_weights,
-)
-from research.run_cycle6 import (  # noqa: E402
+from research.month_end_candidate_reaudit import path_returns
+from research.riskparity_001_eval import BASELINE as RISKPARITY_BASELINE
+from research.riskparity_001_eval import build_weights as build_riskparity_weights
+from research.run_cycle6 import (
     LOOKBACK,
     SKIP,
     SYMBOLS,
     TOP_FRACTION,
 )
-from research.tsmomentum_walkforward_embargo_audit import (  # noqa: E402
+from research.tsmomentum_walkforward_embargo_audit import (
     build_candidate_path,
     evaluate_design,
     load_close_from_cache,
     published_splits,
     resolve_published_record,
 )
-from src.backtest.engine import (  # noqa: E402
-    compute_metrics,
+from src.backtest.engine import (
     get_cost_params,
     get_risk_free_rate,
 )
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
-from src.features.momentum import compute_momentum  # noqa: E402
+from src.evaluation.sharpe import sharpe_ratio
+from src.features.momentum import compute_momentum
 
 CANDIDATE_ID = "tsmomentum_spytrend_001"
 CYCLE = "931"
@@ -466,7 +463,7 @@ def run_comparison() -> dict[str, Any]:
         ann_return = (1.0 + r).prod() ** (252 / len(r)) - 1.0
         ann_vol = float(r.std(ddof=1)) * np.sqrt(252)
         window_metrics[key] = {
-            "sessions": int(len(r)),
+            "sessions": len(r),
             "sharpe_canonical": float(sharpe_ratio(r.to_numpy())),
             "sharpe_backtest_cagr_scale": float(
                 (ann_return - rf) / ann_vol if ann_vol > 0 else 0.0
@@ -668,8 +665,8 @@ def _cycle930_cross_check(close: pd.DataFrame, cost: float) -> dict[str, Any]:
     are formed on the full panel and sliced to the evaluation window, and the
     cost is charged on the sliced weight frame.
     """
-    from research.month_end_candidate_reaudit import walkforward  # noqa: E402
-    from research.riskparity_001_eval import (  # noqa: E402  (local import)
+    from research.month_end_candidate_reaudit import walkforward
+    from research.riskparity_001_eval import (
         EVAL_START,
         WF_EMBARGO_DAYS,
         WF_PURGE_DAYS,
@@ -677,7 +674,7 @@ def _cycle930_cross_check(close: pd.DataFrame, cost: float) -> dict[str, Any]:
         WF_TEST_MONTHS,
         WF_TRAIN_YEARS,
     )
-    from src.evaluation.walkforward import generate_walkforward_splits  # noqa: E402
+    from src.evaluation.walkforward import generate_walkforward_splits
 
     window = close.loc[close.index >= pd.Timestamp(EVAL_START, tz="UTC")]
     splits = generate_walkforward_splits(
@@ -735,7 +732,7 @@ def render_report(payload: dict[str, Any]) -> str:
     A("## Status")
     A("")
     A(f"- **Decision label: {payload['label']}** — {payload['label_detail']}.")
-    A(f"- The label applies to the **incremental-value comparison only**. The "
+    A("- The label applies to the **incremental-value comparison only**. The "
       "incumbent's published verdict is unchanged (a Credible Candidate by its "
       "published verdict and NO-GO for promotion) and `riskparity_001` remains "
       "**rejected**.")
@@ -776,7 +773,7 @@ def render_report(payload: dict[str, Any]) -> str:
     A("")
     A("| Item | Value |")
     A("|---|---|")
-    A(f"| Design | the published one: 10-year rolling train, 12-month test, "
+    A("| Design | the published one: 10-year rolling train, 12-month test, "
       "6-month step, 21-day purge, 21-day embargo |")
     A(f"| Published folds | {payload['n_published_folds']} |")
     A(f"| Point-in-time-complete folds (measured) | "
@@ -977,8 +974,8 @@ def render_experiment(payload: dict[str, Any]) -> str:
     lines: list[str] = []
     A = lines.append
 
-    A(f"# Experiment: Like-for-like mechanism comparison "
-      f"(mechanism_comparison_001)")
+    A("# Experiment: Like-for-like mechanism comparison "
+      "(mechanism_comparison_001)")
     A("")
     A(f"**Cycle {payload['cycle']}.**")
     A("")
@@ -1004,7 +1001,7 @@ def render_experiment(payload: dict[str, Any]) -> str:
     A("")
     A("## Data used")
     A("")
-    A(f"- **Source**: the committed parquet cache `data/raw/` (the fetcher is "
+    A("- **Source**: the committed parquet cache `data/raw/` (the fetcher is "
       "never called).")
     A(f"- **Universe**: {', '.join(payload['universe'])}.")
     A(f"- **Window**: {payload['window_start']} .. {payload['window_end']} "

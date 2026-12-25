@@ -10,43 +10,28 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import sys
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.tsmomentum_walkforward_embargo_audit import (  # noqa: E402
-    AuditError,
-    PUBLISHED_WF_MEAN,
-    fail,
-    fingerprint,
-    tracked_artifact_hashes,
-)
-from research.tsmomentum_fold_regime_attribution import (  # noqa: E402
-    AttributionError,
-    BUCKET_FAMILIES,
+from research.tsmomentum_fold_regime_attribution import (
     CANDIDATE_ID,
-    PERM_SEED,
-    PERMUTATIONS,
-    REPORTS_DIR,
     EXPERIMENTS_DIR,
     RAW_DIR,
-    OUT_REPORT as ATTR_OUT_REPORT,
-    OUT_EXP as ATTR_OUT_EXP,
-    calendar_phase,
-    fold_summary,
+    REPORTS_DIR,
+    AttributionError,
     fmt,
-    spy_trend_state,
-    spy_12m_return_sign,
-    train_window_realvol_tercile,
     run_attribution,
+)
+from research.tsmomentum_walkforward_embargo_audit import (
+    AuditError,
+    fail,
 )
 
 CYCLE_BOOT = "924"
@@ -197,7 +182,7 @@ def render_report(payload: dict[str, Any]) -> str:
     lines.append("## Summary")
     lines.append("")
     lines.append(f"- Candidate: `{CANDIDATE_ID}` (incumbent)")
-    lines.append(f"- Base attribution: Cycle 923 (tsmomentum_fold_regime_attribution_001)")
+    lines.append("- Base attribution: Cycle 923 (tsmomentum_fold_regime_attribution_001)")
     lines.append(f"- Bootstrap method: {payload['bootstrap']['method']}, {payload['bootstrap']['resamples']} resamples, fixed seed {payload['bootstrap']['seed']}, 95% CI")
     lines.append(f"- Anchor reproduced: **{'YES' if payload['anchor_reproduced'] else 'NO'}** (48 folds, mean 0.947307)")
     lines.append(f"- Incumbent verdict unchanged: **{payload['incumbent_verdict']}**")
@@ -260,10 +245,10 @@ def render_experiment(payload: dict[str, Any]) -> str:
     lines.append("Add read-only fold-block bootstrap CIs for within-bucket phase gaps (A-B) over F2/F3/F4, determine distinguishability from zero at 95%, and finalize a monitoring statement. Descriptive only.")
     lines.append("")
     lines.append("## Method")
-    lines.append(f"- Unit: 48 folds resampled with replacement, preserving test_sharpe, phase label, bucket labels")
-    lines.append(f"- Statistic: phase_A mean - phase_B mean within bucket")
+    lines.append("- Unit: 48 folds resampled with replacement, preserving test_sharpe, phase label, bucket labels")
+    lines.append("- Statistic: phase_A mean - phase_B mean within bucket")
     lines.append(f"- Resamples: {payload['bootstrap']['resamples']}, seed {payload['bootstrap']['seed']}, two-sided 95% percentile CI")
-    lines.append(f"- Buckets: F2/F3/F4 only (exactly as published)")
+    lines.append("- Buckets: F2/F3/F4 only (exactly as published)")
     lines.append("- Distinguishable from zero if 95% CI excludes 0")
     lines.append("")
     lines.append("## Results")

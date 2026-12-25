@@ -107,12 +107,12 @@ REPO = Path(__file__).resolve().parent.parent
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from src.backtest.engine import (  # noqa: E402
+from src.backtest.engine import (
     compute_metrics,
     get_cost_params,
     get_risk_free_rate,
 )
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
+from src.evaluation.sharpe import sharpe_ratio
 
 PROC_CRYPTO = REPO / "data" / "processed" / "crypto"
 RAW_CRYPTO = REPO / "data" / "raw" / "crypto"
@@ -813,7 +813,7 @@ def book_metrics(
     t = book.turnover.loc[idx]
     p = book.position.loc[idx]
     if len(r) < 2:
-        return {"sessions": int(len(r)), "sample": sample}
+        return {"sessions": len(r), "sample": sample}
 
     if cost_model is not None and cost_model.capital_rate_annual > 0.0:
         engine_rf = 0.0
@@ -862,7 +862,7 @@ def book_metrics(
 
     return {
         "sample": sample,
-        "sessions": int(len(r)),
+        "sessions": len(r),
         "start": str(r.index[0].date()),
         "end": str(r.index[-1].date()),
         "ann_return_geometric": float(engine["annualized_return"]),
@@ -976,13 +976,15 @@ def screen_reconciliation(paths: dict[str, pd.DataFrame]) -> dict[str, Any]:
     this function rebuilds its numbers from the *same* series, so the
     evaluation below and the screen describe the same candidate.
     """
-    from research.cost_admissibility_screen import (  # noqa: PLC0415
-        annualized_cost_drag,
-        annualized_return as screen_annualized_return,
+    from research.cost_admissibility_screen import (
         annual_turnover_units,
+        annualized_cost_drag,
         build_cryptofunding_candidate,
         net_return_series,
         solve_break_even_cost_bps,
+    )
+    from research.cost_admissibility_screen import (
+        annualized_return as screen_annualized_return,
     )
 
     candidate = build_cryptofunding_candidate()
@@ -1197,7 +1199,7 @@ def yearly_stability(book: Book, cost_bps: float = DECISION_BPS, cost_model: Cos
         if len(r) < 2:
             continue
         rows[str(year)] = {
-            "sessions": int(len(r)),
+            "sessions": len(r),
             "ann_return_geometric": annualized_return(r, PERIODS_PER_YEAR),
             "sharpe_canonical": float(sharpe_ratio(r, periods_per_year=PERIODS_PER_YEAR)),
             "max_drawdown": max_drawdown(r),
@@ -1227,7 +1229,7 @@ def capacity_analysis(paths: dict[str, pd.DataFrame]) -> dict[str, Any]:
             entry[market] = {
                 "min_daily_quote_volume": float(volume.min()),
                 "median_daily_quote_volume": float(volume.median()),
-                "days": int(len(volume)),
+                "days": len(volume),
             }
         path = paths[base]
         drift = float((path["spot_return"].abs() + path["perp_return"].abs()).mean())
@@ -1360,7 +1362,7 @@ def break_even_flat_bps(book: Book, sample: str = "full") -> dict[str, Any]:
     solve_break_even_cost_bps``), but on the crypto conventions (365-day
     annualization, the position transitions charged).
     """
-    from research.cost_admissibility_screen import solve_break_even_cost_bps  # noqa: PLC0415
+    from research.cost_admissibility_screen import solve_break_even_cost_bps
 
     def objective(cost_bps: float) -> float:
         net = net_series(book, cost_bps)
@@ -1391,7 +1393,7 @@ def break_even_capital_rate(
     only the capital charge is solved for. A negative solution means the book
     is already unprofitable before the capital is charged.
     """
-    from research.cost_admissibility_screen import solve_break_even_cost_bps  # noqa: PLC0415
+    from research.cost_admissibility_screen import solve_break_even_cost_bps
 
     def objective(rate: float) -> float:
         model = replace(fee_model, capital_rate_annual=float(rate))
@@ -1421,7 +1423,7 @@ def break_even_venue_multiplier(
     schedule is scaled. A multiplier below 1 means the edge survives a fee
     schedule that is cheaper than the published one.
     """
-    from research.cost_admissibility_screen import solve_break_even_cost_bps  # noqa: PLC0415
+    from research.cost_admissibility_screen import solve_break_even_cost_bps
 
     def objective(multiplier: float) -> float:
         scaled = replace(
@@ -1912,7 +1914,7 @@ def main() -> int:
     )
     benchmark = {
         sample: {
-            "sessions": int(len(bench_net.loc[sample_index(bench_net.index, sample)])),
+            "sessions": len(bench_net.loc[sample_index(bench_net.index, sample)]),
             "ann_return_geometric": float(
                 compute_metrics(
                     bench_net.loc[sample_index(bench_net.index, sample)],
@@ -1977,7 +1979,7 @@ def main() -> int:
             "carry_paths": "data/processed/crypto/{BTCUSDT,ETHUSDT}_carry_path.parquet",
             "start": str(paths["BTCUSDT"].index.min().date()),
             "end": str(paths["BTCUSDT"].index.max().date()),
-            "rows": int(len(paths["BTCUSDT"])),
+            "rows": len(paths["BTCUSDT"]),
             "frequency": "daily (UTC), 24/7",
             "universe": ["BTCUSDT perp", "ETHUSDT perp"],
             "identity_max_deviation": identity,

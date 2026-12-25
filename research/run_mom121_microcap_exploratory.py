@@ -7,13 +7,15 @@ No alpha claims are made. The basket is NOT a point-in-time microcap universe.
 """
 from __future__ import annotations
 
-import os
 from pathlib import Path
+
 import pandas as pd
-import numpy as np
 
 # Import the momentum module
-from src.features.momentum import compute_momentum, build_weights, select_top_decile, rank_assets
+from src.features.momentum import (
+    build_weights,
+    compute_momentum,
+)
 
 # Use existing ETF data as test basket (clearly NOT microcap stocks)
 DATA_DIR = Path(__file__).parent.parent / "data" / "raw"
@@ -68,7 +70,7 @@ def main():
     mom_daily = mom_daily.dropna(how='all')
     print(f"Shape (after dropna): {mom_daily.shape}")
     print(f"Non-NaN values: {mom_daily.notna().sum().sum()}")
-    print(f"Sample values (last 5 rows, SPY):")
+    print("Sample values (last 5 rows, SPY):")
     print(mom_daily['SPY'].tail())
     print()
 
@@ -79,7 +81,7 @@ def main():
     mom_monthly = mom_monthly.dropna(how='all')
     print(f"Shape: {mom_monthly.shape}")
     print(f"Non-NaN values: {mom_monthly.notna().sum().sum()}")
-    print(f"Sample values (last 5 rows, SPY):")
+    print("Sample values (last 5 rows, SPY):")
     print(mom_monthly['SPY'].tail())
     print()
 
@@ -122,7 +124,7 @@ def main():
         print("Small universe test: passed")
     except Exception as e:
         print(f"Small universe test skipped due to edge case: {e}")
-    print(f"When n_assets < 5, code picks single best asset (see select_top_decile)")
+    print("When n_assets < 5, code picks single best asset (see select_top_decile)")
     print()
 
     print("=" * 80)

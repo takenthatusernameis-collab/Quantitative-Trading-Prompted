@@ -3,13 +3,10 @@
 
 from __future__ import annotations
 
-import argparse
 import math
 import sys
-from datetime import UTC, datetime
 from pathlib import Path
 
-import numpy as np
 from scipy import stats
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -17,17 +14,8 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from research.tsmomentum_sma175_promotion_gate_eval import (
-    CANDIDATE_ID,
-    PSR_BLOCK_SIZE,
-    PSR_N_BOOTSTRAP,
-    PSR_SEED,
-    PSR_TARGET_BACKTEST_SCALE,
-    _eval_full_period,
     evaluate,
-    load_close_from_cache,
 )
-from src.evaluation.sharpe import sharpe_ratio
-from src.evaluation.statistics import compute_psr
 
 Z_95 = float(stats.norm.ppf(0.95))
 

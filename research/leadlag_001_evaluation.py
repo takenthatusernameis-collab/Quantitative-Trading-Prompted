@@ -58,20 +58,20 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.data_cost_inventory_002 import (  # noqa: E402
+from research.data_cost_inventory_002 import (
     fingerprint,
     moving_block_bootstrap_mean,
     tracked_artifact_hashes,
 )
-from research.futures_roll_visibility import (  # noqa: E402
+from research.futures_roll_visibility import (
     detect_roll_events,
     load_cached_series,
     volume_ratio,
 )
-from src.backtest.engine import compute_metrics  # noqa: E402
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
-from src.evaluation.statistics import compute_dsr  # noqa: E402
-from src.evaluation.walkforward import generate_walkforward_splits  # noqa: E402
+from src.backtest.engine import compute_metrics
+from src.evaluation.sharpe import sharpe_ratio
+from src.evaluation.statistics import compute_dsr
+from src.evaluation.walkforward import generate_walkforward_splits
 
 CYCLE = "939"
 
@@ -294,7 +294,7 @@ def detect_roll_dates(symbol: str) -> tuple[pd.DatetimeIndex, int]:
     if events.empty:
         return pd.DatetimeIndex([]), 0
     dates = pd.DatetimeIndex(pd.to_datetime(events["roll_date"])).tz_convert("UTC")
-    return dates, int(len(events))
+    return dates, len(events)
 
 
 def futures_signal(
@@ -425,7 +425,7 @@ def evaluate_variant(
                 "train_end": split["train_end"],
                 "test_start": str(window[0].date()),
                 "test_end": str(window[-1].date()),
-                "sessions": int(len(window)),
+                "sessions": len(window),
                 "test_sharpe": float(sharpe_ratio(sample)),
                 "test_sharpe_backtest": float(metrics.get("sharpe_ratio", float("nan"))),
                 "excess_sharpe": float(sharpe_ratio(sample)),  # cash benchmark = 0
@@ -1100,7 +1100,7 @@ def build_payload() -> dict[str, Any]:
                 "rolls": int(rolls),
                 "first_roll": str(dates[0].date()) if len(dates) else "",
                 "last_roll": str(dates[-1].date()) if len(dates) else "",
-                "sessions": int(len(close)),
+                "sessions": len(close),
                 "roll_affected_sessions": roll_sessions_excluded[symbol],
                 "unusable_signal_sessions": unusable_sessions[symbol],
                 "unusable_share": unusable_sessions[symbol] / max(1, len(close)),
@@ -1127,8 +1127,8 @@ def build_payload() -> dict[str, Any]:
         "config": config,
         "pairs": pairs,
         "n_pairs": len(pairs),
-        "sessions": int(len(panel)),
-        "union_sessions": int(len(close_all)),
+        "sessions": len(panel),
+        "union_sessions": len(close_all),
         "calendar_churn": float(churn),
         "min_gross_exposure": float(gross_exposure.min()),
         "max_gross_exposure": float(gross_exposure.max()),
@@ -1143,7 +1143,7 @@ def build_payload() -> dict[str, Any]:
             "unusable_signal_sessions": unusable_sessions,
             "roll_signal_sessions_excluded": int(sum(roll_sessions_excluded.values())),
             "unclean_roll_sessions_excluded": 0,
-            "cl_f_non_positive_close_sessions": int(len(cl_f_bad)),
+            "cl_f_non_positive_close_sessions": len(cl_f_bad),
             "cl_f_non_positive_close_dates": [str(d.date()) for d in cl_f_bad],
             "cl_f_non_positive_close_values": [
                 float(cl_f_close.loc[d]) for d in cl_f_bad
@@ -1213,7 +1213,7 @@ def main(argv: list[str] | None = None) -> int:
         f"N_CONFIGS|{evaluation['dsr']['n_configs']}"
     )
     print(
-        f"ROLLS|"
+        "ROLLS|"
         + ",".join(
             f"{row['symbol']}:{row['rolls']}" for row in payload["data_quality"]["futures"]
         )

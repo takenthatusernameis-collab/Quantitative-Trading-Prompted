@@ -67,21 +67,21 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import yaml
-from statsmodels.tsa.stattools import coint  # noqa: E402  (already in requirements.txt)
+from statsmodels.tsa.stattools import coint
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.data_cost_inventory_002 import (  # noqa: E402
+from research.data_cost_inventory_002 import (
     fingerprint,
     moving_block_bootstrap_mean,
     tracked_artifact_hashes,
 )
-from src.backtest.engine import compute_metrics  # noqa: E402
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
-from src.evaluation.statistics import compute_dsr  # noqa: E402
-from src.evaluation.walkforward import generate_walkforward_splits  # noqa: E402
+from src.backtest.engine import compute_metrics
+from src.evaluation.sharpe import sharpe_ratio
+from src.evaluation.statistics import compute_dsr
+from src.evaluation.walkforward import generate_walkforward_splits
 
 CYCLE = "936"
 
@@ -526,7 +526,7 @@ def evaluate(
                 "fold": number,
                 "test_start": str(window[0].date()),
                 "test_end": str(window[-1].date()),
-                "sessions": int(len(window)),
+                "sessions": len(window),
                 "test_sharpe": float(candidate_sharpe),
                 "test_sharpe_backtest": float(metrics["sharpe_ratio"]),
                 "excess_sharpe": float(candidate_sharpe),  # cash benchmark = 0
@@ -599,7 +599,7 @@ def evaluate(
             "ci_low": float(boot["ci_low"]),
             "ci_high": float(boot["ci_high"]),
         },
-        "oos_sessions": int(len(oos_index)),
+        "oos_sessions": len(oos_index),
         "absolute_oos_sharpe": float(sharpe_ratio(oos_net)),
         "absolute_oos_ann_return": float(oos_net.mean() * 252.0),
         "oos_index": [str(date.date()) for date in oos_index],
@@ -1088,7 +1088,7 @@ def build_payload() -> dict[str, Any]:
     payload = {
         "cycle": CYCLE,
         "config": config,
-        "sessions": int(len(close)),
+        "sessions": len(close),
         "book_weights": book_weights,
         "pair_net_exposure": pair_net_exposure,
         "evaluation": evaluation,

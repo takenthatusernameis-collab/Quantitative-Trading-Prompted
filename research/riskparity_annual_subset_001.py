@@ -43,7 +43,6 @@ git status --porcelain data/ config/
 
 from __future__ import annotations
 
-import argparse
 import sys
 from pathlib import Path
 from typing import Any
@@ -55,36 +54,15 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.data_cost_inventory_002 import (  # noqa: E402
-    fingerprint,
+from research.data_cost_inventory_002 import (
     moving_block_bootstrap_mean,
-    tracked_artifact_hashes,
 )
-from research.month_end_candidate_reaudit import path_returns  # noqa: E402
-from research.riskparity_001_eval import (  # noqa: E402
-    BASELINE as RISKPARITY_BASELINE,
-    build_weights as build_riskparity_weights,
-)
-from research.run_cycle6 import (  # noqa: E402
-    LOOKBACK,
-    SKIP,
+from research.month_end_candidate_reaudit import path_returns
+from research.riskparity_001_eval import BASELINE as RISKPARITY_BASELINE
+from research.riskparity_001_eval import build_weights as build_riskparity_weights
+from research.run_cycle6 import (
     SYMBOLS,
-    TOP_FRACTION,
 )
-from research.tsmomentum_walkforward_embargo_audit import (  # noqa: E402
-    build_candidate_path,
-    evaluate_design,
-    load_close_from_cache,
-    published_splits,
-    resolve_published_record,
-)
-from src.backtest.engine import (  # noqa: E402
-    compute_metrics,
-    get_cost_params,
-    get_risk_free_rate,
-)
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
-from src.features.momentum import compute_momentum  # noqa: E402
 
 CANDIDATE_ID = "riskparity_001"
 CYCLE = "932"

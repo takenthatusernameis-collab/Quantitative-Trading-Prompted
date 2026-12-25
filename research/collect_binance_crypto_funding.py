@@ -41,7 +41,7 @@ import sys
 import zipfile
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
@@ -519,7 +519,7 @@ def collect(
     session = _session()
 
     manifest: dict = {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "source": "Binance public data archive (data.binance.vision)",
         "listing_endpoint": LISTING_URL,
         "download_endpoint": ARCHIVE_URL,

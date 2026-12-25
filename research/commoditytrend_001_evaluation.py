@@ -18,17 +18,15 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.data_cost_inventory_002 import moving_block_bootstrap_mean  # noqa: E402
-from src.backtest.engine import compute_metrics, get_risk_free_rate  # noqa: E402
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
-from src.evaluation.statistics import compute_dsr  # noqa: E402
-from src.evaluation.walkforward import generate_walkforward_splits  # noqa: E402
+from research.data_cost_inventory_002 import moving_block_bootstrap_mean
+from src.backtest.engine import compute_metrics
+from src.evaluation.sharpe import sharpe_ratio
+from src.evaluation.walkforward import generate_walkforward_splits
 
 CYCLE = "950"
 
@@ -267,7 +265,7 @@ def compute_gross_capture_fraction(close: pd.DataFrame) -> dict[str, Any]:
     return {
         "median": float(np.median(fractions)),
         "mean": float(np.mean(fractions)),
-        "observations": int(len(fractions)),
+        "observations": len(fractions),
     }
 
 

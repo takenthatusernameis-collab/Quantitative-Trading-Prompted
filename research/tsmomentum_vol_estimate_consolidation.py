@@ -51,7 +51,6 @@ Usage::
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -63,21 +62,20 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.run_cycle6 import (  # noqa: E402  (committed candidate definition)
+from research.run_cycle6 import (
     COMMISSION_BPS,
     DD_THRESHOLD,
+    LOOKBACK,
+    SKIP,
     SLIPPAGE_BPS,
     SPY_SMA_WINDOW,
     SYMBOLS,
-    LOOKBACK,
-    SKIP,
     TOP_FRACTION,
     VOL_TARGET,
     VOL_TARGET_LOOKBACK,
     _eval_candidate,
 )
-from research.tsmomentum_same_session_vol_correction import (  # noqa: E402
-    ARTEFACT_FOLD,
+from research.tsmomentum_same_session_vol_correction import (
     COMMITTED_TRAILING_SHARPE,
     PSR_BLOCK_SIZE,
     PSR_N_BOOTSTRAP,
@@ -85,8 +83,8 @@ from research.tsmomentum_same_session_vol_correction import (  # noqa: E402
     PSR_TARGET,
     PUBLISHED_TEST_PERIOD,
     PUBLISHED_TEST_PERIOD_TOLERANCE,
-    PUBLISHED_WF_MEAN,
     PUBLISHED_WF_FOLDS,
+    PUBLISHED_WF_MEAN,
     TEST_PERIOD_VINTAGE_END,
     build_path,
     corrected_state,
@@ -94,23 +92,16 @@ from research.tsmomentum_same_session_vol_correction import (  # noqa: E402
     production_gate_table,
     record_statistics,
 )
-from research.tsmomentum_walkforward_embargo_audit import (  # noqa: E402
+from research.tsmomentum_walkforward_embargo_audit import (
     fingerprint,
     load_close_from_cache,
     resolve_published_record,
     tracked_artifact_hashes,
 )
-from src.backtest.engine import compute_metrics  # noqa: E402
-from src.evaluation.risk import realized_vol_scale  # noqa: E402
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
-from src.evaluation.statistics import compute_psr  # noqa: E402
-from src.simulation.paper_trading import (  # noqa: E402
+from src.evaluation.risk import realized_vol_scale
+from src.simulation.paper_trading import (
     PaperTradingConfig,
     PaperTradingState,
-)
-from src.simulation.evaluation import (  # noqa: E402
-    GoNoGoConfig,
-    evaluate_go_no_go,
 )
 
 # The seven scripts that carried the inline same-session estimate before this cycle.
@@ -523,7 +514,7 @@ def run_consolidation(
                  "0 mismatches")
 
     # published machinery
-    import research.run_cycle6 as run_cycle6
+    from research import run_cycle6
 
     if published_machinery:
         machinery = run_cycle6.run_walkforward()
@@ -822,12 +813,12 @@ def render_report(payload: dict[str, Any]) -> str:
     lines.append(f"- **OVERALL: {payload['overall']}**")
     lines.append(f"- Candidate: `{payload['candidate']}` (the incumbent)")
     lines.append(
-        f"- Default path: **bit-identical** to every script's pre-change implementation "
-        f"(max |diff| = 0.0, checked per script)."
+        "- Default path: **bit-identical** to every script's pre-change implementation "
+        "(max |diff| = 0.0, checked per script)."
     )
     lines.append(
-        f"- Switch: `lag_vol_estimate` (default **off**) in all seven consolidated scripts; "
-        f"zero remaining inline same-session exposure estimates."
+        "- Switch: `lag_vol_estimate` (default **off**) in all seven consolidated scripts; "
+        "zero remaining inline same-session exposure estimates."
     )
     lines.append(
         f"- Decision: **unchanged** -- NO-GO on both the published and the corrected path "
@@ -860,9 +851,9 @@ def render_report(payload: dict[str, Any]) -> str:
                          f"`realized_vol_scale(..., lag_vol_estimate=False)` | {obs} |")
     lines.append("")
     lines.append(
-        f"Inventory result: **zero** remaining inline same-session exposure estimates in any "
-        f"production or research path. The only permitted copies are the frozen pre-change "
-        f"reference implementations kept in this tool and in its test file, labelled as such."
+        "Inventory result: **zero** remaining inline same-session exposure estimates in any "
+        "production or research path. The only permitted copies are the frozen pre-change "
+        "reference implementations kept in this tool and in its test file, labelled as such."
     )
     lines.append("")
     lines.append("### Per-script checks")
@@ -1099,8 +1090,8 @@ def render_report(payload: dict[str, Any]) -> str:
     lines.append("### 4.4 Restart cost")
     lines.append("")
     lines.append(
-        f"- **126 sessions** must be re-accumulated before the `track_record_length` gate can be "
-        f"evaluated on the corrected record."
+        "- **126 sessions** must be re-accumulated before the `track_record_length` gate can be "
+        "evaluated on the corrected record."
     )
     lines.append("")
     lines.append("### 4.5 PSR-reference consequence")
@@ -1196,7 +1187,7 @@ def render_experiment(payload: dict[str, Any]) -> str:
         f"- Committed paper-trading record: {payload['record']['published']['n_sessions']} sessions "
         "(2025-01-02 .. 2026-10-19)"
     )
-    lines.append(f"- Price panel: committed parquet cache `data/raw/*.parquet` (cache-only; the fetcher is never called)")
+    lines.append("- Price panel: committed parquet cache `data/raw/*.parquet` (cache-only; the fetcher is never called)")
     lines.append(f"- Universe: {', '.join(SYMBOLS)}")
     lines.append(
         f"- Cost model: {COMMISSION_BPS * 10000.0:.1f} bps commission + "
@@ -1246,11 +1237,11 @@ def render_experiment(payload: dict[str, Any]) -> str:
         f"{', '.join(s.split('/')[-1].replace('.py','') for s in payload['switch']['scripts_consolidated'])}"
     )
     lines.append(
-        f"- Per-script default path: bit-identical to the frozen pre-change implementation "
-        f"(max |diff| = 0.0, all scripts)."
+        "- Per-script default path: bit-identical to the frozen pre-change implementation "
+        "(max |diff| = 0.0, all scripts)."
     )
     lines.append(
-        f"- Remaining inline same-session exposure estimates: 0."
+        "- Remaining inline same-session exposure estimates: 0."
     )
     lines.append("")
     lines.append("### Successor record (supersedes nothing)")

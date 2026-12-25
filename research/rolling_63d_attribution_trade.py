@@ -21,8 +21,8 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.simulation.engine import SimulationConfig, run_simulation  # noqa: E402
-from src.simulation.paper_trading import PaperTradingState  # noqa: E402
+from src.simulation.engine import SimulationConfig, run_simulation
+from src.simulation.paper_trading import PaperTradingState
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STATE_PATH = REPO_ROOT / "data" / "processed" / "paper_trading_state.yaml"
@@ -113,7 +113,7 @@ def main() -> int:
     print(f"{'date':<12}{'vol':>8}{'ret':>10}{'trades':>8}{'turnover':>10}{'cost':>9}{'buy_w':>10}{'sell_w':>10}")
     for _, r in by_date.iterrows():
         print(
-            f"{str(r['date'].date()):<12}{r['vol_scale']:>8.4f}{r['daily_return']:>10.6f}"
+            f"{r['date'].date()!s:<12}{r['vol_scale']:>8.4f}{r['daily_return']:>10.6f}"
             f"{int(r['n_trades']):>8}{r['turnover']:>10.4f}{r['cost']:>9.5f}"
             f"{r['buy_wchange']:>10.4f}{r['sell_wchange']:>10.4f}"
         )

@@ -29,12 +29,11 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+import research.eval_cryptofunding as ev
 from research.data_cost_inventory_002 import (
     fingerprint,
     tracked_artifact_hashes,
 )
-
-import research.eval_cryptofunding as ev
 
 CYCLE = "945"
 FIRST_PUBLISHED_CYCLE = "944"

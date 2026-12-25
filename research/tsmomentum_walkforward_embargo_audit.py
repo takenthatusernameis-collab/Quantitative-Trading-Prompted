@@ -61,7 +61,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.run_cycle6 import (  # noqa: E402  (committed candidate definition)
+from research.run_cycle6 import (
     DD_THRESHOLD,
     END_DATE,
     LOOKBACK,
@@ -79,11 +79,11 @@ from research.run_cycle6 import (  # noqa: E402  (committed candidate definition
     WF_TRAIN_YEARS,
     _apply_overlay,
 )
-from src.backtest.engine import get_cost_params, get_risk_free_rate  # noqa: E402
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
-from src.evaluation.utils import period_metrics  # noqa: E402
-from src.evaluation.walkforward import generate_walkforward_splits  # noqa: E402
-from src.features.momentum import build_weights  # noqa: E402
+from src.backtest.engine import get_cost_params, get_risk_free_rate
+from src.evaluation.sharpe import sharpe_ratio
+from src.evaluation.utils import period_metrics
+from src.evaluation.walkforward import generate_walkforward_splits
+from src.features.momentum import build_weights
 
 CANDIDATE_ID = "tsmomentum_spytrend_001"
 CYCLE = "910"

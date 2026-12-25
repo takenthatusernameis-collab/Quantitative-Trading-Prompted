@@ -1304,13 +1304,13 @@ with the overlay-only constraint and the diminishing-returns expectation documen
 pre-registration.
 """
     elif gates["label"] == "Credible candidate for further validation":
-        md += f"""All four promotion gates passed. Per the pre-registered decision discipline,
+        md += """All four promotion gates passed. Per the pre-registered decision discipline,
 `macroregime_001` (VIX regime overlay on the SPY-trend-filtered incumbent) advances as a
 **credible candidate for further validation**. The next cycle will run a prospective
 simulation/paper-trading validation of the VIX-overlay incumbent.
 """
     else:
-        md += f"""The pre-registered falsification condition is not met, but not all promotion
+        md += """The pre-registered falsification condition is not met, but not all promotion
 gates passed. Per the pre-registered decision discipline, `macroregime_001` is an
 **exploratory signal**: some promise, gates not fully cleared; the next cycle will
 conduct limited follow-up.
@@ -1448,7 +1448,7 @@ def main() -> None:
     print("\n" + "=" * 60)
     print("CYCLE 19 COMPLETE")
     print("=" * 60)
-    print(f"Promotion gates:")
+    print("Promotion gates:")
     print(f"  1. WF mean OOS Sharpe >= {GATE_WF_SHARPE_MIN}: {gates['mean_wf_sharpe']:.4f} "
           f"({'PASS' if gates['gate1_wf_sharpe'] else 'FAIL'})")
     print(f"  2. Positive fold rate >= {GATE_POSITIVE_FOLD_RATE_MIN:.0%}: {gates['pct_positive']:.1%} "

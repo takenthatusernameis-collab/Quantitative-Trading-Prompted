@@ -17,7 +17,6 @@ Outputs:
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Dict, List
 
 import numpy as np
 import pandas as pd
@@ -30,7 +29,7 @@ REPORT_PATH = REPO / "research" / "experiments" / "mom121_microcap_exploratory_0
 SEC_HEADERS = {"User-Agent": "QuantitativeTradingResearch/1.0 (research@example.com)"}
 
 # Curated ticker universe spanning large-cap -> micro-cap, applied RETROSPECTIVELY.
-CANDIDATE_TICKERS: List[str] = [
+CANDIDATE_TICKERS: list[str] = [
     "AAPL", "MSFT", "GOOGL", "AMZN", "NVDA", "META", "TSLA", "JPM", "XOM", "LLY",
     "WMT", "AVGO", "JNJ", "V", "MA", "HD", "PG", "UNH", "BAC", "CRM",
     "EPAM", "CTS", "OSIS", "AMTX", "MEDS", "IONQ", "SMCI",
@@ -38,7 +37,7 @@ CANDIDATE_TICKERS: List[str] = [
 ]
 
 # CIK lookup table (validated against SEC company_tickers.json on 2026-10-15).
-CIK_BY_TICKER: Dict[str, int] = {
+CIK_BY_TICKER: dict[str, int] = {
     "AAPL": 320193, "MSFT": 789019, "GOOGL": 1652044, "AMZN": 1018724,
     "NVDA": 1045810, "META": 1326801, "TSLA": 1318605, "JPM": 19617,
     "XOM": 2115436, "LLY": 59478, "WMT": 104169, "AVGO": 1730168,

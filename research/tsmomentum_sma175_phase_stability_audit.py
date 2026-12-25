@@ -10,7 +10,6 @@ not modify ``run_cycle6.py``, ``data/``, ``config/``, or committed artifacts.
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -22,11 +21,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.run_cycle6 import (  # noqa: E402
-    END_DATE,
+from research.run_cycle6 import (
     LOOKBACK,
     SKIP,
-    START_DATE,
     SYMBOLS,
     TOP_FRACTION,
     WF_EMBARGO_DAYS,
@@ -36,10 +33,8 @@ from research.run_cycle6 import (  # noqa: E402
     WF_TRAIN_YEARS,
     _apply_overlay,
 )
-from research.tsmomentum_walkforward_embargo_audit import (  # noqa: E402
+from research.tsmomentum_walkforward_embargo_audit import (
     EXPERIMENTS_DIR,
-    GATE_POOLED_TRADES_MIN,
-    GATE_POSITIVE_FOLD_RATE_MIN,
     GATE_WF_MEAN_MIN,
     RAW_DIR,
     REPORTS_DIR,
@@ -50,13 +45,11 @@ from research.tsmomentum_walkforward_embargo_audit import (  # noqa: E402
     fingerprint,
     gate_table,
     load_close_from_cache,
-    mean_consecutive_overlap_days,
-    max_disjoint_test_windows,
     published_splits,
     tracked_artifact_hashes,
 )
-from src.backtest.engine import get_cost_params, get_risk_free_rate  # noqa: E402
-from src.features.momentum import build_weights  # noqa: E402
+from src.backtest.engine import get_cost_params, get_risk_free_rate
+from src.features.momentum import build_weights
 
 CYCLE = "916"
 CANDIDATE_ID = "tsmomentum_spytrend_001"

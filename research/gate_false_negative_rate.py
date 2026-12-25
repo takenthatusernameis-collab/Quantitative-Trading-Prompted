@@ -24,7 +24,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
@@ -32,7 +31,6 @@ if str(REPO_ROOT) not in sys.path:
 
 import research.long_sample_overlay_attribution as tool
 from src.evaluation.drift import rolling_sharpe_series
-from src.evaluation.sharpe import sharpe_ratio
 from src.simulation.engine import SimulationConfig
 
 CONFIG_CAND = REPO_ROOT / "config" / "simulation_candidate_001.yaml"
@@ -309,9 +307,9 @@ def write_report(ctx: dict) -> None:
     lines.append("| Item | Value |")
     lines.append("|---|---|")
     lines.append(f"| Sample | {ctx['sample_start']} .. {ctx['sample_end']} ({ctx['n_sessions']} sessions) |")
-    lines.append(f"| Paths | executed (L4) and raw signal (L0), each net of its own 3 bp turnover cost |")
+    lines.append("| Paths | executed (L4) and raw signal (L0), each net of its own 3 bp turnover cost |")
     lines.append(f"| Statistic | rolling-{WINDOW}-session canonical Sharpe (`arithmetic_annualized_rf0`) |")
-    lines.append(f"| Estimator | `src/evaluation/drift.py:rolling_sharpe_series` (the live drift-flag estimator) |")
+    lines.append("| Estimator | `src/evaluation/drift.py:rolling_sharpe_series` (the live drift-flag estimator) |")
     lines.append(f"| Cross-check vs vectorised recomputation | executed {executed['drift_estimator_mismatch']:.3e}, raw {raw['drift_estimator_mismatch']:.3e} (tol {CROSS_CHECK_TOL:.0e}; the vectorised path accumulates in a different order, so the difference is floating-point noise) |")
     lines.append(f"| Trailing window reproduces the live gate value | {ctx['trailing_reproduced']} (diff {abs(ctx['trailing_value'] - TRAILING_GATE_VALUE):.3e}) |")
     lines.append(f"| Read-only (data/, config/, state) | {ctx['read_only_ok']} |")

@@ -37,8 +37,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.promotion_feasibility_backtest import load_yaml, scan_raw_cache  # noqa: E402
-from src.features.momentum import compute_momentum  # noqa: E402
+from research.promotion_feasibility_backtest import load_yaml, scan_raw_cache
+from src.features.momentum import compute_momentum
 
 CONFIG_CAND = REPO_ROOT / "config" / "csmomentum_candidate_001.yaml"
 POLICY_DEFAULT = REPO_ROOT / "config" / "sample_policy.yaml"
@@ -199,19 +199,19 @@ def breadth_stats(breadth: pd.Series) -> dict[str, Any]:
     flat = breadth[breadth == 0]
     held = breadth[breadth > 0]
     return {
-        "sessions": int(len(breadth)),
+        "sessions": len(breadth),
         "opening_breadth": int(breadth.iloc[0]),
         "breadth_min": int(breadth.min()),
         "breadth_median": float(breadth.median()),
         "breadth_max": int(breadth.max()),
-        "sessions_with_zero_selectable_assets": int(len(flat)),
+        "sessions_with_zero_selectable_assets": len(flat),
         "sessions_with_fewer_than_five_selectable_assets": int(
             (breadth < MOMENTUM_BREADTH_FALLBACK).sum()
         ),
         "first_session_with_a_selectable_asset": (
             held.index.min().date().isoformat() if not held.empty else None
         ),
-        "flat_sessions_before_the_first_signal": int(len(flat)),
+        "flat_sessions_before_the_first_signal": len(flat),
     }
 
 
@@ -285,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
         UNION_SAMPLE: {
             "start": union_start,
             "end": union_end,
-            "sessions": int(len(union_index)),
+            "sessions": len(union_index),
             "price_width_min": int(union_width.min()),
             "price_width_median": float(union_width.median()),
             "price_width_max": int(union_width.max()),
@@ -295,7 +295,7 @@ def main(argv: list[str] | None = None) -> int:
         EVALUATION_SAMPLE: {
             "start": ci_str,
             "end": union_end,
-            "sessions": int(len(ci_index)),
+            "sessions": len(ci_index),
             "price_width_min": int(ci_width.min()) if len(ci_width) else 0,
             "price_width_median": float(ci_width.median()) if len(ci_width) else 0.0,
             "price_width_max": int(ci_width.max()) if len(ci_width) else 0,
@@ -306,7 +306,7 @@ def main(argv: list[str] | None = None) -> int:
         WINDOW_SAMPLE: {
             "start": ci_str,
             "end": union_end,
-            "sessions": int(len(ci_index)),
+            "sessions": len(ci_index),
             "note": "warm-up preserved: the union price frame is kept, only the evaluation window is truncated",
             "price_width_min": int(ci_width.min()) if len(ci_width) else 0,
             "price_width_max": int(ci_width.max()) if len(ci_width) else 0,
@@ -357,7 +357,7 @@ def main(argv: list[str] | None = None) -> int:
     check(
         "common_inception_sample_is_nonempty",
         len(ci_index) > 0,
-        observed=int(len(ci_index)),
+        observed=len(ci_index),
         expected="> 0 sessions",
     )
     check(
@@ -369,8 +369,8 @@ def main(argv: list[str] | None = None) -> int:
     check(
         "aligned_index_matches_raw_cache_union",
         set(union_index) == set(raw_union_index),
-        observed=int(len(union_index)),
-        expected=int(len(raw_union_index)),
+        observed=len(union_index),
+        expected=len(raw_union_index),
     )
     check(
         "slice_warmup_ramp_matches_lookback_plus_skip",
@@ -390,7 +390,7 @@ def main(argv: list[str] | None = None) -> int:
     check(
         "common_inception_sample_is_a_subset_of_the_union_sample",
         set(ci_index).issubset(set(union_index)),
-        observed=int(len(ci_index)),
+        observed=len(ci_index),
         expected=f"subset of {len(union_index)} union sessions",
     )
     check(
@@ -462,7 +462,7 @@ def main(argv: list[str] | None = None) -> int:
 
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     with open(OUT_REPORT, "w") as fh:
-        fh.write(f"# CSMomentum Common-Inception Audit (Cycle 905)\n\n")
+        fh.write("# CSMomentum Common-Inception Audit (Cycle 905)\n\n")
         fh.write(
             "Read-only sample measurement for `csmomentum_001`. The common inception is\n"
             "re-derived from the raw cache on every run; no date in the policy is trusted.\n"

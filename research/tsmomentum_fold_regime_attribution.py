@@ -54,9 +54,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import itertools
 import json
-import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -68,35 +66,33 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.tsmomentum_walkforward_embargo_audit import (  # noqa: E402
-    AuditError,
-    PUBLISHED_WF_MEAN,
-    build_anchor,
-    build_candidate_path,
-    fail,
-    fingerprint,
-    load_close_from_cache,
-    published_splits,
-    resolve_published_record,
-    tracked_artifact_hashes,
-)
-from src.evaluation.utils import period_metrics  # noqa: E402
-from research.run_cycle6 import (  # noqa: E402
+from research.run_cycle6 import (
     COMMISSION_BPS,
     DD_THRESHOLD,
     END_DATE,
     LOOKBACK,
     RF_ANNUAL,
-    SLIPPAGE_BPS,
     SKIP,
+    SLIPPAGE_BPS,
     SPY_SMA_WINDOW,
     START_DATE,
     SYMBOLS,
     TOP_FRACTION,
     VOL_TARGET,
     VOL_TARGET_LOOKBACK,
-    _apply_overlay,
 )
+from research.tsmomentum_walkforward_embargo_audit import (
+    PUBLISHED_WF_MEAN,
+    AuditError,
+    build_anchor,
+    build_candidate_path,
+    fingerprint,
+    load_close_from_cache,
+    published_splits,
+    resolve_published_record,
+    tracked_artifact_hashes,
+)
+from src.evaluation.utils import period_metrics
 
 CANDIDATE_ID = "tsmomentum_spytrend_001"
 CYCLE = "923"
@@ -518,8 +514,8 @@ def render_report(payload: dict[str, Any]) -> str:
     lines.append("## 7. Reproduction commands")
     lines.append("")
     lines.append("```bash")
-    lines.append(f"python research/tsmomentum_fold_regime_attribution.py")
-    lines.append(f"python -m pytest -q tests/test_tsmomentum_fold_regime_attribution.py")
+    lines.append("python research/tsmomentum_fold_regime_attribution.py")
+    lines.append("python -m pytest -q tests/test_tsmomentum_fold_regime_attribution.py")
     lines.append("python -m pytest -q")
     lines.append("git status --porcelain data/ config/")
     lines.append("git diff --name-only HEAD -- research/run_cycle6.py research/experiments/tsmomentum_regime_filter_wf_001.md")
@@ -740,9 +736,9 @@ def run_attribution(
     phase_gap_overall = float(np.mean(phase_a) - np.mean(phase_b))
 
     phase_decomposition = {
-        "phase_A_n": int(len(phase_a)),
+        "phase_A_n": len(phase_a),
         "phase_A_mean": float(np.mean(phase_a)),
-        "phase_B_n": int(len(phase_b)),
+        "phase_B_n": len(phase_b),
         "phase_B_mean": float(np.mean(phase_b)),
         "phase_gap_overall": phase_gap_overall,
     }

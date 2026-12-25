@@ -8,22 +8,17 @@ the committed parquet cache and decomposes gross vs cost drag.
 from __future__ import annotations
 
 import hashlib
-import json
 import sys
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import pandas as pd
-import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.data_cost_inventory_002 import fingerprint, tracked_artifact_hashes  # noqa: E402
-from research.month_end_candidate_reaudit import path_returns  # noqa: E402
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
+from research.month_end_candidate_reaudit import path_returns
 
 RAW_DIR = REPO_ROOT / "data" / "raw"
 CONFIG_DIR = REPO_ROOT / "config"
@@ -31,10 +26,10 @@ REPORTS_DIR = REPO_ROOT / "research" / "reports"
 EXPERIMENTS_DIR = REPO_ROOT / "research" / "experiments"
 
 # Import construction functions from the committed evaluators as-is
-from research import reversal_001_evaluation as rev_eval  # noqa: E402
-from research import pairs_001_evaluation as pairs_eval  # noqa: E402
-from research import liquidity_001_evaluation as liq_eval  # noqa: E402
-from research import leadlag_001_evaluation as lead_eval  # noqa: E402
+from research import leadlag_001_evaluation as lead_eval
+from research import liquidity_001_evaluation as liq_eval
+from research import pairs_001_evaluation as pairs_eval
+from research import reversal_001_evaluation as rev_eval
 
 
 class HarnessError(RuntimeError):
@@ -292,7 +287,6 @@ def recompute_pairs_correct() -> dict[str, Any]:
             if idx_pos == -1:
                 continue
             # easier: search
-        pass
 
     # Do it the same way as the eval does conceptually - aggregate per-pair
     # compute as in eval
@@ -512,22 +506,22 @@ def main() -> None:
     results = []
     try:
         results.append(recompute_reversal())
-    except Exception as e:
+    except Exception:
         raise
 
     try:
         results.append(recompute_pairs_correct2())
-    except Exception as e:
+    except Exception:
         raise
 
     try:
         results.append(recompute_liquidity())
-    except Exception as e:
+    except Exception:
         raise
 
     try:
         results.append(recompute_leadlag_fixed())
-    except Exception as e:
+    except Exception:
         raise
 
     data_after, config_after = verify_immutable_trees()

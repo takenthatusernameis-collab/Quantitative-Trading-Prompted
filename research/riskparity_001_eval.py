@@ -56,7 +56,6 @@ python -m pytest -q tests/test_riskparity_001_evaluation.py
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -68,26 +67,25 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.csmomentum_common_inception_audit import (  # noqa: E402
+from research.csmomentum_common_inception_audit import (
     aligned_close_from_cache,
 )
-from research.data_cost_inventory_002 import (  # noqa: E402
+from research.data_cost_inventory_002 import (
     fingerprint,
     tracked_artifact_hashes,
 )
-from research.month_end_candidate_reaudit import (  # noqa: E402
+from research.month_end_candidate_reaudit import (
     path_metrics,
     path_returns,
     walkforward,
 )
-from research.tsmomentum_walkforward_embargo_audit import (  # noqa: E402
+from research.tsmomentum_walkforward_embargo_audit import (
     build_candidate_path,
 )
-from src.backtest.engine import get_cost_params, get_risk_free_rate  # noqa: E402
-from src.backtest.rebalance import month_end_sessions  # noqa: E402
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
-from src.evaluation.statistics import compute_dsr, compute_psr  # noqa: E402
-from src.evaluation.walkforward import generate_walkforward_splits  # noqa: E402
+from src.backtest.engine import get_cost_params, get_risk_free_rate
+from src.backtest.rebalance import month_end_sessions
+from src.evaluation.statistics import compute_dsr, compute_psr
+from src.evaluation.walkforward import generate_walkforward_splits
 
 HYPOTHESIS_ID = "riskparity_001"
 CYCLE = "930"
@@ -408,7 +406,7 @@ def breakeven_cost(
     turnover = weights.diff().abs().sum(axis=1).fillna(0.0)
 
     rf = get_risk_free_rate()
-    grid = [i * 0.5 for i in range(0, 201)]
+    grid = [i * 0.5 for i in range(201)]
     curve = []
     for bps in grid:
         cost = bps / 10000.0
@@ -732,7 +730,7 @@ def render_report(payload: dict[str, Any]) -> str:
     lines: list[str] = []
     A = lines.append
 
-    A(f"# Risk-Balanced (Inverse-Volatility) Allocation — `riskparity_001`")
+    A("# Risk-Balanced (Inverse-Volatility) Allocation — `riskparity_001`")
     A("")
     A(f"**Cycle {payload['cycle']} — pre-registered evaluation of "
       "`research/hypotheses/riskparity_001.md`.**")

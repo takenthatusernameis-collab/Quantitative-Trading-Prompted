@@ -42,7 +42,10 @@ sys.path.insert(0, str(REPO_ROOT))
 from src.backtest.engine import compute_metrics, get_cost_params, get_risk_free_rate
 from src.evaluation.sharpe import sharpe_ratio
 from src.evaluation.statistics import block_bootstrap_sharpe, compute_dsr, compute_psr
-from src.evaluation.walkforward import generate_walkforward_splits, summarize_walkforward
+from src.evaluation.walkforward import (
+    generate_walkforward_splits,
+    summarize_walkforward,
+)
 
 warnings.filterwarnings("ignore", category=RuntimeWarning)
 
@@ -151,7 +154,7 @@ def main() -> int:
     print("CYCLE 880: OVERNIGHT-SESSION CAPTURE CANDIDATE (overnight_capture_001)")
     print("=" * 78)
     print(f"Generated: {today} | code revision: {_git_hash()} | config sha256[:12]: {_sha(CONFIG_PATH)}")
-    print(f"Hypothesis: research/hypotheses/overnight_capture_001.md (pre-registered before this run)")
+    print("Hypothesis: research/hypotheses/overnight_capture_001.md (pre-registered before this run)")
     print(f"Universe: {', '.join(UNIVERSE)} | sample {START_DATE} -> {END_DATE}")
     print(f"Cost model: commission {COMMISSION_BPS*10000:.1f} bps + slippage {SLIPPAGE_BPS*10000:.1f} bps "
           f"= {REPO_COST_BPS:.1f} bps per unit of weight change")
@@ -165,7 +168,7 @@ def main() -> int:
     for s, df in frames.items():
         ohlc_bad = int(((df["Open"] < df["Low"] - 1e-9) | (df["Open"] > df["High"] + 1e-9)
                         | (df["Close"] < df["Low"] - 1e-9) | (df["Close"] > df["High"] + 1e-9)).sum())
-        print(f"{s:<5}{len(df):>8}{str(df.index.min().date()):>13}{str(df.index.max().date()):>13}"
+        print(f"{s:<5}{len(df):>8}{df.index.min().date()!s:>13}{df.index.max().date()!s:>13}"
               f"{int(df['Open'].isna().sum()):>6}{int(df['Close'].isna().sum()):>6}"
               f"{int(df.index.duplicated().sum()):>5}{ohlc_bad:>8}")
         self_checks.append((f"{s} has no NaN Open/Close", bool(df[["Open", "Close"]].notna().all().all()), "data"))

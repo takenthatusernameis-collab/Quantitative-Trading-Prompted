@@ -11,13 +11,16 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.data_cost_inventory_002 import fingerprint, moving_block_bootstrap_mean, tracked_artifact_hashes
+from research.data_cost_inventory_002 import (
+    fingerprint,
+    moving_block_bootstrap_mean,
+    tracked_artifact_hashes,
+)
 from research.mechanism_comparison_001 import run_comparison
 
 REPORTS_DIR = REPO_ROOT / "research" / "reports"
@@ -123,7 +126,7 @@ def main() -> int:
         A(f"riskparity_001's excess over 1/N remains positive with 95% CI [{primary['ci_low']:.6f}, {primary['ci_high']:.6f}]")
         A("excluding zero (same seed 20240101).")
     elif excludes_zero:
-        A(f"**Significance survives in the sense that CI excludes zero, but direction is negative.**")
+        A("**Significance survives in the sense that CI excludes zero, but direction is negative.**")
         A(f"Excess is {excess:.6f} with 95% CI [{primary['ci_low']:.6f}, {primary['ci_high']:.6f}].")
     else:
         A(f"**Significance does not survive.** On the non-overlapping annual subset ({n_folds} folds),")

@@ -17,13 +17,12 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.evaluation.sharpe import sharpe_ratio  # noqa: E402
-from src.simulation.paper_trading import PaperTradingState  # noqa: E402
+from src.evaluation.sharpe import sharpe_ratio
+from src.simulation.paper_trading import PaperTradingState
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STATE_PATH = REPO_ROOT / "data" / "processed" / "paper_trading_state.yaml"

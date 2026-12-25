@@ -344,7 +344,7 @@ def evaluate_walkforward(
                 "train_end": sp["train_end"],
                 "test_start": sp["test_start"],
                 "test_end": sp["test_end"],
-                "test_sessions": int(len(r)),
+                "test_sessions": len(r),
                 "test_sharpe": float(sharpe_ratio(r)),
                 "test_cagr": float((1.0 + r).prod() ** (252.0 / len(r)) - 1.0),
                 "test_max_dd": float(dd.min()),
@@ -389,7 +389,7 @@ def main() -> int:
     for s in universe:
         df = pd.read_parquet(RAW_DIR / f"{s}.parquet")
         per_symbol[s] = {
-            "rows": int(len(df)),
+            "rows": len(df),
             "first": df.index.min().date().isoformat(),
             "last": df.index.max().date().isoformat(),
             "close_nan": int(df["Close"].isna().sum()),
@@ -742,7 +742,7 @@ def main() -> int:
         "candidate_id": cand["candidate_id"],
         "start_date": start.date().isoformat(),
         "end_date": end.date().isoformat(),
-        "session_count": int(len(close.index)),
+        "session_count": len(close.index),
         "universe": universe,
         "lookback": lookback,
         "skip": skip,
@@ -864,7 +864,7 @@ def main() -> int:
             "`research/promotion_feasibility_backtest.py`.\n\n"
         )
         f.write(f"- code revision: `{git_revision()}`\n")
-        f.write(f"- report generator: `research/sectorrotation_long_sample_feasibility.py`\n")
+        f.write("- report generator: `research/sectorrotation_long_sample_feasibility.py`\n")
         f.write(f"- raw cache SHA-256 identical before/after: {hashes_before == hashes_after}\n\n")
 
         f.write("## Verdict\n\n")
@@ -1067,9 +1067,9 @@ def main() -> int:
         f.write(jdump({"invested_sample": bench_invested, "test_window": bench_test}))
         f.write("\n```\n\n")
         f.write(
-            f"The benchmark is evaluated in the engine's exogenous-weight convention (constant 1/9 "
-            f"weights, zero observed turnover, zero cost drag), which is the convention documented in "
-            f"the hypothesis.\n\n"
+            "The benchmark is evaluated in the engine's exogenous-weight convention (constant 1/9 "
+            "weights, zero observed turnover, zero cost drag), which is the convention documented in "
+            "the hypothesis.\n\n"
         )
         f.write(
             f"- invested sample: strategy CAGR {monthly_invested['cagr']:+.6f} vs benchmark "
@@ -1168,8 +1168,7 @@ def main() -> int:
 
         f.write("## Appendix B: internal checks\n\n")
         f.write("| Check | Pass | Detail |\n|---|---|---|\n")
-        for c in checks:
-            f.write(f"| {c['check']} | {c['pass']} | {c['detail']} |\n")
+        f.writelines(f"| {c['check']} | {c['pass']} | {c['detail']} |\n" for c in checks)
 
     n_pass = sum(1 for c in checks if c["pass"])
     overall = "PASS" if n_pass == len(checks) else "FAIL"

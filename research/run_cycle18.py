@@ -26,7 +26,7 @@ from src.backtest.engine import (
     get_risk_free_rate,
 )
 from src.evaluation.risk import realized_vol_scale
-from src.evaluation.statistics import compute_dsr, compute_pbo, compute_psr
+from src.evaluation.statistics import compute_dsr, compute_psr
 from src.evaluation.utils import (
     fetch_close_prices,
 )
@@ -411,7 +411,6 @@ def run_multiple_testing(cs_test_ret: pd.Series, grid_df: pd.DataFrame) -> dict:
         "psr_vs09": psr_vs9,
     }
 # need N_PREREGISTERED_TRIALS defined
-pass
 def evaluate_gates(wf_summary: dict, grid_df: pd.DataFrame, wf_fold_df: pd.DataFrame) -> dict:
     mean_wf_sharpe = float(wf_summary.get("mean_test_sharpe", wf_summary.get("mean_oos_sharpe", np.nan)))
     pct_pos = float(wf_summary.get("pct_positive_sharpe", wf_summary.get("pct_positive_folds", np.nan)))
@@ -459,9 +458,9 @@ def build_report(close: pd.DataFrame, baseline: dict, wf: dict, grid: dict, benc
     md.append("\n## Data Integrity (pre-registered)")
     md.append("| Symbol | Rows | Start | End |")
     md.append("|---|---|---|---|")
-    md.append(f"| SPY | 8482 | 1993-01-29 | 2026-10-09 |")
-    md.append(f"| QQQ | 6940 | 1999-03-10 | 2026-10-09 |")
-    md.append(f"| IWM | 6632 | 2000-05-26 | 2026-10-09 |")
+    md.append("| SPY | 8482 | 1993-01-29 | 2026-10-09 |")
+    md.append("| QQQ | 6940 | 1999-03-10 | 2026-10-09 |")
+    md.append("| IWM | 6632 | 2000-05-26 | 2026-10-09 |")
     md.append(f"| Common calendar | {len(close):,} | {close.index.min().strftime('%Y-%m-%d')} | {close.index.max().strftime('%Y-%m-%d')} |")
     md.append(f"| Aligned frame hash | {aligned_h} | | |")
     md.append(f"| Config hash | {cfg_hash} | | |")

@@ -9,7 +9,6 @@ Compares against the stored drift flag and documented counts.
 """
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
@@ -111,7 +110,7 @@ def main() -> int:
     print(f"run_history entries: {len(run_history)}")
     print(f"regime_exposure entries scanned: {len(regime_series)}")
     print(f"Regime flips (transitions): {flips}")
-    print(f"Documented count: 6")
+    print("Documented count: 6")
     print(f"Match: {flips == 6}")
 
     print()

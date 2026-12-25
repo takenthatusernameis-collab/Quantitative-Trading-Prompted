@@ -15,12 +15,10 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from research.run_cycle6 import (
-    COMMISSION_BPS,
     DD_THRESHOLD,
     END_DATE,
     LOOKBACK,
     SKIP,
-    SLIPPAGE_BPS,
     SPY_SMA_WINDOW,
     START_DATE,
     SYMBOLS,
@@ -33,9 +31,8 @@ from research.run_cycle6 import (
     WF_TEST_MONTHS,
     WF_TRAIN_YEARS,
     _apply_overlay,
-    _utc,
 )
-from src.backtest.engine import compute_metrics, get_cost_params, get_risk_free_rate
+from src.backtest.engine import get_cost_params, get_risk_free_rate
 from src.evaluation.walkforward import evaluate_walkforward, summarize_walkforward
 from src.features.momentum import build_weights
 
@@ -77,7 +74,7 @@ def load_close_from_cache(symbols: list[str]) -> pd.DataFrame:
             raise FileNotFoundError(f"missing cached price: {path}")
         try:
             df = pd.read_parquet(path)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise RuntimeError(f"unreadable {path}: {exc}") from exc
         idx = pd.to_datetime(df.index)
         if idx.tz is None:

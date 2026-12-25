@@ -35,14 +35,14 @@ from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.evaluation.sharpe import (  # noqa: E402
+from src.evaluation.sharpe import (
     SHARPE_CONVENTION_FORMULA,
     SHARPE_CONVENTION_ID,
     backtest_sharpe_ratio,
     sharpe_ratio,
 )
-from src.simulation.evaluation import GoNoGoConfig, evaluate_go_no_go  # noqa: E402
-from src.simulation.paper_trading import (  # noqa: E402
+from src.simulation.evaluation import GoNoGoConfig, evaluate_go_no_go
+from src.simulation.paper_trading import (
     PaperTradingConfig,
     PaperTradingState,
 )

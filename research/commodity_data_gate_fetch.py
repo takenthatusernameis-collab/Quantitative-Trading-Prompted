@@ -39,7 +39,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -120,8 +120,8 @@ def describe(symbol: str, frame: pd.DataFrame, retrieval_date: str) -> dict[str,
         "price_field": PRICE_FIELD,
         "adjusted_vs_raw": ADJUSTED_VS_RAW,
         "frequency": "daily",
-        "rows": int(len(frame)),
-        "close_rows": int(len(close)),
+        "rows": len(frame),
+        "close_rows": len(close),
         "first_date": str(close.index.min().date()),
         "last_date": str(close.index.max().date()),
         "first_close": float(close.iloc[0]),
@@ -139,8 +139,8 @@ def main(argv: list[str] | None = None) -> int:
     out_dir = _guard_out_dir(Path(args.out_dir))
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    end = args.end or datetime.now(timezone.utc).date().isoformat()
-    retrieval_date = datetime.now(timezone.utc).date().isoformat()
+    end = args.end or datetime.now(UTC).date().isoformat()
+    retrieval_date = datetime.now(UTC).date().isoformat()
 
     provenance: list[dict[str, Any]] = []
     for symbol in SYMBOLS:

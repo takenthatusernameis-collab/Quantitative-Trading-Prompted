@@ -48,21 +48,21 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from research.run_cycle6 import (  # noqa: E402  (committed candidate definition)
+from research.run_cycle6 import (
     COMMISSION_BPS,
     DD_THRESHOLD,
+    LOOKBACK,
+    SKIP,
     SLIPPAGE_BPS,
     SPY_SMA_WINDOW,
     SYMBOLS,
     TOP_FRACTION,
-    LOOKBACK,
-    SKIP,
     VOL_TARGET,
     VOL_TARGET_LOOKBACK,
     _apply_overlay,
     _eval_candidate,
 )
-from research.tsmomentum_walkforward_embargo_audit import (  # noqa: E402
+from research.tsmomentum_walkforward_embargo_audit import (
     evaluate_design,
     fingerprint,
     load_close_from_cache,
@@ -70,18 +70,18 @@ from research.tsmomentum_walkforward_embargo_audit import (  # noqa: E402
     resolve_published_record,
     tracked_artifact_hashes,
 )
-from src.backtest.engine import compute_metrics  # noqa: E402
-from src.evaluation.risk import (  # noqa: E402
+from src.backtest.engine import compute_metrics
+from src.evaluation.risk import (
     combined_risk_overlay,
     realized_vol_scale,
     volatility_target_overlay,
 )
-from src.evaluation.sharpe import SHARPE_CONVENTION_ID, sharpe_ratio  # noqa: E402
-from src.evaluation.statistics import compute_psr  # noqa: E402
-from src.features.momentum import build_weights  # noqa: E402
-from src.simulation.engine import SimulationConfig, _target_weights  # noqa: E402
-from src.simulation.evaluation import GoNoGoConfig, evaluate_go_no_go  # noqa: E402
-from src.simulation.paper_trading import (  # noqa: E402
+from src.evaluation.sharpe import SHARPE_CONVENTION_ID, sharpe_ratio
+from src.evaluation.statistics import compute_psr
+from src.features.momentum import build_weights
+from src.simulation.engine import SimulationConfig, _target_weights
+from src.simulation.evaluation import GoNoGoConfig, evaluate_go_no_go
+from src.simulation.paper_trading import (
     PaperTradingConfig,
     PaperTradingState,
 )
@@ -379,7 +379,7 @@ def fold_segment_detail(
         "fold": int(row["fold"]),
         "test_start": str(row["test_start"]),
         "test_end": str(row["test_end"]),
-        "n_sessions": int(len(values)),
+        "n_sessions": len(values),
         "n_flat_sessions": int(np.sum(np.abs(values) < 1e-9)),
         "mean_daily_return": float(np.mean(values)) if len(values) else float("nan"),
         "std_daily_return": float(np.std(values, ddof=1)) if len(values) > 1 else float("nan"),
@@ -433,7 +433,7 @@ def record_statistics(net_ret: pd.Series, record_dates: list[pd.Timestamp]) -> d
         seed=PSR_SEED,
     )
     return {
-        "n_sessions": int(len(rec)),
+        "n_sessions": len(rec),
         "canonical_sharpe": float(sharpe_ratio(rec)),
         "trailing_63d_sharpe": trailing,
         "rolling_gate_value": trailing,
@@ -793,7 +793,7 @@ def run_correction(
     )
 
     # the published machinery itself (the code that produced the record)
-    import research.run_cycle6 as run_cycle6
+    from research import run_cycle6
 
     # Cache _load_close across the 96 per-fold calls inside run_walkforward.
     # Without this, each fold re-reads and realigns every cached parquet file,
@@ -1235,8 +1235,8 @@ def render_report(payload: dict[str, Any]) -> str:
         f"{anchor['risk_overlay_max_abs_diff']:.1e} risk overlays)."
     )
     lines.append(
-        f"- Switch: `lag_vol_estimate` (default **off**), available in the shared risk "
-        f"helpers, the simulation engine and the published research path."
+        "- Switch: `lag_vol_estimate` (default **off**), available in the shared risk "
+        "helpers, the simulation engine and the published research path."
     )
     lines.append(
         f"- Record on the corrected path: canonical Sharpe "
@@ -1700,9 +1700,9 @@ def render_experiment(payload: dict[str, Any]) -> str:
         f"control {DD_THRESHOLD} + SPY {SPY_SMA_WINDOW}-day SMA filter"
     )
     lines.append(
-        f"- Switch: `lag_vol_estimate`, default **off**; the corrected path sets it to True "
-        f"in the research path (`research/run_cycle6.py::_apply_overlay`) and in the shared "
-        f"engine (`src/simulation/engine.py::SimulationConfig.lag_vol_estimate`)"
+        "- Switch: `lag_vol_estimate`, default **off**; the corrected path sets it to True "
+        "in the research path (`research/run_cycle6.py::_apply_overlay`) and in the shared "
+        "engine (`src/simulation/engine.py::SimulationConfig.lag_vol_estimate`)"
     )
     lines.append(
         f"- PSR: target {PSR_TARGET}, `n_bootstrap={PSR_N_BOOTSTRAP}`, "
