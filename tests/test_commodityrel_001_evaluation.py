@@ -1,0 +1,128 @@
+"""Regression guards for the corrected Cycle 952 commodityrel_001 evaluation.
+
+The committed evaluator previously (a) divided ``get_cost_params()`` decimal
+return-unit costs by 10000 a second time, understating the 3.0 bp/unit cost
+drag by 10000x, and (b) crashed in the capture helper by calling ``float()``
+on a per-asset DataFrame and compared a self-canceling held-minus-benchmark
+difference to a return-unit hurdle.  These guards pin the corrected behavior:
+
+* costs are 3.0 bp/unit and the annual cost drag is on the order of 0.087%/yr
+  (the old record reported 0.000009%);
+* the capture fraction is the held-minus-benchmark 252-session return divided
+  by the annualized relative-spread volatility, is finite, and uses more than
+  zero observations;
+* gate 5 compares the dimensionless capture to the dimensionless cost hurdle
+  (cost drag / relative-spread volatility), so it is not an apples-to-oranges
+  comparison;
+* the verdict remains Rejected/Failed, now on the three substantive gates
+  (wf mean Sharpe, benchmark-relative CI including zero, fold/trade gate);
+* the committed report/experiment records are reproduced byte-identically by
+  a fresh in-memory evaluation.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from research.commodityrel_001_evaluation import (
+    cost_hurdle_and_capture,
+    evaluate_all,
+    render_experiment,
+    render_report,
+)
+
+OUT_REPORT = REPO_ROOT / "research" / "reports" / "commodityrel_001_evaluation.md"
+OUT_EXP = REPO_ROOT / "research" / "experiments" / "commodityrel_001_evaluation.md"
+
+
+def _synthetic_panel(seed: int = 7, rows: int = 1400) -> pd.DataFrame:
+    rng = np.random.default_rng(seed)
+    index = pd.bdate_range("2012-01-02", periods=rows, tz="UTC")
+    half = rows // 2
+    dbc_drift = np.concatenate([np.full(half, 0.0012), np.full(rows - half, -0.0012)])
+    gld_drift = np.concatenate([np.full(half, -0.0012), np.full(rows - half, 0.0012)])
+    dbc = 100.0 * np.exp(np.cumsum(rng.normal(dbc_drift, 0.004, rows)))
+    gld = 100.0 * np.exp(np.cumsum(rng.normal(gld_drift, 0.004, rows)))
+    return pd.DataFrame({"GLD": gld, "DBC": dbc}, index=index)
+
+
+@pytest.fixture(scope="module")
+def synthetic_close() -> pd.DataFrame:
+    return _synthetic_panel()
+
+
+@pytest.fixture(scope="module")
+def payload() -> dict:
+    return evaluate_all()
+
+
+def test_cost_hurdle_and_capture_are_finite_and_dimensionally_consistent(
+    synthetic_close: pd.DataFrame,
+) -> None:
+    cap = cost_hurdle_and_capture(synthetic_close, 0.0003)
+
+    assert cap["capture_observations"] > 0
+    assert np.isfinite(cap["capture_fraction_median"])
+    assert np.isfinite(cap["cost_drag_annual"]) and cap["cost_drag_annual"] > 0.0
+    assert np.isfinite(cap["relative_spread_vol_annual"])
+    assert cap["relative_spread_vol_annual"] > 0.0
+
+    assert cap["cost_hurdle_fraction"] == pytest.approx(
+        cap["cost_drag_annual"] / cap["relative_spread_vol_annual"], rel=1e-12
+    )
+    assert cap["capture_fraction_median"] > 0.0
+
+    assert cap["cost_drag_annual"] > 1e-4
+    assert cap["capture_fraction_median"] != 0.0
+
+
+def test_cost_hurdle_scales_linearly_with_the_cost_model(
+    synthetic_close: pd.DataFrame,
+) -> None:
+    base = cost_hurdle_and_capture(synthetic_close, 0.0003)
+    doubled = cost_hurdle_and_capture(synthetic_close, 0.0006)
+
+    assert doubled["cost_drag_annual"] == pytest.approx(2.0 * base["cost_drag_annual"])
+    assert doubled["cost_hurdle_fraction"] == pytest.approx(
+        2.0 * base["cost_hurdle_fraction"]
+    )
+    assert doubled["capture_fraction_median"] == pytest.approx(
+        base["capture_fraction_median"]
+    )
+    assert doubled["total_turnover"] == pytest.approx(base["total_turnover"])
+
+
+def test_evaluate_all_runs_end_to_end_and_keeps_the_rejection(payload: dict) -> None:
+    assert payload["label"] == "Rejected/Failed"
+    assert payload["fired"] == [
+        "wf_mean_oos_sharpe",
+        "benchmark_relative_excess_ci",
+        "fold_or_trade_gate",
+    ]
+    assert "gross_capture_below_cost_hurdle" not in payload["fired"]
+
+    cap = payload["capture"]
+    assert cap["capture_observations"] > 0
+    assert np.isfinite(cap["capture_fraction_median"])
+    assert 0.0008 < cap["cost_drag_annual"] < 0.00095
+    assert cap["cost_hurdle_fraction"] == pytest.approx(
+        cap["cost_drag_annual"] / cap["relative_spread_vol_annual"], rel=1e-12
+    )
+
+    assert payload["wf"]["wf_mean_oos_sharpe"] < 0.9
+    assert payload["benchmark_relative"]["ci_excludes_zero"] is False
+    assert payload["wf"]["pooled_oos_trades"] <= 100
+
+
+def test_committed_records_are_reproduced_byte_identically(payload: dict) -> None:
+    assert render_report(payload).encode() == OUT_REPORT.read_bytes()
+    assert render_experiment(payload).encode() == OUT_EXP.read_bytes()

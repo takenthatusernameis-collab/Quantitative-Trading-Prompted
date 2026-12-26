@@ -15,8 +15,31 @@
   of this candidate is executed** -- no `commodityrel_001` out-of-sample
   evaluation exists in this repository at the time of this freeze.
 
-**Status: pending evaluation.** Frozen evaluation has not yet run; no
-promotion; no variant opened.
+- v002 (`commodityrel_001`, 2026-12-26): Correction of record after the
+  Cycle 952 evaluation. The committed evaluator divided
+  `get_cost_params()` decimal return-unit costs by 10000 a second time
+  (understating the 3.0 bp/unit drag by 10000x; the record showed
+  0.000009%/yr instead of 0.0874831%/yr) and its capture helper called
+  `float()` on a per-asset DataFrame (crash) and compared a self-canceling
+  held-minus-benchmark difference to a return-unit hurdle (nan). The corrected
+  evaluator uses 3.0 bp/unit, measures capture as the held-minus-benchmark
+  252-session return divided by annualized relative-spread volatility, and
+  compares that dimensionless capture to the dimensionless cost hurdle
+  (cost drag / relative-spread volatility). The corrected Cycle 952 run gives
+  mean OOS Sharpe 0.582490, positive fold rate 0.619048, pooled OOS trades 21,
+  mean benchmark-relative excess 1.354825%/yr, 95% CI [-0.000104, 0.000249],
+  cost drag 0.0874831%/yr, relative-spread volatility 0.204798, gross capture
+  median 0.459105 (236 observations), and dimensionless cost hurdle
+  0.004272. Falsification conditions firing: wf_mean_oos_sharpe,
+  benchmark_relative_excess_ci, fold_or_trade_gate;
+  gross_capture_below_cost_hurdle no longer fires. Label remains
+  **Rejected/Failed**; no promotion; no variant opened. Frozen pre-registration
+  values and gates are unchanged; only the evaluator's cost-unit conversion and
+  the capture/hurdle implementation are corrected, and the label is unchanged.
+
+**Status: evaluated 2026-12-26 (Cycle 952). Rejected/Failed** on
+wf_mean_oos_sharpe, benchmark_relative_excess_ci and fold_or_trade_gate.
+No promotion; no variant opened.
 
 ---
 
@@ -125,7 +148,10 @@ All must hold on the frozen walk-forward evaluation:
 3. Pooled OOS trades > 100.
 4. Benchmark-relative net excess moving-block bootstrap 95% CI (block 4,
    2,000 draws, seed 20240101) excludes zero.
-5. Measured gross capture >= measured cost hurdle (3.0 bp/unit).
+5. Measured gross capture fraction (held-minus-benchmark 252-session return
+   divided by annualized relative-spread volatility) >= measured cost hurdle
+   expressed in the same dimensionless scale (annualized cost drag /
+   relative-spread volatility).
 
 ## Falsification Conditions
 

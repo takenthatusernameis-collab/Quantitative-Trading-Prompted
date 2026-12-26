@@ -2824,3 +2824,56 @@ The mutating post-gate extend cycle (497→498, last_run 2026-12-28, digest, ful
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh (254 passed/1 skipped, 27 reproducibility tests passed, ruff/compile clean, both generators OVERALL PASS, pre-gate EXIT=0 with honest GATE_REACHABLE=0, data/config clean). The gate cycle remains BLOCKED by the hard clock only; no PASS is claimed for the gate cycle.
+
+### Correction of record — Cycle 952 commodityrel_001 evaluator (2026-12-26)
+
+The committed 952 evaluator was not reproducible and mis-stated its cost
+metric: it divided `get_cost_params()` decimal return-unit costs by 10000 a
+second time (cost drag 0.000009%/yr instead of 0.0874831%/yr), crashed in
+`cost_hurdle_and_capture` via `float()` on a per-asset DataFrame, and compared
+a self-canceling held-minus-benchmark difference (nan, 0 observations) to a
+return-unit hurdle.
+
+Changes (uncommitted for controller checkpoint):
+1. `research/commodityrel_001_evaluation.py` — removed the second `/10000.0`;
+   rewrote `cost_hurdle_and_capture` to use a scalar annualized relative-spread
+   volatility and a finite capture fraction = (held-minus-benchmark 252-session
+   return) / spread vol; `cost_hurdle_fraction = cost_drag_annual /
+   relative_spread_vol_annual`; condition iii compares the two dimensionless
+   quantities; report/experiment/stdout now surface spread vol, capture median
+   (with observations) and the dimensionless hurdle.
+2. `tests/test_commodityrel_001_evaluation.py` — new 4-test regression file
+   (synthetic multi-asset panel: finite/dimensionally consistent capture,
+   nonzero capture, linear cost scaling, cost-drag magnitude; real-data:
+   end-to-end verdict/fired list and byte-identical record reproduction).
+3. `research/hypotheses/commodityrel_001.md` — status updated from pending
+   evaluation to evaluated 2026-12-26 / Rejected/Failed; v002 correction entry;
+   gate 5 wording now dimensionless.
+4. Regenerated `research/reports/commodityrel_001_evaluation.md` and
+   `research/experiments/commodityrel_001_evaluation.md`.
+
+Corrected result (fresh `--no-report`, EXIT=1 legitimately): DATAGATE=PASS;
+WF_MEAN_OOS_SHARPE=0.582490; POSITIVE_FOLD_RATE=0.619048;
+POOLED_OOS_TRADES=21; MEAN_EXCESS_ANNUAL=1.354825%;
+CI=[-0.000104,0.000249]; COST_DRAG_ANNUAL=0.087483%;
+RELATIVE_SPREAD_VOL_ANNUAL=0.204798; CAPTURE_MEDIAN=0.459105;
+COST_HURDLE_FRACTION=0.004272;
+FIRED=wf_mean_oos_sharpe,benchmark_relative_excess_ci,fold_or_trade_gate;
+LABEL=Rejected/Failed. The label is unchanged: gates 1, 2, 4 fire; gate 5 now
+passes on the corrected dimensionless comparison. No promotion, no variant.
+Superseded figures: 0.587123 / 1.444639% / 0.000009% / nan / 4 fired.
+
+Verification (fresh): new test 4 passed (3.35s); commodity-related subset
+107 passed; `-k reproducible` 27 passed; focused gate suite 148 passed;
+ruff clean; py_compile OK; records byte-identical across reruns
+(report sha256 55607838e2c1b50f5106bd331ff3824e334bfbba7c746f057dcea9f76f00b97f,
+experiment sha256 7c80292e6247dc957ecb92b4b36b03f840918654103865f8f8d46c20f76fbc37);
+`git status --porcelain data/ config/` empty; state sha 4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 unchanged;
+no data/raw write, no gate digest/handoff/bridge. `git diff --stat` = 4 modified
+files (118 insertions/58 deletions) plus this note and the new test file.
+
+Durability: the correction is confined to one research evaluator, its two
+records, its hypothesis, and a new regression test. No backtest, threshold,
+gate, universe, cost-model intent, config, data, or workflow change. The
+verdict and the no-variant decision are unchanged. No manual commit
+(controller checkpoint).

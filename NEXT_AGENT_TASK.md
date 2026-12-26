@@ -1,5 +1,29 @@
 # NEXT_AGENT_TASK.md
 
+## 2026-12-26T15:56Z session — CYCLE 952 EVALUATOR CORRECTION OF RECORD (cost units + crash + dimensionless capture); VERDICT UNCHANGED; DURABLE CODE/TEST/RECORD CHANGE
+
+### What changed
+- `research/commodityrel_001_evaluation.py`: removed the second `/10000.0` on `get_cost_params()` decimal return units (costs were 10000x too small); rewrote `cost_hurdle_and_capture` to compute scalar annualized relative-spread volatility and a finite capture fraction = (held-minus-benchmark 252-session return)/spread vol, with dimensionless cost hurdle = cost drag/spread vol; condition iii compares dimensionless capture to dimensionless hurdle. Regenerated both committed records.
+- New `tests/test_commodityrel_001_evaluation.py` (4 tests): synthetic multi-asset panel pins finite/dimensionally consistent capture, nonzero capture, linear cost scaling, corrected cost-drag magnitude; real-data module pins the end-to-end verdict/fired list and byte-identical record reproduction.
+- `research/hypotheses/commodityrel_001.md`: status updated from "pending evaluation" to "evaluated 2026-12-26; Rejected/Failed"; v002 correction-of-record entry; gate 5 now dimensionless.
+- `CORRECTIVE_HANDOFF_CURRENT.md`: appended correction note with full figures/verification.
+
+### Corrected Cycle 952 result (fresh `--no-report`, EXIT=1 legitimate)
+DATAGATE=PASS; WF_MEAN_OOS_SHARPE=0.582490; POSITIVE_FOLD_RATE=0.619048; POOLED_OOS_TRADES=21; MEAN_EXCESS_ANNUAL=1.354825%; CI=[-0.000104,0.000249]; COST_DRAG_ANNUAL=0.087483%; RELATIVE_SPREAD_VOL_ANNUAL=0.204798; CAPTURE_MEDIAN=0.459105; COST_HURDLE_FRACTION=0.004272; FIRED=wf_mean_oos_sharpe,benchmark_relative_excess_ci,fold_or_trade_gate; LABEL=Rejected/Failed.
+Superseded: 0.587123 / 1.444639% / 0.000009% / nan / 4 fired. Label unchanged (gates 1/2/4 fire; gate 5 now passes on the corrected dimensionless comparison). No promotion, no variant.
+
+### Verification (fresh)
+- New test file 4 passed (3.35s); commodity-related subset 107 passed; `-k reproducible` 27 passed; focused gate suite 148 passed; ruff clean; py_compile OK.
+- Records byte-identical across reruns: report sha256 55607838e2c1b50f5106bd331ff3824e334bfbba7c746f057dcea9f76f00b97f, experiment sha256 7c80292e6247dc957ecb92b4b36b03f840918654103865f8f8d46c20f76fbc37.
+- `git status --porcelain data/ config/` empty; state sha 4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 unchanged; no data/raw write; no gate digest/handoff/bridge. `git diff --stat` = 4 modified files (118+/58-) + new test + this/handoff notes.
+- No manual commit (controller checkpoints).
+
+### Next task (unchanged; start at/after 2026-12-28T22:00:00Z)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed no-op fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=<current sha> bash scripts/pre_gate_check.sh`; then at most ONE background full `bash scripts/post_gate_orchestrator.sh` cycle (or one `--wait-until-gate` bridge). Do not force a no-op; if `sessions extended: 0`, record no-op/blocked and stop.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers (including the now-corrected Cycle 952 evaluator/records/hypothesis; do not revert the correction).
+
 ## 2026-12-26T15:49Z session — SAFETY-NET CHECK ONLY; GATE ~54.2h AWAY; NO DURABLE CHANGE; NEXT TASK UNCHANGED
 
 ### What changed

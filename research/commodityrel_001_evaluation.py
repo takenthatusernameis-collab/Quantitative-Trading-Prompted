@@ -226,43 +226,61 @@ def benchmark_relative(close: pd.DataFrame, cost_per_unit: float, rf: float) -> 
     }
 
 
+def _ret_252(level: pd.Series, prior: pd.Series, t: pd.Timestamp) -> float:
+    base = prior.loc[t]
+    if pd.isna(base) or base <= 0:
+        return float("nan")
+    return float(level.loc[t] / base - 1.0)
+
+
 def cost_hurdle_and_capture(close: pd.DataFrame, cost_per_unit: float) -> dict[str, Any]:
     weights_full = relative_weights(close)
     investable = weights_full.sum(axis=1) > 0.0
+    if not investable.any():
+        fail("no investable date: the 252/21 warm-up exceeds the panel")
     first = weights_full.index[investable][0]
     index = close.index[close.index >= first]
     close_p = close.loc[index]
     weights = weights_full.loc[index]
     rets = close_p.pct_change().fillna(0.0)
-    gross = (weights * rets).sum(axis=1)
     turn = weights.diff().abs().sum(axis=1).fillna(0.0)
+    gross = (weights * rets).sum(axis=1)
     bench_gross = 0.5 * rets.sum(axis=1)
-    gross_capture = gross - bench_gross
     total_turnover = float(turn.sum())
     total_cost = float((turn * cost_per_unit).sum())
     years = len(index) / 252.0
-    capture_fraction_per_rebalance = []
-    month_ends = month_end_sessions(index)
-    for t in month_ends:
-        if t not in rets.index or t not in weights.index:
+    cost_drag_annual = float(total_cost / years)
+    spread = rets.iloc[:, 0] - rets.iloc[:, 1]
+    spread_vol = float(spread.rolling(252).std().mean() * np.sqrt(252.0))
+    shifted = close_p.shift(252)
+    capture_fraction_per_rebalance: list[float] = []
+    for t in month_end_sessions(index):
+        if t not in rets.index:
             continue
-        shifted = close_p.shift(252)
-        if t not in shifted.index:
+        held_col = weights.loc[t].idxmax()
+        held_ret = _ret_252(close_p[held_col], shifted[held_col], t)
+        bench_ret = 0.5 * _ret_252(close_p.iloc[:, 0], shifted.iloc[:, 0], t)
+        bench_ret += 0.5 * _ret_252(close_p.iloc[:, 1], shifted.iloc[:, 1], t)
+        if not (np.isfinite(held_ret) and np.isfinite(bench_ret)) or spread_vol <= 0:
             continue
-        held_ret = close_p.loc[t] / shifted.loc[t] - 1.0
-        bench_252 = float(held_ret.mean())
-        disp = float(rets.rolling(252).std().mean())
-        if disp > 0:
-            capture_fraction_per_rebalance.append(float((held_ret.mean() - bench_252) / disp))
-    median_capture = float(np.median(capture_fraction_per_rebalance)) if capture_fraction_per_rebalance else float("nan")
-    cost_hurdle = float(total_cost / years)  # annualized cost per year, in return units
+        capture_fraction_per_rebalance.append(float((held_ret - bench_ret) / spread_vol))
+    capture_fraction_median = (
+        float(np.median(capture_fraction_per_rebalance))
+        if capture_fraction_per_rebalance
+        else float("nan")
+    )
+    cost_hurdle_fraction = (
+        float(cost_drag_annual / spread_vol) if spread_vol > 0 else float("nan")
+    )
     return {
         "total_turnover": total_turnover,
         "total_cost": total_cost,
-        "cost_drag_annual": float(cost_hurdle),
-        "capture_fraction_median": median_capture,
+        "cost_drag_annual": cost_drag_annual,
+        "relative_spread_vol_annual": spread_vol,
+        "capture_fraction_median": capture_fraction_median,
+        "cost_hurdle_fraction": cost_hurdle_fraction,
         "capture_observations": len(capture_fraction_per_rebalance),
-        "gross_capture_annual": float(annual(gross_capture)),
+        "gross_capture_annual": float(annual(gross - bench_gross)),
     }
 
 
@@ -277,7 +295,7 @@ def evaluate_all() -> dict[str, Any]:
     data_gate_pass = bool(panel_rows >= DATA_GATE_MIN_BUSINESS_DAYS and str(common_start.date()) <= DATA_GATE_COMMON_INCEPTION_BEFORE)
 
     commission, slippage = get_cost_params()
-    cost_per_unit = (commission + slippage) / 10000.0
+    cost_per_unit = commission + slippage
     rf = get_risk_free_rate()
 
     wf = run_walkforward(close, cost_per_unit, rf)
@@ -295,8 +313,14 @@ def evaluate_all() -> dict[str, Any]:
                "value": {"pos_rate": wf["positive_fold_rate"], "trades": wf["pooled_oos_trades"]},
                "threshold": {"pos_rate_min": PROMOTION_POSITIVE_FOLD_RATE_MIN, "trades_min": PROMOTION_POOLED_TRADES_MIN}}
     cond_iii = {"id": "gross_capture_below_cost_hurdle",
-                "fired": bool(hurdle["capture_fraction_median"] < hurdle["cost_drag_annual"] if not np.isnan(hurdle["capture_fraction_median"]) else True),
-                "value": hurdle["capture_fraction_median"], "threshold": hurdle["cost_drag_annual"]}
+                "fired": bool(
+                    hurdle["capture_fraction_median"] < hurdle["cost_hurdle_fraction"]
+                    if np.isfinite(hurdle["capture_fraction_median"])
+                    and np.isfinite(hurdle["cost_hurdle_fraction"])
+                    else True
+                ),
+                "value": hurdle["capture_fraction_median"],
+                "threshold": hurdle["cost_hurdle_fraction"]}
     cond_v = {"id": "expense_ratio_band", "fired": False, "value": [0.0040, 0.0085], "threshold": "reported"}
     conditions = [cond_i, cond_ii, cond_iv, cond_iii, cond_v]
     fired = [c["id"] for c in conditions if c["fired"]]
@@ -382,7 +406,9 @@ def render_report(payload: dict[str, Any]) -> str:
     lines.append("")
     lines.append("## 5. Cost drag vs gross capture")
     lines.append(f"- Total turnover: {cap['total_turnover']:.6f} | total cost: {cap['total_cost']:.6f}")
-    lines.append(f"- Cost drag annual: {cap['cost_drag_annual']:.6%} | gross capture median: {cap['capture_fraction_median']:.6f} ({cap['capture_observations']} observations)")
+    lines.append(f"- Cost drag annual: {cap['cost_drag_annual']:.6%} | relative-spread volatility (annualized): {cap['relative_spread_vol_annual']:.6f}")
+    lines.append(f"- Gross capture median: {cap['capture_fraction_median']:.6f} ({cap['capture_observations']} observations; held-minus-benchmark 252-session return divided by relative-spread volatility)")
+    lines.append(f"- Cost hurdle in the same dimensionless scale: {cap['cost_hurdle_fraction']:.6f}")
     lines.append(f"- Gross capture annual: {cap['gross_capture_annual']:.6%}")
     lines.append("")
     lines.append("## 6. Falsification conditions")
@@ -420,7 +446,9 @@ def render_experiment(payload: dict[str, Any]) -> str:
     lines.append(f"| Mean excess annual | {payload['benchmark_relative']['mean_excess_annual']:.6%} |")
     lines.append(f"| Bootstrap CI | [{payload['benchmark_relative']['ci_low']:.6f}, {payload['benchmark_relative']['ci_high']:.6f}] |")
     lines.append(f"| Cost drag annual | {payload['capture']['cost_drag_annual']:.6%} |")
-    lines.append(f"| Gross capture median | {payload['capture']['capture_fraction_median']:.6f} |")
+    lines.append(f"| Relative-spread volatility (annualized) | {payload['capture']['relative_spread_vol_annual']:.6f} |")
+    lines.append(f"| Gross capture median | {payload['capture']['capture_fraction_median']:.6f} ({payload['capture']['capture_observations']} observations) |")
+    lines.append(f"| Cost hurdle fraction (drag / spread vol) | {payload['capture']['cost_hurdle_fraction']:.6f} |")
     lines.append(f"| Fired | {payload['fired']} |")
     lines.append(f"| Label | {payload['label']} |")
     lines.append("")
@@ -447,7 +475,9 @@ def main(argv: list[str] | None = None) -> int:
         f"MEAN_EXCESS_ANNUAL={payload['benchmark_relative']['mean_excess_annual']:.6%}",
         f"CI=[{payload['benchmark_relative']['ci_low']:.6f},{payload['benchmark_relative']['ci_high']:.6f}]",
         f"COST_DRAG_ANNUAL={payload['capture']['cost_drag_annual']:.6%}",
+        f"RELATIVE_SPREAD_VOL_ANNUAL={payload['capture']['relative_spread_vol_annual']:.6f}",
         f"CAPTURE_MEDIAN={payload['capture']['capture_fraction_median']:.6f}",
+        f"COST_HURDLE_FRACTION={payload['capture']['cost_hurdle_fraction']:.6f}",
         f"FIRED={','.join(payload['fired']) if payload['fired'] else 'none'}",
         f"LABEL={payload['label']}",
     ]
