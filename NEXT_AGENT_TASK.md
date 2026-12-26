@@ -41,3 +41,11 @@ GATE_EPOCH=1798495200 STATE_SHA256="$STATE_SHA256" bash scripts/pre_gate_check.s
 - Do not re-run or re-pre-register `commodityrel_001` / `commoditytrend_001` / `rates_duration_001`.
 - Do NOT relax the fail-closed no-op behavior in `scripts/post_gate_orchestrator.sh`; if it is missing, re-apply the one-hunk fix before running a cycle.
 - No manual commit (controller checkpoints).
+## Status (corrective 2026-12-26T01:10Z)
+- Ran the frozen `rates_duration_001` evaluation (commit 6312303) on the committed
+  cache: `research/rates_duration_001_evaluation.py` + `tests/test_rates_duration_001_evaluation.py`.
+  Verdict: **Rejected/Failed** (mean fold Sharpe -0.2044 < 0.9; excess CI [-0.000036, 0.000172]
+  includes zero; 32 pooled OOS trades <= 100). Data gate PASS; data/config byte-identical;
+  ruff clean; 12 tests pass. `rates_duration_001` is now closed and must not be re-run.
+- 2026-12-26T22:00:00Z gate still unreachable in-session; post-gate target remains
+  2026-12-28T22:00:00Z (epoch 1798495200).
