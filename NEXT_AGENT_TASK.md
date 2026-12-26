@@ -1,5 +1,29 @@
 # NEXT_AGENT_TASK.md
 
+## Session 454 handoff (2026-12-26T07:25Z)
+
+### What changed
+No code/data/config/test change. Read-only Step 0 pre-gate re-verification executed at 2026-12-26T07:24:28Z; this section and `CORRECTIVE_HANDOFF_20261226_corrective_454.md` were added for the controller checkpoint.
+
+### Verified (all green)
+- `pre_gate_check.sh` for gate epoch 1798495200: EXIT=0 `PRE-GATE OK`; now=1798269868 (2026-12-26T07:24:28Z) < gate; T-225332s; `STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (497 sessions, last_run 2026-12-24) matches baseline; `data/raw` clean
+- `GATE_REACHABLE=0` (T-225332s > heartbeat cutoff 2026-12-26T07:47:20Z; remaining budget 1372s); gate unreachable in-session
+- Focused pytest (`test_data_cost_inventory_001/002`, `test_post_gate_orchestrator`, `test_pre_gate_check`) → **146 passed in 90.57s**
+- ruff clean; `bash -n` OK; fail-closed no-op fix present at `scripts/post_gate_orchestrator.sh:372-380` (a833884 ancestor of HEAD `87bef22`)
+- `git status --porcelain data/ config/` empty; working tree clean at HEAD `87bef22`; no `provider_digest_20261228.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261228.md`, no bridge/orchestrator process
+
+### Acceptance criteria status
+1 PASS (pre-gate EXIT=0, honest GATE_REACHABLE=0, no mutating extend); 2 PASS (no mutating extend/bridge, weekend no-op not forced, tree clean); 3 N/A this session (gate ~62.6h away vs ~23min budget; deferred, not a failure); 4 PASS (`git status --porcelain data/ config/` clean); 5 PASS (fail-closed fix present/tested, ruff clean, focused green, no live trading/credentials/workflow changes).
+
+### Next task (start at/after 2026-12-28T22:00:00Z)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=... bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle (or one `--wait-until-gate` bridge). Do not force a no-op; if `sessions extended: 0`, record no-op/blocked and stop.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op behavior intact.
+4. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints).
+
+### Acceptance criteria for the next task
+Same as the gate-cycle criteria below: pre-gate EXIT=0 and honest `GATE_REACHABLE`; no mutating extend unless the gate is reached AND a new completed session exists AND no bridge already ran the cycle; at most one full cycle/bridge; criterion 3 artifacts if a full cycle runs; `git status --porcelain data/ config/` clean; fail-closed no-op fix intact/tested; ruff clean on touched Python.
+
 ## Status
 
 - Session invocation 416 (2026-12-26T07:23Z): Read-only Step 0 pre-gate re-verification for the 2026-12-28T22:00:00Z gate (epoch 1798495200). `pre_gate_check.sh` EXIT=0 `PRE-GATE OK`: now=1798269812 (2026-12-26T07:23:32Z) < gate; T-225388s remaining; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (497 sessions, last_run 2026-12-24) matches baseline; `data/raw`/`config/` clean; `GATE_REACHABLE=0` (T-225388s > controller heartbeat cutoff 2026-12-26T07:47:20Z; remaining budget ~1428s). No `provider_digest_20261228.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261228.md`, no bridge/orchestrator process (`ps` clean). No mutating extend/bridge; weekend no-op not forced (12-26 Saturday, 12-27 Sunday). Fail-closed no-op fix present in committed HEAD (`scripts/post_gate_orchestrator.sh:379`, `record_failure` on 0 appended / unchanged sha; fixing commit a833884 is an ancestor of HEAD). Focused regression `test_noop_extend_marks_cycle_failed_and_honest_handoff` + `tests/test_pre_gate_check.py` = 25 passed (0.72s); ruff clean; `bash -n` OK. Working tree clean at HEAD 764c16c; `git status --porcelain data/ config/` empty. No supervisor recommendation this session (`.kilo-runtime/current-supervisor-recommendation.json` empty); worker-disposition updated (blocked). No code changes this session (read-only verification). Unresolved blocker: hard clock only — the gate is ~62.6h in the future and cannot be advanced in-session; the data_cost_inventory blocker stays RESOLVED (commit 50289ca, do not re-open). Next task: at/after 2026-12-28T22:00:00Z, first check whether a bridge already ran the cycle (state sha 498 / `provider_digest_20261228.json` / handoff `Status: OK` with `Mode: full cycle`); if none, run pre-gate then at most one background full `post_gate_orchestrator.sh` cycle and verify acceptance criterion 3 (extend 497→498, one state write, last_run 2026-12-28, run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green). If `sessions extended: 0`, record no-op/blocked and do NOT force. No manual commit (controller checkpoints).
