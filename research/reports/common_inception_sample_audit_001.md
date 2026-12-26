@@ -829,8 +829,8 @@ Are the incumbent's published long-sample numbers and its NO-GO verdict an artef
     "name": "data_and_config_unchanged",
     "expected": "identical SHA-256 fingerprint of every file under data/ and config/",
     "observed": {
-      "data_files": 2076,
-      "config_files": 20,
+      "data_files": 2081,
+      "config_files": 21,
       "data_unchanged": true,
       "config_unchanged": true
     },
@@ -839,12 +839,12 @@ Are the incumbent's published long-sample numbers and its NO-GO verdict an artef
   {
     "name": "committed_report_file_counts_match_committed_tree",
     "expected": {
-      "data_files": 2076,
-      "config_files": 20
+      "data_files": 2081,
+      "config_files": 21
     },
     "observed": {
-      "data_files": 2076,
-      "config_files": 20
+      "data_files": 2081,
+      "config_files": 21
     },
     "pass": true
   },

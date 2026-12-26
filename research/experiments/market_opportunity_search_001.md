@@ -9,8 +9,7 @@ No candidate hypothesis is created by this cycle. The conditional candidate `com
 ## Data used
 
 - Source: the committed parquet cache under `data/raw/` only. No network call, no fetcher invocation, no download, nothing written under `data/`.
-- Inventory: 35 files, all read-only. Daily OHLCV: 27; crypto daily: 4; crypto 8h funding: 4.
-- Frequency: every equity/ETF/index/futures series is daily; the only sub-daily series is the 8-hourly crypto funding rate.
+- Inventory: 42 files, all read-only. Daily OHLCV: 32; crypto daily: 4; crypto 8h funding: 4; wide panel: 1.\n- Frequency: every equity/ETF/index/futures series is daily; the only sub-daily series is the 8-hourly crypto funding rate.
 - Date ranges, gaps, duplicate timestamps, non-positive closes, zero-volume rows and median dollar volume are tabulated in section 3 of the report and are re-derived by the tool on every run.
 
 ## Point-in-time treatment

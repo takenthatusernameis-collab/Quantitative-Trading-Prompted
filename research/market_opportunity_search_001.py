@@ -651,8 +651,40 @@ def fail(message: str) -> None:
 # ======================================================================
 # Inventory
 # ======================================================================
+def _wide_panel_facts(path: Path, frame: pd.DataFrame) -> dict[str, Any]:
+    """Facts for a wide multi-ticker panel (MultiIndex columns: field, ticker)."""
+    index = pd.DatetimeIndex(frame.index)
+    fields = [str(c) for c in frame.columns.get_level_values(0).drop_duplicates()]
+    tickers = [str(c) for c in frame.columns.get_level_values(1).drop_duplicates()]
+    close = frame["Close"]
+    volume = frame["Volume"]
+    deltas = index.to_series().diff().dropna()
+    modal = deltas.mode()
+    modal_delta = str(modal.iloc[0]) if not modal.empty else ""
+    dollar = (close * volume).replace([np.inf, -np.inf], np.nan)
+    dollar_values = dollar.stack().dropna()
+    return {
+        "kind": "wide_panel",
+        "file": str(path.relative_to(REPO_ROOT)),
+        "rows": len(frame),
+        "first": str(index.min().date()),
+        "last": str(index.max().date()),
+        "timezone": str(frame.index.tz),
+        "columns": f"multiindex:{','.join(fields)} x {len(tickers)} tickers",
+        "modal_spacing": modal_delta,
+        "missing_close": int(close.isna().sum().sum()),
+        "duplicate_timestamps": int(index.duplicated().sum()),
+        "non_positive_close": int((close <= 0).sum().sum()),
+        "zero_volume_rows": int((volume == 0).sum().sum()),
+        "median_dollar_volume": float(dollar_values.median()) if len(dollar_values) else 0.0,
+        "n_tickers": len(tickers),
+    }
+
+
 def _daily_facts(path: Path) -> dict[str, Any]:
     frame = pd.read_parquet(path)
+    if isinstance(frame.columns, pd.MultiIndex):
+        return _wide_panel_facts(path, frame)
     for column in ("Close", "Volume"):
         if column not in frame.columns:
             fail(f"{path.name}: the cached frame has no {column} column")
@@ -1398,11 +1430,19 @@ def render_report(payload: dict[str, Any]) -> str:
     daily = [f for f in payload["files"] if f["kind"] == "daily_ohlcv"]
     crypto_daily = [f for f in payload["files"] if f["kind"] == "crypto_daily_ohlcv"]
     funding = [f for f in payload["files"] if f["kind"] == "funding_8h"]
+    panels = [f for f in payload["files"] if f["kind"] == "wide_panel"]
     out.append(
         f"- **Every equity, ETF, index and futures series in the cache is DAILY** "
         f"({len(daily)} files, modal spacing one calendar day). There is no intraday "
         f"equity or futures bar in the repository."
     )
+    if panels:
+        out.append(
+            f"- **The S&P 500 cache file is a wide, multi-ticker panel** "
+            f"({len(panels)} file, {panels[0].get('n_tickers', 0)} tickers, "
+            f"{panels[0]['rows']} sessions, {panels[0]['first']} .. {panels[0]['last']}); "
+            f"it is inventory-only and is not traded as a single symbol."
+        )
     out.append(
         f"- **The only sub-daily series in the repository is the crypto funding rate** "
         f"({len(funding)} files, modal spacing 8h, "
@@ -1815,7 +1855,8 @@ def render_experiment(payload: dict[str, Any]) -> str:
         f"- Inventory: {len(payload['files'])} files, all read-only. Daily OHLCV: "
         f"{sum(1 for f in payload['files'] if f['kind'] == 'daily_ohlcv')}; crypto daily: "
         f"{sum(1 for f in payload['files'] if f['kind'] == 'crypto_daily_ohlcv')}; crypto "
-        f"8h funding: {sum(1 for f in payload['files'] if f['kind'] == 'funding_8h')}.\n"
+        f"8h funding: {sum(1 for f in payload['files'] if f['kind'] == 'funding_8h')}; "
+        f"wide panel: {sum(1 for f in payload['files'] if f['kind'] == 'wide_panel')}.\\n"
         f"- Frequency: every equity/ETF/index/futures series is daily; the only "
         f"sub-daily series is the 8-hourly crypto funding rate.\n"
         f"- Date ranges, gaps, duplicate timestamps, non-positive closes, zero-volume "

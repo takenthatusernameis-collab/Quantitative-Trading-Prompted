@@ -29,7 +29,7 @@ This report is the long-form evidence behind the search record `research/experim
 
 ## 3. Measured inventory of `data/raw/`
 
-35 files, 2069 files under `data/` in total, 19 under `config/`.
+42 files, 2081 files under `data/` in total, 21 under `config/`.
 
 | File | Kind | Rows | First | Last | Modal spacing | Missing close | Duplicate stamps | Non-positive close | Zero-volume rows | Median $/day |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -59,6 +59,11 @@ This report is the long-form evidence behind the search record `research/experim
 | `data/raw/XLV.parquet` | daily_ohlcv | 6991 | 1998-12-22 | 2026-10-08 | 1 days 00:00:00 | 0 | 0 | 0 | 0 | $296,232,152 |
 | `data/raw/XLY.parquet` | daily_ohlcv | 6991 | 1998-12-22 | 2026-10-08 | 1 days 00:00:00 | 0 | 0 | 0 | 0 | $269,253,775 |
 | `data/raw/ZB-F.parquet` | daily_ohlcv | 2964 | 2015-01-02 | 2026-10-15 | 1 days 00:00:00 | 0 | 0 | 0 | 9 | $40,833,384 |
+| `data/raw/ZN-F.parquet` | daily_ohlcv | 5519 | 2005-01-03 | 2026-12-24 | 1 days 00:00:00 | 0 | 0 | 0 | 10 | $127,260,833 |
+| `data/raw/ZT-F.parquet` | daily_ohlcv | 5531 | 2005-01-03 | 2026-12-24 | 1 days 00:00:00 | 0 | 0 | 0 | 33 | $18,615,902 |
+| `data/raw/^FVX.parquet` | daily_ohlcv | 5525 | 2005-01-03 | 2026-12-24 | 1 days 00:00:00 | 0 | 0 | 0 | 5481 | $0 |
+| `data/raw/^TNX.parquet` | daily_ohlcv | 5525 | 2005-01-03 | 2026-12-24 | 1 days 00:00:00 | 0 | 0 | 0 | 5483 | $0 |
+| `data/raw/^TYX.parquet` | daily_ohlcv | 5525 | 2005-01-03 | 2026-12-24 | 1 days 00:00:00 | 0 | 0 | 0 | 5481 | $0 |
 | `data/raw/^VIX.parquet` | daily_ohlcv | 8525 | 1993-01-04 | 2026-11-10 | 1 days 00:00:00 | 0 | 0 | 0 | 8525 | $0 |
 | `data/raw/crypto/BTCUSDT_perp_1d_binance.parquet` | crypto_daily_ohlcv | 2465 | 2020-01-01 00:00:00+00:00 | 2026-09-30 00:00:00+00:00 | 24h | 0 | 0 | 0 | 0 | $559,202,452,017,726 |
 | `data/raw/crypto/BTCUSDT_spot_1d_binance.parquet` | crypto_daily_ohlcv | 2465 | 2020-01-01 00:00:00+00:00 | 2026-09-30 00:00:00+00:00 | 24h | 0 | 0 | 0 | 0 | $87,420,278,876,318 |
@@ -68,13 +73,17 @@ This report is the long-form evidence behind the search record `research/experim
 | `data/raw/crypto/ETHUSDT_spot_1d_binance.parquet` | crypto_daily_ohlcv | 2465 | 2020-01-01 00:00:00+00:00 | 2026-09-30 00:00:00+00:00 | 24h | 0 | 0 | 0 | 0 | $2,017,915,401,115 |
 | `data/raw/crypto/ETH_USDT_USDT_funding.parquet` | funding_8h | 296 | 2026-07-13 16:00:00+00:00 | 2026-10-20 00:00:00+00:00 | 8h | 0 | 0 | 0 | 0 | - |
 | `data/raw/crypto/ETH_USDT_USDT_funding_binance.parquet` | funding_8h | 7395 | 2020-01-01 00:00:00+00:00 | 2026-09-30 16:00:00.002000+00:00 | 8h | 0 | 0 | 0 | 0 | - |
+| `data/raw/sp500/manifest.json` | non_parquet | 0 | - | - | - | 0 | 0 | 0 | 0 | - |
+| `data/raw/sp500/prices.parquet` | wide_panel | 8816 | 1990-01-02 | 2024-12-30 | 1 days 00:00:00 | 54767 | 0 | 0 | 0 | - |
 
 **What the inventory establishes, and it is measured, not assumed:**
 
-- **Every equity, ETF, index and futures series in the cache is DAILY** (27 files, modal spacing one calendar day). There is no intraday equity or futures bar in the repository.
+- **Every equity, ETF, index and futures series in the cache is DAILY** (32 files, modal spacing one calendar day). There is no intraday equity or futures bar in the repository.
+- **The S&P 500 cache file is a wide, multi-ticker panel** (1 file, 42 tickers, 8816 sessions, 1990-01-02 .. 2024-12-30); it is inventory-only and is not traded as a single symbol.
 - **The only sub-daily series in the repository is the crypto funding rate** (4 files, modal spacing 8h, 296, 7395, 296, 7395 records each). The crypto spot and perpetual files are daily (4 files), so **no intraday price exists to trade the sub-daily funding with**: an intraday rule would have to assume an execution price the cache cannot supply.
-- **9 of the 27 daily files share the identical first session 1998-12-22** (XLB, XLE, XLF, XLI, XLK, XLP, XLU, XLV, XLY). Eight independent instruments do not incept on the same day; a common start across a whole batch is the signature of a **fetch window**, not of instrument history. This is the measured reason the commodity segment cannot be evaluated on the repository's frozen walk-forward design (section 5).
-- **6 of the 27 daily files share the identical first session 2015-01-02** (CL-F, GC-F, GSG, NG-F, USO, ZB-F). Eight independent instruments do not incept on the same day; a common start across a whole batch is the signature of a **fetch window**, not of instrument history. This is the measured reason the commodity segment cannot be evaluated on the repository's frozen walk-forward design (section 5).
+- **9 of the 32 daily files share the identical first session 1998-12-22** (XLB, XLE, XLF, XLI, XLK, XLP, XLU, XLV, XLY). Eight independent instruments do not incept on the same day; a common start across a whole batch is the signature of a **fetch window**, not of instrument history. This is the measured reason the commodity segment cannot be evaluated on the repository's frozen walk-forward design (section 5).
+- **5 of the 32 daily files share the identical first session 2005-01-03** (ZN-F, ZT-F, ^FVX, ^TNX, ^TYX). Eight independent instruments do not incept on the same day; a common start across a whole batch is the signature of a **fetch window**, not of instrument history. This is the measured reason the commodity segment cannot be evaluated on the repository's frozen walk-forward design (section 5).
+- **6 of the 32 daily files share the identical first session 2015-01-02** (CL-F, GC-F, GSG, NG-F, USO, ZB-F). Eight independent instruments do not incept on the same day; a common start across a whole batch is the signature of a **fetch window**, not of instrument history. This is the measured reason the commodity segment cannot be evaluated on the repository's frozen walk-forward design (section 5).
 - `^VIX` has a **median volume of 0**: it is an index, not a traded series, and the cache contains no volatility future, option or volatility ETP that could carry a position in it.
 
 ## 4. The pre-declared feasibility screen
