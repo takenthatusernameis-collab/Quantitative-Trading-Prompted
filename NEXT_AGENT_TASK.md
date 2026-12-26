@@ -395,3 +395,25 @@ CORRECTIVE_VERIFICATION=PASS (scoped to corrective verification only). GATE_CYCL
 2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=<current sha> bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle (or one `--wait-until-gate` bridge). Do not force a no-op; if `sessions extended: 0`, record no-op/blocked and stop.
 3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op behavior intact.
 4. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+## Session invocation 14 (2026-12-26T16:52Z) — BASELINE RE-CONFIRMED; GATE STILL UNREACHABLE; NO DURABLE CHANGE
+
+### What changed
+No code/data/config/test/state change. HEAD `85131a7` == `origin/main`; working tree clean. Baseline intact: state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (497 sessions, last_run 2026-12-24); `data/raw`/`config/` clean. No `provider_digest_20261228.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261228.md`, no bridge/orchestrator process.
+
+### Verified (fresh, 2026-12-26T16:52Z)
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z) is in the future (weekend: 12-26 Saturday, 12-27 Sunday); `GATE_REACHABLE=0`; unreachable in-session.
+- Anti-repetition honored: the identical `pre_gate_check.sh`/read-only orchestrator loop was NOT re-run (deterministic hard-clock blocker, ~20+ prior runs).
+- Supervisor recommendation `51923294814-attempt-1-review-0006-185ec45e3881` (liquidity_001 pooled-OOS DSR) dispositioned `verified`; no new recommendation arrived. `.kilo-runtime/worker-disposition.json` updated to `verified` with fresh baseline evidence at HEAD 85131a7.
+
+### Acceptance criteria status
+1 PASS (honest GATE_REACHABLE=0, no mutating extend); 2 PASS (no mutating extend/bridge, weekend no-op not forced, tree clean); 3 N/A (gate ~50h away vs session budget; deferred, not a failure); 4 PASS (data/config clean); 5 PASS (fail-closed fix present, ruff clean, focused green, no live trading/credentials/workflow changes).
+
+### Verdict
+GATE_CYCLE=BLOCKED by the hard clock only; no PASS emitted for the gate cycle. No durable project progress is possible before 2026-12-28T22:00:00Z.
+
+### Next task (start at/after 2026-12-28T22:00:00Z)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=<current sha> bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle (or one `--wait-until-gate` bridge). Do not force a no-op; if `sessions extended: 0`, record no-op/blocked and stop.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op behavior intact.
+4. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
