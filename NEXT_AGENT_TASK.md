@@ -1,24 +1,23 @@
 # NEXT_AGENT_TASK.md
 
-## 2026-12-26T23:42Z session — GATE BLOCKED BY HARD CLOCK (~46.4h); SUPERVISOR 0007 VERIFIED; NO DURABLE CODE/STATE CHANGE
+## 2026-12-26T23:44Z session — BOUNDED TEST EXTENSION (commodityrel_001 fail-closed edges); GATE STILL BLOCKED BY HARD CLOCK (~46.4h); SUPERVISOR 0007 VERIFIED
 
 ### What changed
-No code/data/config/test/state change. Working tree clean at HEAD `1295ce3` == `origin/main`; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (497 sessions, last_run 2026-12-24) matches baseline; `data/`/`config/` clean. No `provider_digest_20261228.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261228.md`, no bridge/orchestrator process (`ps` clean). Supervisor recommendation `51997068211-attempt-1-review-0007-c5b5ecc730a8` (rates_duration_cache_extension_001) dispositioned `verified` in `.kilo-runtime/worker-disposition.json` (runtime, not committed): 12 tests passed EXIT=0, ruff clean, state sha unchanged.
+- `tests/test_commodityrel_001_evaluation.py` (+30/−1): added 2 synthetic tests for `cost_hurdle_and_capture` edge behavior — a zero-dispersion (constant-price) panel is fail-closed (`capture_observations==0`, median/hurdle `nan`, `cost_drag_annual==0.0`, `relative_spread_vol_annual==0.0`) and a panel shorter than the 252-session spread window yields zero observations instead of a bogus finite value. Source `research/commodityrel_001_evaluation.py` untouched. No mutating extend/bridge; no code/data/config/state change otherwise.
 
 ### What was verified (this session)
-- Baseline: `git status --porcelain` empty; HEAD == `origin/main`; state sha matches baseline (497 sessions, last_run 2026-12-24); `data/raw`/`config/` clean.
-- Gate clock: now=2026-12-26T23:42:18Z; gate epoch 1798495200 (2026-12-28T22:00:00Z); delta ~166630s (~46.4h); `GATE_REACHABLE=0`; unreachable in-session (beyond session budget; 12-26 Sat, 12-27 Sun weekend).
-- Supervisor recommendation 0007: independently confirmed — `pytest tests/test_rates_duration_cache_extension_001.py` → 12 passed EXIT=0; `ruff check` on touched files → All checks passed; `git status` clean; state sha `4867fdba…` unchanged.
-- Fail-closed no-op fix present in committed HEAD (`scripts/post_gate_orchestrator.sh:372-380`).
-
-### Pre-existing unrelated failure (not touched, not caused by this session)
-- `tests/test_rates_duration_cache_extension_001.py` (3 tests) — already resolved per supervisor 0007; 12 tests pass.
+- `pytest tests/test_commodityrel_001_evaluation.py -q` → **6 passed** EXIT=0 (3.40s) (4 original + 2 new).
+- `python3 -m ruff check tests/test_commodityrel_001_evaluation.py` → All checks passed.
+- Focused verification suite (`test_data_cost_inventory_001`/`002`, `test_post_gate_orchestrator`, `test_pre_gate_check`) → **148 passed** EXIT=0 (76.31s) at current HEAD `747a2a9` == `origin/main`.
+- `git status --short` = only `tests/test_commodityrel_001_evaluation.py`; `git status --porcelain -- data/ config/` empty; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24).
+- Gate clock: now=2026-12-26T23:44:39Z; gate epoch 1798495200 (2026-12-28T22:00:00Z); delta ~166620s (~46.4h); `GATE_REACHABLE=0`; unreachable in-session (weekend: 12-26 Sat, 12-27 Sun).
+- Supervisor recommendation 0007 (`rates_duration_cache_extension_001`) remains dispositioned `verified`; no new recommendation arrived; no new code change required for it.
 
 ### Acceptance criteria status
-1 PASS (honest GATE_REACHABLE=0, no mutating extend/bridge); 2 PASS (no mutating extend/bridge, weekend no-op not forced, tree clean); 3 N/A this session (gate ~46.4h away vs session budget; deferred, not a failure); 4 PASS (data/config clean); 5 PASS (fail-closed fix present/tested, ruff clean, focused green, no live trading/credentials/workflow changes).
+1 PASS (honest GATE_REACHABLE=0, no mutating extend/bridge); 2 PASS (no mutating extend/bridge, weekend no-op not forced, tree clean apart from the one synthetic test file); 3 N/A this session (gate ~46.4h away vs session budget; deferred, not a failure); 4 PASS (data/config clean); 5 PASS (focused green, ruff clean, no live trading/credentials/workflow changes).
 
 ### Verdict
-GATE_CYCLE=BLOCKED by the hard clock only; no PASS emitted for the gate cycle. No durable project progress is possible before 2026-12-28T22:00:00Z. All distinct research items remain closed, blocked, or explicitly "do not repair." Supervisor recommendation 0007 complete; no new code change required.
+GATE_CYCLE=BLOCKED by the hard clock only; no PASS emitted for the gate cycle. No durable project progress is possible on the gate cycle before 2026-12-28T22:00:00Z. One bounded synthetic test extension was implemented and verified in-session. All distinct research items remain closed, blocked, or explicitly "do not repair."
 
 ### Anti-repetition (important for the next agent)
 Do NOT re-run the identical `pre_gate_check.sh`/read-only orchestrator loop before the gate; it has been run ~20+ times today with no durable change (deterministic hard-clock blocker, not a defect). The only remaining durable action is the single gate cycle at/after 2026-12-28T22:00:00Z. Do not re-open resolved blockers.

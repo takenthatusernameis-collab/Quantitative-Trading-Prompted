@@ -126,3 +126,32 @@ def test_evaluate_all_runs_end_to_end_and_keeps_the_rejection(payload: dict) -> 
 def test_committed_records_are_reproduced_byte_identically(payload: dict) -> None:
     assert render_report(payload).encode() == OUT_REPORT.read_bytes()
     assert render_experiment(payload).encode() == OUT_EXP.read_bytes()
+
+
+def test_zero_dispersion_panel_is_fail_closed() -> None:
+    # Constant prices give zero relative-spread volatility: no capture can be
+    # measured and the cost hurdle is undefined rather than a bogus finite number.
+    idx = pd.bdate_range("2012-01-02", periods=400, tz="UTC")
+    flat = pd.DataFrame({"A": 100.0, "B": 100.0}, index=idx)
+    cap = cost_hurdle_and_capture(flat, 0.0003)
+    assert cap["capture_observations"] == 0
+    assert np.isnan(cap["capture_fraction_median"])
+    assert np.isnan(cap["cost_hurdle_fraction"])
+    assert cap["cost_drag_annual"] == 0.0
+    assert cap["relative_spread_vol_annual"] == 0.0
+    assert cap["total_turnover"] == 0.0
+
+
+def test_short_panel_yields_zero_observations() -> None:
+    # A panel shorter than the 252-session spread window cannot produce a
+    # capture observation; it must return zero observations rather than a bogus
+    # finite capture or hurdle value.
+    idx = pd.bdate_range("2012-01-02", periods=50, tz="UTC")
+    short = pd.DataFrame(
+        {"A": [100.0 + i * 0.01 for i in range(50)], "B": [100.0 + i * 0.02 for i in range(50)]},
+        index=idx,
+    )
+    cap = cost_hurdle_and_capture(short, 0.0003)
+    assert cap["capture_observations"] == 0
+    assert np.isnan(cap["capture_fraction_median"])
+    assert np.isnan(cap["cost_hurdle_fraction"])
