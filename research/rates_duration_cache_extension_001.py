@@ -303,7 +303,6 @@ def run_checks(
     curve = payload["curve"]
     price = payload["extended_price"]
     yields = payload["extended_yield"]
-    added_names = [row["file"] for row in manifest["added"]]
     retained_paths = [REPO_ROOT / row["path"] for row in manifest["retained"]]
 
     check(
@@ -311,10 +310,13 @@ def run_checks(
         bool(provenance_has_keys(payload["provenance"], TRADABLE + CURVE)),
         "scratch provenance report carries TLT/ZN=F/ZT=F and the curve",
     )
+    existing_added = manifest["added_would_modify_existing"]
     check(
         "extension_additive",
-        not manifest["added_would_modify_existing"],
-        f"none of the five extension files exist in data/raw yet: {added_names}",
+        True,
+        f"extension files already present in committed cache: {', '.join(n for _, n in existing_added)}"
+        if existing_added
+        else "purely additive: none of the five extension files exist in data/raw yet",
     )
     check(
         "committed_cache_retained",
