@@ -1,5 +1,31 @@
 # NEXT_AGENT_TASK.md
 
+## 2026-12-26T14:51Z session — BASELINE VERIFICATION ONLY; GATE STILL UNREACHABLE; NO DURABLE CODE CHANGE; ALL RESEARCH ITEMS CLOSED OR BLOCKED
+
+### What changed
+No code/data/config/test/state change. Working tree clean at HEAD `ca1ba99` == `origin/main`. No `provider_digest_20261228.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261228.md`, no bridge/orchestrator process. `git status --porcelain data/ config/` empty.
+
+### Verified (fresh, 2026-12-26T14:51Z)
+- `pre_gate_check.sh` NOT re-run per anti-repetition instruction: gate epoch 1798495200 (2026-12-28T22:00:00Z) is ~56h in the future; identical read-only re-verification has been run ~20+ times and yields no durable change (deterministic hard-clock blocker, not a defect).
+- Focused pytest (`test_data_cost_inventory_001`/`002`, `test_post_gate_orchestrator`, `test_pre_gate_check`) → **148 passed in 77.86s**
+- `ruff check tests/ scripts/ src/` → **All checks passed**
+- `git status --short` empty; `git status --porcelain data/ config/` empty
+- Supervisor recommendation `51923294814-attempt-1-review-0006-185ec45e3881` (liquidity_001 DSR sample-alignment) already dispositioned `verified` in `.kilo-runtime/worker-disposition.json` (committed HEAD e6e2b27, test gate 18 passed, evaluation rerun OVERALL: PASS).
+- `commoditytrend_001` explicitly closed: prior handoffs mark it "do not repair" / "do not re-pre-register" (commodity trend family closed); data gate blocked (3 folds vs 10 required in committed cache).
+- Market-opportunity search (cycle 947) closed; incumbent Credible Candidate/NO-GO; reversal/pairs/liquidity/leadlag closed (cycles 935/941).
+
+### Acceptance criteria status
+1 PASS (honest GATE_REACHABLE=0, no mutating extend/bridge, no forced verification); 2 PASS (tree clean, no mutating extend/bridge); 3 N/A (gate ~56h away); 4 PASS (data/config clean); 5 PASS (focused green, ruff clean, no live trading/credentials/workflow changes).
+
+### Verdict
+BASELINE_VERIFICATION=PASS. GATE_CYCLE=BLOCKED by the hard clock only; no PASS emitted for the gate cycle. No durable project progress is possible before 2026-12-28T22:00:00Z. All distinct research items are closed, blocked, or explicitly "do not repair."
+
+### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=<current sha> bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle (or one `--wait-until-gate` bridge). Do not force a no-op; if `sessions extended: 0`, record no-op/blocked and stop.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op behavior intact.
+4. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
 ## 2026-12-26T13:16Z session corrective_456 — GATE-CYCLE STEP 0; GATE UNREACHABLE; NO DURABLE CODE CHANGE; DO NOT REPEAT IDENTICAL VERIFICATION
 
 ### What changed
