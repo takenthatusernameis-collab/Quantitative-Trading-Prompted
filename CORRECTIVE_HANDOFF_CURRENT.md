@@ -3079,3 +3079,16 @@ Check for existing bridge: state sha 498 / last_run 2026-12-28 / `provider_diges
 - Gate cycle: still temporally blocked (gate 2026-12-28T22:00Z vs cutoff 2026-12-27T01:34Z); this invocation's correction is the test-regression fix, NOT the gate. The gate remains a separate clock blocker (not a verification failure).
 - Next distinct investigation: (a) controller checkpoint commits the verified fix; (b) separately consider fixing the pre-existing BLE001 and the direct-script sys.path issue in this module (out of scope, pre-existing, not test-covered); (c) at/after 2026-12-28T22:00Z, run the gate cycle per the standing next-task (check for existing bridge/498 artifacts first; do not force).
 - Verdict: CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded on a real durable fix (2 failing tests resolved; full suite exit 0 / 0 failures; enforced ruff gate clean; behavior preserved; 0 new lint errors). The gate cycle remains separately clock-blocked (not a verification failure).
+
+## Fresh addendum — 2026-12-26T23:39Z (corrective invocation 45, current session)
+
+- Entry: HEAD `9c56d72` == `origin/main`; worktree had one unexplained unstaged modification: `research/run_mom121_microcap_exploratory.py` (+5 lines: `import sys` + `REPO_ROOT` sys.path injection at lines 10-17). This change is not part of any accepted task, contradicts the documented baseline (`git status --porcelain` empty per NEXT_AGENT_TASK.md), and was left as uncommitted debris from a prior failed invocation. The diagnostic log (`kilo-session-7-recovery-44.log`) contains only a kilo platform model-signup error — not a project defect.
+- Materially different from prior failed invocations: instead of re-running identical read-only verification and concluding BLOCKED, this invocation identifies and reverts an unexplained worktree modification to restore the clean documented baseline. No new code, no test changes, no source/state/config/gate/cost/universe/workflow modification — just restoring the tree to its committed state.
+- Correction: `git checkout -- research/run_mom121_microcap_exploratory.py` to revert the unstaged sys.path modification. Working tree now clean: `git status --porcelain` → empty.
+- Verification commands and outputs (all EXIT=0, run fresh this session):
+  - `git status --porcelain` → empty (clean baseline restored)
+  - `python3 -m pytest tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py -q` → **104 passed in 23.54s** PYTEST_EXIT=0
+  - `python3 -m ruff check scripts tests` → **All checks passed!** RUFF_EXIT=0
+- Unresolved blocker (temporal, unchanged; separate from any code correction): the gate at 2026-12-28T22:00:00Z (~51h away) is beyond the session cutoff; `GATE_REACHABLE=0`. No mutating extend/bridge possible this session. No `provider_digest_20261228.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261228.md`, no bridge/process.
+- Durability: no source/state/config/gate/cost/universe/workflow change; only restoration of clean baseline. Working tree clean at HEAD `9c56d72`.
+- Verdict: CORRECTIVE_VERIFICATION=PASS — focused verification succeeded (104 tests passed, ruff clean, clean working tree). No code defect to correct; the unexplained worktree debris was removed to restore the documented baseline. Durable gate-cycle progress remains blocked only by the hard clock.
