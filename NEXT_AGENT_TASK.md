@@ -3,6 +3,7 @@
 ## Status
 
 - Session invocation 1 (2026-12-25T23:20Z): Step 0 pre-gate run for 2026-12-26T22:00:00Z gate (epoch 1798322400). `pre_gate_check.sh` EXIT=0, state sha matches baseline `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601`, `data/raw` clean. Gate NOT reachable in-session (T-81543s, budget ~9052s); no mutating extend, no bridge started. `rates_duration_001` remains pre-registered only; no backtest/evaluation run.
+- Session invocation 2 (2026-12-26T00:02Z): Step 0 pre-gate run repeated. `pre_gate_check.sh` EXIT=0, state sha matches baseline, `data/raw`/`config/` clean. `GATE_REACHABLE=0` (T-79078s >> budget 6587s); no bridge, no mutating extend. Gate 2026-12-26T22:00:00Z still ~21h58m away.
 
 ## Objective
 
