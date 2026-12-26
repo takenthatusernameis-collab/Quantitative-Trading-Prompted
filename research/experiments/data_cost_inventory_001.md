@@ -10,7 +10,7 @@ Produce a bounded, evidence-based inventory of the real data and the real cost m
 
 ## Data used
 
-* Source: the committed cache `data/raw/` — 36 parquet files, 189095 rows (28 equity/futures files from the Yahoo Finance cache, 8 crypto files from the Binance public archive and the OKX funding cross-check). The fetcher is never called; nothing is downloaded.
+* Source: the committed cache `data/raw/` — 41 parquet files, 216720 rows (33 equity/futures files from the Yahoo Finance cache, 8 crypto files from the Binance public archive and the OKX funding cross-check). The fetcher is never called; nothing is downloaded.
 * Point-in-time treatment: the Yahoo Finance cache carries session-dated UTC bars and is consumed with a 1-session signal lag; the Binance funding series carries settlement timestamps (a same-day funding rule is a look-ahead — the committed rule decides on the previous day's funding); the OKX series is a cross-check only.
 * Provenance verification: the committed digests in `research/reports/binance_crypto_manifest.json` were re-verified against the cached bytes — **8/8 match**.
 * Frequency: every file's frequency is derived from its own median inter-observation spacing; measured sub-daily files in the cache: **4**.
@@ -27,11 +27,11 @@ Produce a bounded, evidence-based inventory of the real data and the real cost m
 
 | Item | Value |
 |---|---|
-| Raw files inventoried | 36 |
-| Raw rows inventoried | 189095 |
+| Raw files inventoried | 41 |
+| Raw rows inventoried | 216720 |
 | Missing prices (whole cache) | 54767 |
 | Duplicate timestamps (whole cache) | 0 |
-| Repeat (unchanged) prices (whole cache) | 11403 |
+| Repeat (unchanged) prices (whole cache) | 12046 |
 | Sub-daily files (whole cache) | 4 |
 | Cost components with no configuration key | 5 of 11 |
 | Candidates scored | 10 |
@@ -39,13 +39,13 @@ Produce a bounded, evidence-based inventory of the real data and the real cost m
 
 | Measured rank | Candidate | (a) | (b) | (c) | (d) | (e) | (f) | (g) | Total | Verdict |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | TSMOM incumbent | 5 | 4 | 4 | 3 | 5 | 5 | 5 | **31/35** | Credible candidate -- published PASS survives the non-overlapping fold design (Cycle 910) but is NOT phase-stable (Cycle 911) |
+| 1 | TSMOM incumbent | 4 | 4 | 4 | 3 | 5 | 5 | 5 | **30/35** | Credible candidate -- published PASS survives the non-overlapping fold design (Cycle 910) but is NOT phase-stable (Cycle 911) |
 | 2 | Long-only cross-sectional momentum, broad 18-ETF universe | 4 | 5 | 2 | 2 | 5 | 4 | 4 | **26/35** | Rejected/Failed -- gate 1 fails on every pre-registered sample and under the non-overlapping fold design |
 | 3 | Sector rotation | 4 | 4 | 2 | 2 | 5 | 4 | 4 | **25/35** | Rejected -- the candidate's own pre-registered falsification condition is met |
-| 4 | Calendar / rebalancing effects | 5 | 3 | 2 | 2 | 5 | 4 | 4 | **25/35** | Rejected -- gate 1 fails (walk-forward mean OOS Sharpe -0.0254); cost-admissible but with no edge |
-| 5 | TSMOM parameter variants | 5 | 4 | 2 | 2 | 5 | 5 | 2 | **25/35** | Rejected -- 0 of 100 configurations beat the baseline on identical data; the committed parameters sit on a peak, not a plateau |
-| 6 | Macro regime overlay extension | 4 | 4 | 2 | 2 | 3 | 4 | 3 | **22/35** | Rejected -- the pre-registered falsification condition is met |
-| 7 | Crypto perpetual funding-rate carry | 3 | 4 | 3 | 3 | 5 | 3 | 1 | **22/35** | Exploratory signal -- the net-of-cost edge is real but thin out of sample and the promotion gate's trade-count criterion fails in all 24 cost-model rows |
+| 4 | Calendar / rebalancing effects | 4 | 3 | 2 | 2 | 5 | 4 | 4 | **24/35** | Rejected -- gate 1 fails (walk-forward mean OOS Sharpe -0.0254); cost-admissible but with no edge |
+| 5 | TSMOM parameter variants | 4 | 4 | 2 | 2 | 5 | 5 | 2 | **24/35** | Rejected -- 0 of 100 configurations beat the baseline on identical data; the committed parameters sit on a peak, not a plateau |
+| 6 | Crypto perpetual funding-rate carry | 3 | 4 | 3 | 3 | 5 | 3 | 1 | **22/35** | Exploratory signal -- the net-of-cost edge is real but thin out of sample and the promotion gate's trade-count criterion fails in all 24 cost-model rows |
+| 7 | Macro regime overlay extension | 3 | 4 | 2 | 2 | 3 | 4 | 3 | **21/35** | Rejected -- the pre-registered falsification condition is met |
 | 8 | Commodity/rate futures basis and roll yield | 2 | 4 | 3 | 2 | 3 | 2 | 5 | **21/35** | Rejected -- both routes rejected (contract-leg route unbuildable; ETF route negative carry, research/experiments/futuresbasis_002.md) |
 | 9 | Volatility risk premium | 2 | 4 | 2 | 2 | 2 | 2 | 4 | **18/35** | Blocked by data -- no tradeable volatility instrument in the repository |
 | 10 | Intraday session / time-of-day effects | 1 | 3 | 2 | 1 | 4 | 2 | 4 | **17/35** | Rejected -- no intraday equity series in the cache (the only sub-daily series are the 8-hourly crypto funding files); the overnight variant is inadmissible on cost (break-even 1.74 bp/unit against the 3 bp/unit charged) |

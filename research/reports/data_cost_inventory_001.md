@@ -6,7 +6,7 @@
 
 ## 1. Data inventory — `data/raw/`
 
-**36 parquet files, 189095 rows** (28 equity/futures files, 8 crypto files). Measured across the whole cache: **54767 missing prices**, **0 duplicate timestamps**, **4 sub-daily files** (all of them the 8-hourly crypto funding series; **0** equity/futures file is finer than daily), **2133 non-positive price observations**.
+**41 parquet files, 216720 rows** (33 equity/futures files, 8 crypto files). Measured across the whole cache: **54767 missing prices**, **0 duplicate timestamps**, **4 sub-daily files** (all of them the 8-hourly crypto funding series; **0** equity/futures file is finer than daily), **2133 non-positive price observations**.
 
 | # | Path | Provenance | Universe | Rows | First | Last | Frequency | Median gap (d) | Dup timestamps | Missing prices | Stale (repeat) prices | Non-positive prices | Zero-volume rows | SHA-256 (16) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -36,22 +36,27 @@
 | 24 | `data/raw/XLV.parquet` | yfinance-cache | XLV | 6991 | 1998-12-22 | 2026-10-08 | daily | 1.0000 | 0 | 0 | 91 | 0 | 0 | `bcf7029ba61bac58` |
 | 25 | `data/raw/XLY.parquet` | yfinance-cache | XLY | 6991 | 1998-12-22 | 2026-10-08 | daily | 1.0000 | 0 | 0 | 65 | 0 | 0 | `7a64cd50a03d5d70` |
 | 26 | `data/raw/ZB-F.parquet` | yfinance-cache | ZB-F | 2964 | 2015-01-02 | 2026-10-15 | daily | 1.0000 | 0 | 0 | 37 | 0 | 9 | `26f740c341408310` |
-| 27 | `data/raw/^VIX.parquet` | yfinance-cache | ^VIX | 8525 | 1993-01-04 | 2026-11-10 | daily | 1.0000 | 0 | 0 | 47 | 0 | 8525 | `9a76f4a0889e5533` |
-| 28 | `data/raw/crypto/BTCUSDT_perp_1d_binance.parquet` | binance-archive | crypto/BTCUSDT_perp_1d_binance | 2465 | 2020-01-01 | 2026-09-30 | daily | 1.0000 | 0 | 0 | 0 | 0 | 0 | `b512246ba875b0d6` |
-| 29 | `data/raw/crypto/BTCUSDT_spot_1d_binance.parquet` | binance-archive | crypto/BTCUSDT_spot_1d_binance | 2465 | 2020-01-01 | 2026-09-30 | daily | 1.0000 | 0 | 0 | 0 | 0 | 0 | `0fd946222a284885` |
-| 30 | `data/raw/crypto/BTC_USDT_USDT_funding.parquet` | okx-api | crypto/BTC_USDT_USDT_funding | 296 | 2026-07-13 | 2026-10-20 | 8-hourly | 0.3333 | 0 | 0 | 19 | 29 | - | `1c5ded033f01acc7` |
-| 31 | `data/raw/crypto/BTC_USDT_USDT_funding_binance.parquet` | binance-archive | crypto/BTC_USDT_USDT_funding_binance | 7395 | 2020-01-01 | 2026-09-30 | 8-hourly | 0.3333 | 0 | 0 | 1902 | 1036 | - | `4d3b4d653eaf2b09` |
-| 32 | `data/raw/crypto/ETHUSDT_perp_1d_binance.parquet` | binance-archive | crypto/ETHUSDT_perp_1d_binance | 2465 | 2020-01-01 | 2026-09-30 | daily | 1.0000 | 0 | 0 | 1 | 0 | 0 | `5f3ea46cac53e52c` |
-| 33 | `data/raw/crypto/ETHUSDT_spot_1d_binance.parquet` | binance-archive | crypto/ETHUSDT_spot_1d_binance | 2465 | 2020-01-01 | 2026-09-30 | daily | 1.0000 | 0 | 0 | 0 | 0 | 0 | `fee74e1349095aca` |
-| 34 | `data/raw/crypto/ETH_USDT_USDT_funding.parquet` | okx-api | crypto/ETH_USDT_USDT_funding | 296 | 2026-07-13 | 2026-10-20 | 8-hourly | 0.3333 | 0 | 0 | 14 | 48 | - | `9b86f26b4febd486` |
-| 35 | `data/raw/crypto/ETH_USDT_USDT_funding_binance.parquet` | binance-archive | crypto/ETH_USDT_USDT_funding_binance | 7395 | 2020-01-01 | 2026-09-30 | 8-hourly | 0.3333 | 0 | 0 | 1924 | 1019 | - | `50c57313802809e3` |
-| 36 | `data/raw/sp500/prices.parquet` | yfinance-cache | sp500/prices | 8816 | 1990-01-02 | 2024-12-30 | daily | 1.0000 | 0 | 54767 | 6074 | 0 | 0 | `d91d7e1efe9bd182` |
+| 27 | `data/raw/ZN-F.parquet` | yfinance-cache | ZN-F | 5519 | 2005-01-03 | 2026-12-24 | daily | 1.0000 | 0 | 0 | 114 | 0 | 10 | `73da072c523c6a62` |
+| 28 | `data/raw/ZT-F.parquet` | yfinance-cache | ZT-F | 5531 | 2005-01-03 | 2026-12-24 | daily | 1.0000 | 0 | 0 | 308 | 0 | 33 | `8a556f43a5f8d38f` |
+| 29 | `data/raw/^FVX.parquet` | yfinance-cache | ^FVX | 5525 | 2005-01-03 | 2026-12-24 | daily | 1.0000 | 0 | 0 | 76 | 0 | 5481 | `db3cee12feba8ade` |
+| 30 | `data/raw/^TNX.parquet` | yfinance-cache | ^TNX | 5525 | 2005-01-03 | 2026-12-24 | daily | 1.0000 | 0 | 0 | 89 | 0 | 5483 | `d2ecb492a36f0453` |
+| 31 | `data/raw/^TYX.parquet` | yfinance-cache | ^TYX | 5525 | 2005-01-03 | 2026-12-24 | daily | 1.0000 | 0 | 0 | 56 | 0 | 5481 | `db3ecd03dc814ced` |
+| 32 | `data/raw/^VIX.parquet` | yfinance-cache | ^VIX | 8525 | 1993-01-04 | 2026-11-10 | daily | 1.0000 | 0 | 0 | 47 | 0 | 8525 | `9a76f4a0889e5533` |
+| 33 | `data/raw/crypto/BTCUSDT_perp_1d_binance.parquet` | binance-archive | crypto/BTCUSDT_perp_1d_binance | 2465 | 2020-01-01 | 2026-09-30 | daily | 1.0000 | 0 | 0 | 0 | 0 | 0 | `b512246ba875b0d6` |
+| 34 | `data/raw/crypto/BTCUSDT_spot_1d_binance.parquet` | binance-archive | crypto/BTCUSDT_spot_1d_binance | 2465 | 2020-01-01 | 2026-09-30 | daily | 1.0000 | 0 | 0 | 0 | 0 | 0 | `0fd946222a284885` |
+| 35 | `data/raw/crypto/BTC_USDT_USDT_funding.parquet` | okx-api | crypto/BTC_USDT_USDT_funding | 296 | 2026-07-13 | 2026-10-20 | 8-hourly | 0.3333 | 0 | 0 | 19 | 29 | - | `1c5ded033f01acc7` |
+| 36 | `data/raw/crypto/BTC_USDT_USDT_funding_binance.parquet` | binance-archive | crypto/BTC_USDT_USDT_funding_binance | 7395 | 2020-01-01 | 2026-09-30 | 8-hourly | 0.3333 | 0 | 0 | 1902 | 1036 | - | `4d3b4d653eaf2b09` |
+| 37 | `data/raw/crypto/ETHUSDT_perp_1d_binance.parquet` | binance-archive | crypto/ETHUSDT_perp_1d_binance | 2465 | 2020-01-01 | 2026-09-30 | daily | 1.0000 | 0 | 0 | 1 | 0 | 0 | `5f3ea46cac53e52c` |
+| 38 | `data/raw/crypto/ETHUSDT_spot_1d_binance.parquet` | binance-archive | crypto/ETHUSDT_spot_1d_binance | 2465 | 2020-01-01 | 2026-09-30 | daily | 1.0000 | 0 | 0 | 0 | 0 | 0 | `fee74e1349095aca` |
+| 39 | `data/raw/crypto/ETH_USDT_USDT_funding.parquet` | okx-api | crypto/ETH_USDT_USDT_funding | 296 | 2026-07-13 | 2026-10-20 | 8-hourly | 0.3333 | 0 | 0 | 14 | 48 | - | `9b86f26b4febd486` |
+| 40 | `data/raw/crypto/ETH_USDT_USDT_funding_binance.parquet` | binance-archive | crypto/ETH_USDT_USDT_funding_binance | 7395 | 2020-01-01 | 2026-09-30 | 8-hourly | 0.3333 | 0 | 0 | 1924 | 1019 | - | `50c57313802809e3` |
+| 41 | `data/raw/sp500/prices.parquet` | yfinance-cache | sp500/prices | 8816 | 1990-01-02 | 2024-12-30 | daily | 1.0000 | 0 | 54767 | 6074 | 0 | 0 | `d91d7e1efe9bd182` |
 
 *"Stale (repeat) prices" counts the observations whose price equals the previous observation exactly (a carried-forward or genuinely unchanged print); "Non-positive prices" counts observations with a price at or below zero; "Zero-volume rows" counts observations with a zero volume print.*
 
 ### 1.1 Provenance and independent verification
 
-**yfinance-cache** (28 files) — Yahoo Finance via `yfinance` (`src/data/yfinance_fetcher.py`), cached as daily parquet; re-fetchable, no per-file digest committed with the repository.
+**yfinance-cache** (33 files) — Yahoo Finance via `yfinance` (`src/data/yfinance_fetcher.py`), cached as daily parquet; re-fetchable, no per-file digest committed with the repository.
 
 **binance-archive** (6 files) — Binance public data archive (`data.binance.vision`); every archive object was SHA-256-verified against the published `.CHECKSUM` and every cached file is pinned by a committed digest in `research/reports/binance_crypto_manifest.json`.
 
@@ -91,12 +96,13 @@ The committed crypto manifest (`research/reports/binance_crypto_manifest.json`, 
 | 2026-10-20 | 2 | crypto/BTC_USDT_USDT_funding, crypto/ETH_USDT_USDT_funding |
 | 2026-10-21 | 2 | BNO, UNG |
 | 2026-11-10 | 8 | EEM, EFA, GLD, IWM, QQQ, SPY, TLT, ^VIX |
+| 2026-12-24 | 5 | ZN-F, ZT-F, ^FVX, ^TNX, ^TYX |
 
-Measured equity-session lag behind the newest equity bar (2026-11-10): 2024-12-30 → 471 sessions; 2026-10-08 → 23 sessions; 2026-10-15 → 18 sessions; 2026-10-21 → 14 sessions; 2026-11-10 → 0 sessions.
+Measured equity-session lag behind the newest equity bar (2026-12-24): 2024-12-30 → 502 sessions; 2026-10-08 → 54 sessions; 2026-10-15 → 49 sessions; 2026-10-21 → 45 sessions; 2026-11-10 → 31 sessions; 2026-12-24 → 0 sessions.
 
-**Zero-volume observations** (a non-trading or non-tradable print): `BNO.parquet` 27 of 4123 rows; `CL-F.parquet` 7 of 2964 rows; `GC-F.parquet` 36 of 2964 rows; `NG-F.parquet` 7 of 2965 rows; `XLI.parquet` 1 of 6991 rows; `ZB-F.parquet` 9 of 2964 rows; `^VIX.parquet` 8525 of 8525 rows.
+**Zero-volume observations** (a non-trading or non-tradable print): `BNO.parquet` 27 of 4123 rows; `CL-F.parquet` 7 of 2964 rows; `GC-F.parquet` 36 of 2964 rows; `NG-F.parquet` 7 of 2965 rows; `XLI.parquet` 1 of 6991 rows; `ZB-F.parquet` 9 of 2964 rows; `ZN-F.parquet` 10 of 5519 rows; `ZT-F.parquet` 33 of 5531 rows; `^FVX.parquet` 5481 of 5525 rows; `^TNX.parquet` 5483 of 5525 rows; `^TYX.parquet` 5481 of 5525 rows; `^VIX.parquet` 8525 of 8525 rows.
 
-**Repeat (unchanged) prices** — the largest counts are `sp500/prices.parquet` 6074/8816 (68.90%); `crypto/ETH_USDT_USDT_funding_binance.parquet` 1924/7395 (26.02%); `crypto/BTC_USDT_USDT_funding_binance.parquet` 1902/7395 (25.72%); `XLP.parquet` 130/6991 (1.86%); `XLF.parquet` 100/6991 (1.43%); `XLV.parquet` 91/6991 (1.30%); `XLU.parquet` 88/6991 (1.26%); `DBC.parquet` 85/5201 (1.63%).
+**Repeat (unchanged) prices** — the largest counts are `sp500/prices.parquet` 6074/8816 (68.90%); `crypto/ETH_USDT_USDT_funding_binance.parquet` 1924/7395 (26.02%); `crypto/BTC_USDT_USDT_funding_binance.parquet` 1902/7395 (25.72%); `ZT-F.parquet` 308/5531 (5.57%); `XLP.parquet` 130/6991 (1.86%); `ZN-F.parquet` 114/5519 (2.07%); `XLF.parquet` 100/6991 (1.43%); `XLV.parquet` 91/6991 (1.30%).
 
 **Survivorship.** Every cached instrument is a still-listed ETF, a still-traded futures front month or a live crypto contract; the repository holds no delisted series and no constituent-level membership, so ETF-level survivorship is not observable and constituent-level survivorship is **not modelled** (a limitation, inherited, not measured away).
 
@@ -125,15 +131,15 @@ All figures below are read from the repository, never assumed: the first three c
 | Funding rate (placeholder) | 0.00% annual | `config/settings.yaml:backtest.default_funding_rate_annual` — a placeholder, **not** a perpetual-funding model |
 | Minimum trade size | $10.00 | `config/settings.yaml:backtest.min_trade_size_usd` |
 
-### 4.1 Cost keys found in the configuration (20 config files scanned)
+### 4.1 Cost keys found in the configuration (21 config files scanned)
 
 | Component | Configured as | Files |
 |---|---|---|
-| commission | **yes** | `calendar_effects_001.yaml:cost_model.commission_bps` = 1.0, `commodityrel_001.yaml:cost_model.commission_bps` = 1.0, `commoditytrend_001.yaml:cost_model.commission_bps` = 1.0, `cryptofunding_001.yaml:cost_model.commission_bps_per_unit` = 3.0, `csmomentum_001.yaml:costs.commission_bps` = 1.0, `csmomentum_candidate_001.yaml:cost_model.commission_bps` = 1.0, `leadlag_candidate_001.yaml:cost_model.commission_bps` = 1.0, `liquidity_candidate_001.yaml:cost_model.commission_bps` = 1.0, `macroregime_candidate_001.yaml:cost_model.commission_bps` = 1.0, `pairs_candidate_001.yaml:cost_model.commission_bps` = 1.0, `reversal_candidate_001.yaml:cost_model.commission_bps` = 1.0, `sectorrotation_002.yaml:costs.commission_bps` = 1.0, `sectorrotation_candidate_001.yaml:cost_model.commission_bps` = 1.0, `settings.yaml:backtest.default_commission_bps` = 1.0, `simulation_candidate_001.yaml:cost_model.commission_bps` = 1.0, `simulation_candidate_001_corrected.yaml:cost_model.commission_bps` = 1.0 |
-| slippage | **yes** | `calendar_effects_001.yaml:cost_model.slippage_bps` = 2.0, `commodityrel_001.yaml:cost_model.slippage_bps` = 2.0, `commoditytrend_001.yaml:cost_model.slippage_bps` = 2.0, `cryptofunding_001.yaml:cost_model.slippage_bps_per_unit` = 2.0, `csmomentum_001.yaml:costs.slippage_bps` = 2.0, `csmomentum_candidate_001.yaml:cost_model.slippage_bps` = 2.0, `leadlag_candidate_001.yaml:cost_model.slippage_bps` = 2.0, `liquidity_candidate_001.yaml:cost_model.slippage_bps` = 2.0, `macroregime_candidate_001.yaml:cost_model.slippage_bps` = 2.0, `pairs_candidate_001.yaml:cost_model.slippage_bps` = 2.0, `reversal_candidate_001.yaml:cost_model.slippage_bps` = 2.0, `sectorrotation_002.yaml:costs.slippage_bps` = 2.0, `sectorrotation_candidate_001.yaml:cost_model.slippage_bps` = 2.0, `settings.yaml:backtest.default_slippage_bps` = 2.0, `simulation_candidate_001.yaml:cost_model.slippage_bps` = 2.0, `simulation_candidate_001_corrected.yaml:cost_model.slippage_bps` = 2.0 |
-| round_trip | **yes** | `calendar_effects_001.yaml:cost_model.total_round_trip_bps` = 3.0, `commodityrel_001.yaml:cost_model.total_round_trip_bps` = 3.0, `commoditytrend_001.yaml:cost_model.total_round_trip_bps` = 3.0, `cryptofunding_001.yaml:cost_model.total_round_trip_bps` = 5.0, `csmomentum_001.yaml:costs.roundtrip_bps` = 3.0, `csmomentum_candidate_001.yaml:cost_model.total_round_trip_bps` = 3.0, `leadlag_candidate_001.yaml:cost_model.total_round_trip_bps` = 3.0, `liquidity_candidate_001.yaml:cost_model.total_round_trip_bps` = 3.0, `macroregime_candidate_001.yaml:cost_model.total_round_trip_bps` = 3.0, `pairs_candidate_001.yaml:cost_model.total_round_trip_bps` = 3.0, `reversal_candidate_001.yaml:cost_model.total_round_trip_bps` = 3.0, `sectorrotation_002.yaml:costs.roundtrip_bps` = 3.0, `sectorrotation_candidate_001.yaml:cost_model.total_round_trip_bps` = 3.0, `simulation_candidate_001.yaml:cost_model.total_round_trip_bps` = 3.0, `simulation_candidate_001_corrected.yaml:cost_model.total_round_trip_bps` = 3.0 |
+| commission | **yes** | `calendar_effects_001.yaml:cost_model.commission_bps` = 1.0, `commodityrel_001.yaml:cost_model.commission_bps` = 1.0, `commoditytrend_001.yaml:cost_model.commission_bps` = 1.0, `cryptofunding_001.yaml:cost_model.commission_bps_per_unit` = 3.0, `csmomentum_001.yaml:costs.commission_bps` = 1.0, `csmomentum_candidate_001.yaml:cost_model.commission_bps` = 1.0, `leadlag_candidate_001.yaml:cost_model.commission_bps` = 1.0, `liquidity_candidate_001.yaml:cost_model.commission_bps` = 1.0, `macroregime_candidate_001.yaml:cost_model.commission_bps` = 1.0, `pairs_candidate_001.yaml:cost_model.commission_bps` = 1.0, `rates_duration_001.yaml:cost_model.commission_bps` = 1.0, `reversal_candidate_001.yaml:cost_model.commission_bps` = 1.0, `sectorrotation_002.yaml:costs.commission_bps` = 1.0, `sectorrotation_candidate_001.yaml:cost_model.commission_bps` = 1.0, `settings.yaml:backtest.default_commission_bps` = 1.0, `simulation_candidate_001.yaml:cost_model.commission_bps` = 1.0, `simulation_candidate_001_corrected.yaml:cost_model.commission_bps` = 1.0 |
+| slippage | **yes** | `calendar_effects_001.yaml:cost_model.slippage_bps` = 2.0, `commodityrel_001.yaml:cost_model.slippage_bps` = 2.0, `commoditytrend_001.yaml:cost_model.slippage_bps` = 2.0, `cryptofunding_001.yaml:cost_model.slippage_bps_per_unit` = 2.0, `csmomentum_001.yaml:costs.slippage_bps` = 2.0, `csmomentum_candidate_001.yaml:cost_model.slippage_bps` = 2.0, `leadlag_candidate_001.yaml:cost_model.slippage_bps` = 2.0, `liquidity_candidate_001.yaml:cost_model.slippage_bps` = 2.0, `macroregime_candidate_001.yaml:cost_model.slippage_bps` = 2.0, `pairs_candidate_001.yaml:cost_model.slippage_bps` = 2.0, `rates_duration_001.yaml:cost_model.slippage_bps` = 2.0, `reversal_candidate_001.yaml:cost_model.slippage_bps` = 2.0, `sectorrotation_002.yaml:costs.slippage_bps` = 2.0, `sectorrotation_candidate_001.yaml:cost_model.slippage_bps` = 2.0, `settings.yaml:backtest.default_slippage_bps` = 2.0, `simulation_candidate_001.yaml:cost_model.slippage_bps` = 2.0, `simulation_candidate_001_corrected.yaml:cost_model.slippage_bps` = 2.0 |
+| round_trip | **yes** | `calendar_effects_001.yaml:cost_model.total_round_trip_bps` = 3.0, `commodityrel_001.yaml:cost_model.total_round_trip_bps` = 3.0, `commoditytrend_001.yaml:cost_model.total_round_trip_bps` = 3.0, `cryptofunding_001.yaml:cost_model.total_round_trip_bps` = 5.0, `csmomentum_001.yaml:costs.roundtrip_bps` = 3.0, `csmomentum_candidate_001.yaml:cost_model.total_round_trip_bps` = 3.0, `leadlag_candidate_001.yaml:cost_model.total_round_trip_bps` = 3.0, `liquidity_candidate_001.yaml:cost_model.total_round_trip_bps` = 3.0, `macroregime_candidate_001.yaml:cost_model.total_round_trip_bps` = 3.0, `pairs_candidate_001.yaml:cost_model.total_round_trip_bps` = 3.0, `rates_duration_001.yaml:cost_model.total_round_trip_bps` = 3.0, `reversal_candidate_001.yaml:cost_model.total_round_trip_bps` = 3.0, `sectorrotation_002.yaml:costs.roundtrip_bps` = 3.0, `sectorrotation_candidate_001.yaml:cost_model.total_round_trip_bps` = 3.0, `simulation_candidate_001.yaml:cost_model.total_round_trip_bps` = 3.0, `simulation_candidate_001_corrected.yaml:cost_model.total_round_trip_bps` = 3.0 |
 | funding | **yes** | `cryptofunding_001.yaml:data.funding_frequency` = 8h, `cryptofunding_001.yaml:data.raw_funding` = ['data/raw/crypto/BTC_USDT_USDT_funding_binance.parquet', 'data/raw/crypto/ETH_USDT_USDT_funding_binance.parquet'], `cryptofunding_001.yaml:data.rows_per_symbol_funding_8h` = 7395, `settings.yaml:backtest.default_funding_rate_annual` = 0.0 |
-| risk_free | **yes** | `commodityrel_001.yaml:cost_model.risk_free_rate_annual` = 0.02, `commoditytrend_001.yaml:cost_model.risk_free_rate_annual` = 0.02, `leadlag_candidate_001.yaml:cost_model.risk_free_rate_annual` = 0.02, `pairs_candidate_001.yaml:cost_model.risk_free_rate_annual` = 0.02, `settings.yaml:evaluation.risk_free_rate_annual` = 0.02 |
+| risk_free | **yes** | `commodityrel_001.yaml:cost_model.risk_free_rate_annual` = 0.02, `commoditytrend_001.yaml:cost_model.risk_free_rate_annual` = 0.02, `leadlag_candidate_001.yaml:cost_model.risk_free_rate_annual` = 0.02, `pairs_candidate_001.yaml:cost_model.risk_free_rate_annual` = 0.02, `rates_duration_001.yaml:cost_model.risk_free_rate_annual` = 0.02, `settings.yaml:evaluation.risk_free_rate_annual` = 0.02 |
 | bid_ask_spread | **NOT CONFIGURED** | — |
 | borrow | **yes** | `pairs_candidate_001.yaml:cost_model.borrow_bps_per_unit_short_notional_per_rebalance` = 25.0, `pairs_candidate_001.yaml:evaluation.borrow.bps_per_unit_short_notional_per_rebalance` = 25.0 |
 | roll | **NOT CONFIGURED** | — |
@@ -161,14 +167,14 @@ Criteria (a)–(g) are AGENTS.md's: (a) data quality/access, (b) structural mech
 
 | Candidate | Depth (y) | Weakest provenance | Missing prices | Duplicate timestamps | Max coverage lag (sessions) | Rubric score | Committed (a) | Published (a) |
 |---|---|---|---|---|---|---|---|---|
-| TSMOM incumbent | 21.98 | yfinance-cache | 0 | 0 | 0 | 5 | 5 | 5 |
-| Long-only cross-sectional momentum, broad 18-ETF universe | 20.67 | yfinance-cache | 0 | 0 | 23 | 4 | 5 | 4 |
-| Sector rotation | 27.79 | yfinance-cache | 0 | 0 | 23 | 4 | 5 | 4 |
-| Calendar / rebalancing effects | 26.46 | yfinance-cache | 0 | 0 | 0 | 5 | 5 | 5 |
-| TSMOM parameter variants | 21.98 | yfinance-cache | 0 | 0 | 0 | 5 | 5 | 5 |
-| Macro regime overlay extension | 21.98 | yfinance-cache | 0 | 0 | 0 | 5 | 4 | 4 |
+| TSMOM incumbent | 21.98 | yfinance-cache | 0 | 0 | 31 | 4 | 5 | 4 |
+| Long-only cross-sectional momentum, broad 18-ETF universe | 20.67 | yfinance-cache | 0 | 0 | 54 | 4 | 5 | 4 |
+| Sector rotation | 27.79 | yfinance-cache | 0 | 0 | 54 | 4 | 5 | 4 |
+| Calendar / rebalancing effects | 26.46 | yfinance-cache | 0 | 0 | 31 | 4 | 5 | 4 |
+| TSMOM parameter variants | 21.98 | yfinance-cache | 0 | 0 | 31 | 4 | 5 | 4 |
 | Crypto perpetual funding-rate carry | 6.75 | binance-archive | 0 | 0 | 20 | 3 | 4 | 3 |
-| Commodity/rate futures basis and roll yield | 11.78 | yfinance-cache | 0 | 0 | 18 | 2 | 2 | 2 |
+| Macro regime overlay extension | 21.98 | yfinance-cache | 0 | 0 | 31 | 3 | 4 | 3 |
+| Commodity/rate futures basis and roll yield | 11.78 | yfinance-cache | 0 | 0 | 49 | 2 | 2 | 2 |
 | Volatility risk premium | 0.00 | none present in the cache | 0 | 0 | 0 | 2 | 2 | 2 |
 | Intraday session / time-of-day effects | 0.00 | none present in the cache | 0 | 0 | 0 | 1 | 1 | 1 |
 
@@ -178,13 +184,13 @@ The rubric reproduces the committed (a) score for eight of the ten candidates; t
 
 | Measured rank | Candidate | (a) | (b) | (c) | (d) | (e) | (f) | (g) | Total | Verdict |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | TSMOM incumbent (`tsmomentum_spytrend_001`) | 5 | 4 | 4 | 3 | 5 | 5 | 5 | **31/35** | Credible candidate -- published PASS survives the non-overlapping fold design (Cycle 910) but is NOT phase-stable (Cycle 911) |
+| 1 | TSMOM incumbent (`tsmomentum_spytrend_001`) | 4 | 4 | 4 | 3 | 5 | 5 | 5 | **30/35** | Credible candidate -- published PASS survives the non-overlapping fold design (Cycle 910) but is NOT phase-stable (Cycle 911) |
 | 2 | Long-only cross-sectional momentum, broad 18-ETF universe (`csmomentum_001`) | 4 | 5 | 2 | 2 | 5 | 4 | 4 | **26/35** | Rejected/Failed -- gate 1 fails on every pre-registered sample and under the non-overlapping fold design |
 | 3 | Sector rotation (`sectorrotation_001`) | 4 | 4 | 2 | 2 | 5 | 4 | 4 | **25/35** | Rejected -- the candidate's own pre-registered falsification condition is met |
-| 4 | Calendar / rebalancing effects (`calendar_effects_001`) | 5 | 3 | 2 | 2 | 5 | 4 | 4 | **25/35** | Rejected -- gate 1 fails (walk-forward mean OOS Sharpe -0.0254); cost-admissible but with no edge |
-| 5 | TSMOM parameter variants (`tsmomentum_variants`) | 5 | 4 | 2 | 2 | 5 | 5 | 2 | **25/35** | Rejected -- 0 of 100 configurations beat the baseline on identical data; the committed parameters sit on a peak, not a plateau |
-| 6 | Macro regime overlay extension (`macroregime_001`) | 4 | 4 | 2 | 2 | 3 | 4 | 3 | **22/35** | Rejected -- the pre-registered falsification condition is met |
-| 7 | Crypto perpetual funding-rate carry (`cryptofunding`) | 3 | 4 | 3 | 3 | 5 | 3 | 1 | **22/35** | Exploratory signal -- the net-of-cost edge is real but thin out of sample and the promotion gate's trade-count criterion fails in all 24 cost-model rows |
+| 4 | Calendar / rebalancing effects (`calendar_effects_001`) | 4 | 3 | 2 | 2 | 5 | 4 | 4 | **24/35** | Rejected -- gate 1 fails (walk-forward mean OOS Sharpe -0.0254); cost-admissible but with no edge |
+| 5 | TSMOM parameter variants (`tsmomentum_variants`) | 4 | 4 | 2 | 2 | 5 | 5 | 2 | **24/35** | Rejected -- 0 of 100 configurations beat the baseline on identical data; the committed parameters sit on a peak, not a plateau |
+| 6 | Crypto perpetual funding-rate carry (`cryptofunding`) | 3 | 4 | 3 | 3 | 5 | 3 | 1 | **22/35** | Exploratory signal -- the net-of-cost edge is real but thin out of sample and the promotion gate's trade-count criterion fails in all 24 cost-model rows |
+| 7 | Macro regime overlay extension (`macroregime_001`) | 3 | 4 | 2 | 2 | 3 | 4 | 3 | **21/35** | Rejected -- the pre-registered falsification condition is met |
 | 8 | Commodity/rate futures basis and roll yield (`futuresbasis`) | 2 | 4 | 3 | 2 | 3 | 2 | 5 | **21/35** | Rejected -- both routes rejected (contract-leg route unbuildable; ETF route negative carry, research/experiments/futuresbasis_002.md) |
 | 9 | Volatility risk premium (`vol_risk_premium`) | 2 | 4 | 2 | 2 | 2 | 2 | 4 | **18/35** | Blocked by data -- no tradeable volatility instrument in the repository |
 | 10 | Intraday session / time-of-day effects (`overnight_capture_001`) | 1 | 3 | 2 | 1 | 4 | 2 | 4 | **17/35** | Rejected -- no intraday equity series in the cache (the only sub-daily series are the 8-hourly crypto funding files); the overnight variant is inadmissible on cost (break-even 1.74 bp/unit against the 3 bp/unit charged) |
@@ -231,7 +237,7 @@ Rejected on the candidate's own pre-registered gate (the numeric evidence is in 
 
 Every candidate the cache can support has now been carried through the repository's own walk-forward protocol at its own cost model (the crypto carry additionally through a realistic fee, slippage and capital-charge model). Only the incumbent clears the 0.9 walk-forward gate; the crypto carry's promotion gate fails in all 24 of its cost-model rows; the other four candidates fail gate 1 outright. The inventory explains why the others cannot be rescued by better data: their universe, sample and cost assumptions are already the ones the repository's own protocol uses, and their gate failures are properties of the effect, not of the measurement.
 
-The data-readiness picture that survives this cycle is: one 33-year daily ETF cache with zero missing prices and zero duplicate timestamps; one 6.75-year, checksum-pinned crypto archive (spot, perpetual and 8-hourly funding for BTC and ETH) whose newest observation is 41 days behind the equity cache (2026-11-10); and no intraday equity, options, FX, borrow or contract-leg data at all. The next candidate segment must therefore be built from what the cache actually holds, or the cache must be extended first — with the extension itself being the preregistered, costed step.
+The data-readiness picture that survives this cycle is: one 33-year daily ETF cache with zero missing prices and zero duplicate timestamps; one 6.75-year, checksum-pinned crypto archive (spot, perpetual and 8-hourly funding for BTC and ETH) whose newest observation is 85 days behind the equity cache (2026-12-24); and no intraday equity, options, FX, borrow or contract-leg data at all. The next candidate segment must therefore be built from what the cache actually holds, or the cache must be extended first — with the extension itself being the preregistered, costed step.
 
 ## 8. Reproduction
 

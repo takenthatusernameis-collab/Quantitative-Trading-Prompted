@@ -125,7 +125,7 @@ def test_crypto_funding_files_are_inventoried(report_text: str):
 
 def test_measured_cache_integrity(payload: dict):
     totals = payload["totals"]
-    assert totals["raw_files"] == 36
+    assert totals["raw_files"] == 41
     # The wide S&P 500 panel carries leading NaNs for the 14 tickers that did
     # not exist at the start of the 1990 union calendar (forward-fill cannot
     # backfill); every other file is gap-free.
