@@ -1323,6 +1323,30 @@ def test_drift_invariant_check_failure_marks_handoff_failed(tmp_path: Path) -> N
     assert "**Status:** FAILED" in handoff.read_text()
 
 
+def test_cmd3_drift_failure_marks_handoff_failed(tmp_path: Path) -> None:
+    # cmd3 is piped through `tail`; pin that a failing drift report still
+    # surfaces via the pre-pipe rc and marks the durable handoff FAILED.
+    handoff = tmp_path / "handoff.md"
+    stub = _python_stub(tmp_path, fail_when="drift_persistence_report.py")
+    proc = _run(["--read-only", "--force"], PAST_GATE, handoff, env_extra={"PYTHON": str(stub)})
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "STEP FAILED (rc=1): cmd3 drift" in proc.stdout, proc.stdout
+    assert "**Status:** FAILED" in handoff.read_text()
+
+
+def test_cmd4_idempotent_reextend_failure_marks_handoff_failed(tmp_path: Path) -> None:
+    # cmd4 is piped through `tail`; pin that a failing idempotency re-extend
+    # still surfaces via the pre-pipe rc and marks the durable handoff FAILED.
+    # A full forced run is required because --read-only skips cmd4 as a mutating
+    # step; cmd2 is stubbed to fail too, but the assertion pins the cmd4 line.
+    handoff = tmp_path / "handoff.md"
+    stub = _python_stub(tmp_path, fail_when="extend_paper_trading_state.py")
+    proc = _run([], PAST_GATE, handoff, env_extra={"PYTHON": str(stub)})
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "STEP FAILED (rc=1): cmd4 idempotency re-extend" in proc.stdout, proc.stdout
+    assert "**Status:** FAILED" in handoff.read_text()
+
+
 def test_drift_invariant_check_is_recorded_as_run(tmp_path: Path) -> None:
     # The durable record must show cmd8b actually ran; an orchestrator that
     # silently dropped the step would otherwise still produce "Status: OK".

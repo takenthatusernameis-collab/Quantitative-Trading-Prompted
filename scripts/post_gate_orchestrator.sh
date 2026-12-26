@@ -384,8 +384,12 @@ fi
 # --- 3. Drift report ---------------------------------------------------------
 log "cmd3: drift_persistence_report"
 mark_run "3 drift"
-"$PY" research/drift_persistence_report.py 2>&1 | tail -8
-record_rc $? "cmd3 drift"
+# Capture the pre-pipe exit code: piping through `tail` would mask a failing
+# step if pipefail were ever disabled, and the handoff must not read OK.
+"$PY" research/drift_persistence_report.py > /tmp/cmd3.out 2>&1
+cmd3_rc=$?
+tail -8 /tmp/cmd3.out
+record_rc "$cmd3_rc" "cmd3 drift"
 
 # --- 4. Idempotency re-run ---------------------------------------------------
 # NEXT_AGENT_TASK.md's acceptance criteria require the idempotency re-run to show
@@ -401,10 +405,13 @@ else
   log "cmd4: extend idempotency check"
   mark_run "4 idempotent re-extend"
   state_pre_cmd4="$(sha256sum "$STATE_FILE_PATH" 2>/dev/null | awk '{print $1}')"
-  "$PY" research/extend_paper_trading_state.py 2>&1 | tail -8
+  # Capture the pre-pipe exit code: piping through `tail` would mask a failing
+  # step if pipefail were ever disabled, and the handoff must not read OK.
+  "$PY" research/extend_paper_trading_state.py > /tmp/cmd4.out 2>&1
   cmd4_rc=$?
+  tail -8 /tmp/cmd4.out
   state_post_cmd4="$(sha256sum "$STATE_FILE_PATH" 2>/dev/null | awk '{print $1}')"
-  record_rc $cmd4_rc "cmd4 idempotency re-extend"
+  record_rc "$cmd4_rc" "cmd4 idempotency re-extend"
   if (( cmd4_rc == 0 )); then
     if [[ -n "$state_pre_cmd4" && "$state_pre_cmd4" == "$state_post_cmd4" ]]; then
       log "cmd4 idempotency verified: state sha unchanged ($state_pre_cmd4)"
@@ -562,14 +569,12 @@ git status --porcelain
 record_rc $? "cmd6 git status"
 
 # --- 7. Data-cost inventory (the waiter gap) ---------------------------------
-# cmd7a/cmd7b/cmd7c are piped through `tail` to keep the log short, but
-# `set -uo pipefail` makes the PIPELINE's exit code the LAST command's (tail),
-# which always succeeds -- so a failing inventory script (rc=1, e.g. the
-# data_cost_inventory_002 NO-GO gate) is silently recorded as PASSED and the
-# handoff's "Status: OK" reads as passing evidence for a cycle whose own
-# inventory step failed. That is the recurring false-evidence defect class this
-# orchestrator exists to prevent (cf. the Cycle-1258/1259/1260 fingerprint
-# guards). Capture the pre-pipe exit code and record THAT instead.
+# cmd7a/cmd7b/cmd7c capture the pre-pipe exit code rather than the pipeline's:
+# piping through `tail` would mask a failing script (e.g. the
+# data_cost_inventory_002 NO-GO gate) if pipefail were ever disabled, and a
+# silent PASS here would write an OK handoff for a cycle whose inventory step
+# failed. That is the recurring false-evidence defect class this orchestrator
+# exists to prevent (cf. the Cycle-1258/1259/1260 fingerprint guards).
 mark_run "7 data-cost inventory + tests"
 log "cmd7a: data_cost_inventory_001"
 "$PY" research/data_cost_inventory_001.py > /tmp/cmd7a.out 2>&1
