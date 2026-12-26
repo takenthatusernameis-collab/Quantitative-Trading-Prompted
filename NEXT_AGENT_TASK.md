@@ -1,5 +1,30 @@
 # NEXT_AGENT_TASK.md
 
+## 2026-12-26T13:07Z session 24 (invocation 1) — READ-ONLY STEP 0 PRE-GATE RE-VERIFICATION; GATE STILL UNREACHABLE; NO DURABLE CHANGE
+
+### What changed
+No code/data/config/test/state change. Fresh read-only Step 0 pre-gate re-verification at HEAD 1aea9a8 == origin/main. Working tree clean; data/config clean; no gate artifacts; no bridge/orchestrator process. Updated `.kilo-runtime/worker-disposition.json` to `blocked` for recommendation 51882432270-attempt-1-review-0007-ccfb877e65de with fresh evidence. No mutating extend/bridge; weekend no-op not forced.
+
+### Verified (fresh, 2026-12-26T13:05–13:07Z)
+- `pre_gate_check.sh` for gate epoch 1798495200 (2026-12-28T22:00:00Z): EXIT=0 `PRE-GATE OK`; now=1798290331 < gate; T-204869s remaining; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (497 sessions, last_run 2026-12-24) matches baseline; `data/raw` clean
+- `GATE_REACHABLE=0` (T-204869s > heartbeat cutoff 2026-12-26T13:42:42Z; remaining budget ~2231s); gate unreachable in-session (weekend: 2026-12-26 Saturday, 2026-12-27 Sunday)
+- Focused pytest `test_noop_extend_marks_cycle_failed_and_honest_handoff` + `test_pre_gate_check.py`: **25 passed in 0.85s**
+- ruff clean on scripts + focused test files; `bash -n` OK for both scripts
+- Fail-closed no-op fix present at `scripts/post_gate_orchestrator.sh:372-380`; state-fingerprint malformed guard at `:694-698`; both committed (ancestors a833884/a372100)
+- No `provider_digest_20261228.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261228.md`, no bridge/orchestrator process (`ps` clean); `git status --short` empty; HEAD 1aea9a8 == origin/main
+
+### Acceptance criteria status
+1 PASS (pre-gate EXIT=0, honest GATE_REACHABLE=0, no mutating extend); 2 PASS (no mutating extend/bridge, weekend no-op not forced, tree clean); 3 N/A this session (gate ~56.9h away vs ~37min budget; deferred, not a failure); 4 PASS (data/config clean); 5 PASS (fail-closed fix present/tested, ruff clean, focused green, no live trading/credentials/workflow changes).
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS (scoped to corrective verification only). Gate cycle BLOCKED by the hard clock only; no PASS emitted for the gate cycle. No durable project progress is possible before 2026-12-28T22:00:00Z. Durable record: this block (worker-disposition.json).
+
+### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=<current sha> bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle (or one `--wait-until-gate` bridge). Do not force a no-op; if `sessions extended: 0`, record no-op/blocked and stop.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op behavior intact.
+4. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints).
+
 ## 2026-12-26T11:12Z session 19 (corrective 6) — STEP 0 RE-VERIFICATION; GATE STILL UNREACHABLE; NO DURABLE CHANGE
 
 ### What changed
