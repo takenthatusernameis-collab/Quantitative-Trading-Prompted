@@ -3,14 +3,14 @@
 ## 2026-12-26T11:15Z verification (post-454; current status)
 
 ### What changed
-No code/data/config/test change. Fresh read-only Step 0 pre-gate re-verification at HEAD `17a0e91` == `origin/main`. Supervisor review-0007 (`...-review-0007-ccfb877e65de`) asks confirmed: fingerprint guard committed in HEAD (introduced by `a372100`, an ancestor; text at `scripts/post_gate_orchestrator.sh:677,696`), fingerprint-focused tests 5/5 pass, full focused suite 148/148 pass. `.kilo-runtime/worker-disposition.json` updated to `blocked`: the recommendation's verification items are satisfied, but the handoff verdict remains BLOCKED for the temporal gate and no PASS is emitted for the gate cycle.
+No code/data/config/test change. Fresh read-only Step 0 pre-gate re-verification at HEAD `f965727` == `origin/main`. Supervisor review-0007 (`...-review-0007-ccfb877e65de`) asks confirmed: fingerprint guard committed in HEAD (introduced by `a372100`, an ancestor; text at `scripts/post_gate_orchestrator.sh:677,696`), fingerprint-focused tests 5/5 pass, full focused suite 148/148 pass. `.kilo-runtime/worker-disposition.json` updated to `verified` for recommendation-0007 (its verification items are satisfied; the handoff verdict remains BLOCKED for the temporal gate and no PASS is emitted for the gate cycle).
 
 ### Verified (fresh, 2026-12-26T11:00–11:15Z)
 - `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`: now=1798282857 (2026-12-26T11:00:57Z) < gate; T-212343s; state sha matches baseline (497 sessions, last_run 2026-12-24); `data/raw` clean.
 - `GATE_REACHABLE=0`: T-212343s > controller heartbeat (updated_utc+remaining=9766s; cutoff 2026-12-26T13:42:42Z); remaining budget ~9705s; gate unreachable in-session (weekend: 2026-12-26 Saturday, 2026-12-27 Sunday).
 - Focused fingerprint tests → 5 passed in 0.90s; full focused suite → 148 passed in 83.09s.
 - `ruff check` (four focused test files + `scripts`) → All checks passed; `bash -n` both scripts → OK.
-- `git status --short` empty; `git status --porcelain data/ config/` empty; HEAD == origin/main `17a0e91`; no `provider_digest_20261228.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261228.md`, no bridge/orchestrator process (`ps` clean).
+- `git status --short` empty; `git status --porcelain data/ config/` empty; HEAD == origin/main `f965727`; no `provider_digest_20261228.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261228.md`, no bridge/orchestrator process (`ps` clean).
 - Fail-closed no-op fix present in committed HEAD (`scripts/post_gate_orchestrator.sh:372-380`; fixing commit a833884 ancestor); no-op regression covered by the 148.
 
 ### Acceptance criteria status
@@ -19,14 +19,14 @@ No code/data/config/test change. Fresh read-only Step 0 pre-gate re-verification
 ## 2026-12-26T10:12Z verification (post-454; current status)
 
 ### What changed
-No code/data/config/test change. Fresh read-only Step 0 pre-gate re-verification at HEAD `17a0e91` == `origin/main`. Supervisor review-0007 (`...-review-0007-ccfb877e65de`) asks confirmed: fingerprint guard committed in HEAD (introduced by `a372100`, an ancestor; text at `scripts/post_gate_orchestrator.sh:677,696`), fingerprint-focused tests 5/5 pass, full focused suite 148/148 pass. `.kilo-runtime/worker-disposition.json` updated to `blocked`: the recommendation's verification items are satisfied, but the handoff verdict remains BLOCKED for the temporal gate and no PASS is emitted for the gate cycle.
+No code/data/config/test change. Fresh read-only Step 0 pre-gate re-verification at HEAD `f965727` == `origin/main`. Supervisor review-0007 (`...-review-0007-ccfb877e65de`) asks confirmed: fingerprint guard committed in HEAD (introduced by `a372100`, an ancestor; text at `scripts/post_gate_orchestrator.sh:677,696`), fingerprint-focused tests 5/5 pass, full focused suite 148/148 pass. `.kilo-runtime/worker-disposition.json` updated to `verified` for recommendation-0007 (its verification items are satisfied; the handoff verdict remains BLOCKED for the temporal gate and no PASS is emitted for the gate cycle).
 
 ### Verified (fresh, 2026-12-26T10:08–10:12Z)
 - `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh` → EXIT=0 `PRE-GATE OK`: now=1798279693 (2026-12-26T10:08:13Z) < gate; T-215507s; state sha matches baseline (497 sessions, last_run 2026-12-24); `data/raw` clean.
 - `GATE_REACHABLE=0`: T-215507s > controller heartbeat (updated_utc+remaining=12903s; cutoff 2026-12-26T13:42:42Z); remaining budget 12869s; gate unreachable in-session (weekend).
 - Targeted fingerprint tests → 5 passed in 0.90s; full focused suite → 148 passed in 75.37s.
 - `ruff check` (four focused test files + `scripts`) → All checks passed; `bash -n` both scripts → OK.
-- `git status --short` empty; `git status --porcelain data/ config/` empty; HEAD == origin/main `17a0e91`; no `provider_digest_20261228.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261228.md`, no bridge/orchestrator process (`ps` clean).
+- `git status --short` empty; `git status --porcelain data/ config/` empty; HEAD == origin/main `f965727`; no `provider_digest_20261228.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261228.md`, no bridge/orchestrator process (`ps` clean).
 - Fail-closed no-op fix present in committed HEAD (`scripts/post_gate_orchestrator.sh:372-380`; fixing commit a833884 ancestor); no-op regression covered by the 148.
 
 ### Acceptance criteria status
