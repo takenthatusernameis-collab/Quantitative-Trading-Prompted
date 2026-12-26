@@ -15,7 +15,20 @@ import pandas as pd
 from src.features.momentum import (
     build_weights,
     compute_momentum,
+    rank_assets,
+    select_top_decile,
 )
+
+__all__ = [
+    "DATA_DIR",
+    "build_weights",
+    "compute_momentum",
+    "compute_monthly_momentum",
+    "load_test_basket",
+    "main",
+    "rank_assets",
+    "select_top_decile",
+]
 
 # Use existing ETF data as test basket (clearly NOT microcap stocks)
 DATA_DIR = Path(__file__).parent.parent / "data" / "raw"
