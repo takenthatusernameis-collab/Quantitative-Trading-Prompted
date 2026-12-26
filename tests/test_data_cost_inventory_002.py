@@ -106,7 +106,7 @@ def test_report_inventory_covers_every_raw_file(report_text: str):
 def test_report_lists_the_measured_digests(report_text: str):
     for digest in re.findall(r"\| `([0-9a-f]{16})` \|", report_text):
         assert len(digest) == 16
-    assert "36 of 36 match" in report_text
+    assert "41 of 41 match" in report_text
 
 
 def test_drift_audit_is_truthful(report_text: str):

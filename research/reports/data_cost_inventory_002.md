@@ -6,7 +6,7 @@
 
 ## 1. Data inventory — `data/raw/`
 
-**36 parquet files, 189095 rows** (23 ETF, 4 futures, 8 crypto, 1 index). **54767 missing prices**, **0 duplicate timestamps**, **1 (n/a for the 4 funding-rate files) non-positive prices**, **8612 (n/a for the 4 funding-rate files) zero-volume rows**.
+**41 parquet files, 216720 rows** (23 ETF, 6 futures, 8 crypto, 4 index). **54767 missing prices**, **0 duplicate timestamps**, **1 (n/a for the 4 funding-rate files) non-positive prices**, **25100 (n/a for the 4 funding-rate files) zero-volume rows**.
 
 The counters marked *n/a* apply to the crypto funding-rate files: a funding rate is a signed rate (a negative value is ordinary, not an anomaly) and the series carries no volume column.
 
@@ -38,16 +38,21 @@ The counters marked *n/a* apply to the crypto funding-rate files: a funding rate
 | 24 | `data/raw/XLV.parquet` | etf | 6991 | 1998-12-22 | 2026-10-08 | daily | 0 | 0 | 91 | 0 | 0 | `bcf7029ba61bac58` |
 | 25 | `data/raw/XLY.parquet` | etf | 6991 | 1998-12-22 | 2026-10-08 | daily | 0 | 0 | 65 | 0 | 0 | `7a64cd50a03d5d70` |
 | 26 | `data/raw/ZB-F.parquet` | futures | 2964 | 2015-01-02 | 2026-10-15 | daily | 0 | 0 | 37 | 0 | 9 | `26f740c341408310` |
-| 27 | `data/raw/^VIX.parquet` | index (non-tradable) | 8525 | 1993-01-04 | 2026-11-10 | daily | 0 | 0 | 47 | 0 | 8525 | `9a76f4a0889e5533` |
-| 28 | `data/raw/crypto/BTCUSDT_perp_1d_binance.parquet` | crypto | 2465 | 2020-01-01 | 2026-09-30 | daily | 0 | 0 | 0 | 0 | 0 | `b512246ba875b0d6` |
-| 29 | `data/raw/crypto/BTCUSDT_spot_1d_binance.parquet` | crypto | 2465 | 2020-01-01 | 2026-09-30 | daily | 0 | 0 | 0 | 0 | 0 | `0fd946222a284885` |
-| 30 | `data/raw/crypto/BTC_USDT_USDT_funding.parquet` | crypto | 296 | 2026-07-13 | 2026-10-20 | 8-hourly | 0 | 0 | 19 | - | - | `1c5ded033f01acc7` |
-| 31 | `data/raw/crypto/BTC_USDT_USDT_funding_binance.parquet` | crypto | 7395 | 2020-01-01 | 2026-09-30 | 8-hourly | 0 | 0 | 1902 | - | - | `4d3b4d653eaf2b09` |
-| 32 | `data/raw/crypto/ETHUSDT_perp_1d_binance.parquet` | crypto | 2465 | 2020-01-01 | 2026-09-30 | daily | 0 | 0 | 1 | 0 | 0 | `5f3ea46cac53e52c` |
-| 33 | `data/raw/crypto/ETHUSDT_spot_1d_binance.parquet` | crypto | 2465 | 2020-01-01 | 2026-09-30 | daily | 0 | 0 | 0 | 0 | 0 | `fee74e1349095aca` |
-| 34 | `data/raw/crypto/ETH_USDT_USDT_funding.parquet` | crypto | 296 | 2026-07-13 | 2026-10-20 | 8-hourly | 0 | 0 | 14 | - | - | `9b86f26b4febd486` |
-| 35 | `data/raw/crypto/ETH_USDT_USDT_funding_binance.parquet` | crypto | 7395 | 2020-01-01 | 2026-09-30 | 8-hourly | 0 | 0 | 1924 | - | - | `50c57313802809e3` |
-| 36 | `data/raw/sp500/prices.parquet` | etf | 8816 | 1990-01-02 | 2024-12-30 | daily | 54767 | 0 | 6074 | 0 | 0 | `d91d7e1efe9bd182` |
+| 27 | `data/raw/ZN-F.parquet` | futures | 5519 | 2005-01-03 | 2026-12-24 | daily | 0 | 0 | 114 | 0 | 10 | `73da072c523c6a62` |
+| 28 | `data/raw/ZT-F.parquet` | futures | 5531 | 2005-01-03 | 2026-12-24 | daily | 0 | 0 | 308 | 0 | 33 | `8a556f43a5f8d38f` |
+| 29 | `data/raw/^FVX.parquet` | index (non-tradable) | 5525 | 2005-01-03 | 2026-12-24 | daily | 0 | 0 | 76 | 0 | 5481 | `db3cee12feba8ade` |
+| 30 | `data/raw/^TNX.parquet` | index (non-tradable) | 5525 | 2005-01-03 | 2026-12-24 | daily | 0 | 0 | 89 | 0 | 5483 | `d2ecb492a36f0453` |
+| 31 | `data/raw/^TYX.parquet` | index (non-tradable) | 5525 | 2005-01-03 | 2026-12-24 | daily | 0 | 0 | 56 | 0 | 5481 | `db3ecd03dc814ced` |
+| 32 | `data/raw/^VIX.parquet` | index (non-tradable) | 8525 | 1993-01-04 | 2026-11-10 | daily | 0 | 0 | 47 | 0 | 8525 | `9a76f4a0889e5533` |
+| 33 | `data/raw/crypto/BTCUSDT_perp_1d_binance.parquet` | crypto | 2465 | 2020-01-01 | 2026-09-30 | daily | 0 | 0 | 0 | 0 | 0 | `b512246ba875b0d6` |
+| 34 | `data/raw/crypto/BTCUSDT_spot_1d_binance.parquet` | crypto | 2465 | 2020-01-01 | 2026-09-30 | daily | 0 | 0 | 0 | 0 | 0 | `0fd946222a284885` |
+| 35 | `data/raw/crypto/BTC_USDT_USDT_funding.parquet` | crypto | 296 | 2026-07-13 | 2026-10-20 | 8-hourly | 0 | 0 | 19 | - | - | `1c5ded033f01acc7` |
+| 36 | `data/raw/crypto/BTC_USDT_USDT_funding_binance.parquet` | crypto | 7395 | 2020-01-01 | 2026-09-30 | 8-hourly | 0 | 0 | 1902 | - | - | `4d3b4d653eaf2b09` |
+| 37 | `data/raw/crypto/ETHUSDT_perp_1d_binance.parquet` | crypto | 2465 | 2020-01-01 | 2026-09-30 | daily | 0 | 0 | 1 | 0 | 0 | `5f3ea46cac53e52c` |
+| 38 | `data/raw/crypto/ETHUSDT_spot_1d_binance.parquet` | crypto | 2465 | 2020-01-01 | 2026-09-30 | daily | 0 | 0 | 0 | 0 | 0 | `fee74e1349095aca` |
+| 39 | `data/raw/crypto/ETH_USDT_USDT_funding.parquet` | crypto | 296 | 2026-07-13 | 2026-10-20 | 8-hourly | 0 | 0 | 14 | - | - | `9b86f26b4febd486` |
+| 40 | `data/raw/crypto/ETH_USDT_USDT_funding_binance.parquet` | crypto | 7395 | 2020-01-01 | 2026-09-30 | 8-hourly | 0 | 0 | 1924 | - | - | `50c57313802809e3` |
+| 41 | `data/raw/sp500/prices.parquet` | etf | 8816 | 1990-01-02 | 2024-12-30 | daily | 54767 | 0 | 6074 | 0 | 0 | `d91d7e1efe9bd182` |
 
 ### 1.1 Processed artefacts
 
@@ -59,9 +64,9 @@ The counters marked *n/a* apply to the crypto funding-rate files: a funding rate
 
 ## 2. Drift audit against the committed Cycle-912 inventory
 
-The published inventory (`research/reports/data_cost_inventory_001.md`) pins a SHA-256 prefix for every cached price file. This tool re-computes them: **36 of 36 match**, **0 changed**, **0 removed**, **0 added**.
+The published inventory (`research/reports/data_cost_inventory_001.md`) pins a SHA-256 prefix for every cached price file. This tool re-computes them: **41 of 41 match**, **0 changed**, **0 removed**, **0 added**.
 
-The configuration file set has changed: the published scan covered **16 files** (the report states "20 config files scanned"), the current tree holds **20**. Added: `config/overnight_capture_001.yaml`, `config/paper_trading_config.yaml`, `config/promotion_gates.yaml`, `config/sample_policy.yaml`. Removed: none.
+The configuration file set has changed: the published scan covered **17 files** (the report states "21 config files scanned"), the current tree holds **21**. Added: `config/overnight_capture_001.yaml`, `config/paper_trading_config.yaml`, `config/promotion_gates.yaml`, `config/sample_policy.yaml`. Removed: none.
 
 ## 3. The cost model actually available
 
@@ -72,15 +77,15 @@ The configuration file set has changed: the published scan covered **16 files** 
 | Round trip (one unit of weight change) | 3.0 bps | the convention every committed candidate is costed on |
 | Risk-free rate | 2.00% annual | `src/backtest/engine.py:get_risk_free_rate()` |
 
-**20 configuration files scanned.** Components with a configuration key:
+**21 configuration files scanned.** Components with a configuration key:
 
 | Component | Keys found |
 |---|---|
-| commission | `config/calendar_effects_001.yaml:54:commission_bps = 1.0`<br>`config/commodityrel_001.yaml:67:commission_bps = 1.0`<br>`config/commoditytrend_001.yaml:69:commission_bps = 1.0`<br>`config/cryptofunding_001.yaml:49:commission_bps_per_unit = 3.0`<br>`config/csmomentum_001.yaml:47:commission_bps = 1.0`<br>`config/csmomentum_candidate_001.yaml:53:commission_bps = 1.0`<br>`config/leadlag_candidate_001.yaml:71:commission_bps = 1.0`<br>`config/liquidity_candidate_001.yaml:51:commission_bps = 1.0`<br>`config/macroregime_candidate_001.yaml:52:commission_bps = 1.0`<br>`config/pairs_candidate_001.yaml:66:commission_bps = 1.0`<br>`config/reversal_candidate_001.yaml:53:commission_bps = 1.0`<br>`config/sectorrotation_002.yaml:35:commission_bps = 1.0`<br>`config/sectorrotation_candidate_001.yaml:55:commission_bps = 1.0`<br>`config/settings.yaml:14:default_commission_bps = 1.0`<br>`config/simulation_candidate_001.yaml:41:commission_bps = 1.0`<br>`config/simulation_candidate_001_corrected.yaml:53:commission_bps = 1.0` |
-| slippage | `config/calendar_effects_001.yaml:55:slippage_bps = 2.0`<br>`config/commodityrel_001.yaml:68:slippage_bps = 2.0`<br>`config/commoditytrend_001.yaml:70:slippage_bps = 2.0`<br>`config/cryptofunding_001.yaml:50:slippage_bps_per_unit = 2.0`<br>`config/csmomentum_001.yaml:48:slippage_bps = 2.0`<br>`config/csmomentum_candidate_001.yaml:54:slippage_bps = 2.0`<br>`config/leadlag_candidate_001.yaml:72:slippage_bps = 2.0`<br>`config/liquidity_candidate_001.yaml:52:slippage_bps = 2.0`<br>`config/macroregime_candidate_001.yaml:53:slippage_bps = 2.0`<br>`config/pairs_candidate_001.yaml:67:slippage_bps = 2.0`<br>`config/reversal_candidate_001.yaml:54:slippage_bps = 2.0`<br>`config/sectorrotation_002.yaml:36:slippage_bps = 2.0`<br>`config/sectorrotation_candidate_001.yaml:56:slippage_bps = 2.0`<br>`config/settings.yaml:15:default_slippage_bps = 2.0`<br>`config/simulation_candidate_001.yaml:42:slippage_bps = 2.0`<br>`config/simulation_candidate_001_corrected.yaml:54:slippage_bps = 2.0` |
-| round_trip | `config/calendar_effects_001.yaml:56:total_round_trip_bps = 3.0`<br>`config/commodityrel_001.yaml:69:total_round_trip_bps = 3.0`<br>`config/commoditytrend_001.yaml:71:total_round_trip_bps = 3.0`<br>`config/cryptofunding_001.yaml:51:total_round_trip_bps = 5.0`<br>`config/csmomentum_001.yaml:49:roundtrip_bps = 3.0`<br>`config/csmomentum_candidate_001.yaml:55:total_round_trip_bps = 3.0`<br>`config/leadlag_candidate_001.yaml:73:total_round_trip_bps = 3.0`<br>`config/liquidity_candidate_001.yaml:53:total_round_trip_bps = 3.0`<br>`config/macroregime_candidate_001.yaml:54:total_round_trip_bps = 3.0`<br>`config/pairs_candidate_001.yaml:68:total_round_trip_bps = 3.0`<br>`config/reversal_candidate_001.yaml:55:total_round_trip_bps = 3.0`<br>`config/sectorrotation_002.yaml:37:roundtrip_bps = 3.0`<br>`config/sectorrotation_candidate_001.yaml:57:total_round_trip_bps = 3.0`<br>`config/simulation_candidate_001.yaml:43:total_round_trip_bps = 3.0`<br>`config/simulation_candidate_001_corrected.yaml:55:total_round_trip_bps = 3.0` |
+| commission | `config/calendar_effects_001.yaml:54:commission_bps = 1.0`<br>`config/commodityrel_001.yaml:67:commission_bps = 1.0`<br>`config/commoditytrend_001.yaml:69:commission_bps = 1.0`<br>`config/cryptofunding_001.yaml:49:commission_bps_per_unit = 3.0`<br>`config/csmomentum_001.yaml:47:commission_bps = 1.0`<br>`config/csmomentum_candidate_001.yaml:53:commission_bps = 1.0`<br>`config/leadlag_candidate_001.yaml:71:commission_bps = 1.0`<br>`config/liquidity_candidate_001.yaml:51:commission_bps = 1.0`<br>`config/macroregime_candidate_001.yaml:52:commission_bps = 1.0`<br>`config/pairs_candidate_001.yaml:66:commission_bps = 1.0`<br>`config/rates_duration_001.yaml:78:commission_bps = 1.0`<br>`config/reversal_candidate_001.yaml:53:commission_bps = 1.0`<br>`config/sectorrotation_002.yaml:35:commission_bps = 1.0`<br>`config/sectorrotation_candidate_001.yaml:55:commission_bps = 1.0`<br>`config/settings.yaml:14:default_commission_bps = 1.0`<br>`config/simulation_candidate_001.yaml:41:commission_bps = 1.0`<br>`config/simulation_candidate_001_corrected.yaml:53:commission_bps = 1.0` |
+| slippage | `config/calendar_effects_001.yaml:55:slippage_bps = 2.0`<br>`config/commodityrel_001.yaml:68:slippage_bps = 2.0`<br>`config/commoditytrend_001.yaml:70:slippage_bps = 2.0`<br>`config/cryptofunding_001.yaml:50:slippage_bps_per_unit = 2.0`<br>`config/csmomentum_001.yaml:48:slippage_bps = 2.0`<br>`config/csmomentum_candidate_001.yaml:54:slippage_bps = 2.0`<br>`config/leadlag_candidate_001.yaml:72:slippage_bps = 2.0`<br>`config/liquidity_candidate_001.yaml:52:slippage_bps = 2.0`<br>`config/macroregime_candidate_001.yaml:53:slippage_bps = 2.0`<br>`config/pairs_candidate_001.yaml:67:slippage_bps = 2.0`<br>`config/rates_duration_001.yaml:79:slippage_bps = 2.0`<br>`config/reversal_candidate_001.yaml:54:slippage_bps = 2.0`<br>`config/sectorrotation_002.yaml:36:slippage_bps = 2.0`<br>`config/sectorrotation_candidate_001.yaml:56:slippage_bps = 2.0`<br>`config/settings.yaml:15:default_slippage_bps = 2.0`<br>`config/simulation_candidate_001.yaml:42:slippage_bps = 2.0`<br>`config/simulation_candidate_001_corrected.yaml:54:slippage_bps = 2.0` |
+| round_trip | `config/calendar_effects_001.yaml:56:total_round_trip_bps = 3.0`<br>`config/commodityrel_001.yaml:69:total_round_trip_bps = 3.0`<br>`config/commoditytrend_001.yaml:71:total_round_trip_bps = 3.0`<br>`config/cryptofunding_001.yaml:51:total_round_trip_bps = 5.0`<br>`config/csmomentum_001.yaml:49:roundtrip_bps = 3.0`<br>`config/csmomentum_candidate_001.yaml:55:total_round_trip_bps = 3.0`<br>`config/leadlag_candidate_001.yaml:73:total_round_trip_bps = 3.0`<br>`config/liquidity_candidate_001.yaml:53:total_round_trip_bps = 3.0`<br>`config/macroregime_candidate_001.yaml:54:total_round_trip_bps = 3.0`<br>`config/pairs_candidate_001.yaml:68:total_round_trip_bps = 3.0`<br>`config/rates_duration_001.yaml:80:total_round_trip_bps = 3.0`<br>`config/reversal_candidate_001.yaml:55:total_round_trip_bps = 3.0`<br>`config/sectorrotation_002.yaml:37:roundtrip_bps = 3.0`<br>`config/sectorrotation_candidate_001.yaml:57:total_round_trip_bps = 3.0`<br>`config/simulation_candidate_001.yaml:43:total_round_trip_bps = 3.0`<br>`config/simulation_candidate_001_corrected.yaml:55:total_round_trip_bps = 3.0` |
 | funding | `config/cryptofunding_001.yaml:73:funding_frequency = "8h"`<br>`config/cryptofunding_001.yaml:78:raw_funding = `<br>`config/cryptofunding_001.yaml:89:rows_per_symbol_funding_8h = 7395`<br>`config/settings.yaml:16:default_funding_rate_annual = 0.0` |
-| risk_free | `config/commodityrel_001.yaml:70:risk_free_rate_annual = 0.02`<br>`config/commoditytrend_001.yaml:72:risk_free_rate_annual = 0.02`<br>`config/leadlag_candidate_001.yaml:74:risk_free_rate_annual = 0.02`<br>`config/pairs_candidate_001.yaml:74:risk_free_rate_annual = 0.02`<br>`config/settings.yaml:20:risk_free_rate_annual = 0.02` |
+| risk_free | `config/commodityrel_001.yaml:70:risk_free_rate_annual = 0.02`<br>`config/commoditytrend_001.yaml:72:risk_free_rate_annual = 0.02`<br>`config/leadlag_candidate_001.yaml:74:risk_free_rate_annual = 0.02`<br>`config/pairs_candidate_001.yaml:74:risk_free_rate_annual = 0.02`<br>`config/rates_duration_001.yaml:81:risk_free_rate_annual = 0.02`<br>`config/settings.yaml:20:risk_free_rate_annual = 0.02` |
 
 Components with **no configuration key at all**: `bid_ask_spread`, `roll`, `market_impact`, `latency`, `margin`. The cost axis itself is closed by the committed Cycle-913 break-even audit (`research/reports/cost_gate_break_even_001.md`), which measures the bid-ask floor from the cache and the cost level at which each gate flips; this inventory re-states the gap and does not redo that measurement.
 
