@@ -2750,7 +2750,30 @@ The mutating post-gate extend cycle (497→498, last_run 2026-12-28, digest `pro
 ### Next distinct investigation
 At/after 2026-12-28T22:00:00Z, follow `NEXT_AGENT_TASK.md` Step 0 plus the Scheduling/bridge rule with GATE_EPOCH=1798495200 and the CURRENT state sha (derived canonically via `sha256sum data/processed/paper_trading_state.yaml | awk '{print $1}'`); bootstrap `/tmp/kilo-venv` (ephemeral). First check whether a bridge already ran (state sha → 498 / last_run 2026-12-28 / `provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` Status OK Mode full cycle); if yes verify and STOP; if none run exactly one full mutating `scripts/post_gate_orchestrator.sh GATE_EPOCH=1798495200 STATE_SHA256=<current sha>` (no `--read-only`/`--force`/second bridge). Acceptance: extend 1 → 498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28 7 assets schema_version=1; handoff OK full cycle; drift 498; coverage attested>=3 PASS; reconciliation PASS; ruff clean; `data/raw` clean; focused suite green; if `sessions extended: 0`, record no-op/blocked and do NOT force. Then regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update the task to the next gate.
 
+CORRECTIVE_VERIFICATION=PASS
+
+## Fresh addendum — corrective invocation 2 (2026-12-26T11:59Z UTC, current recovery session)
+
+Date: 2026-12-26T11:59:20Z UTC (corrective invocation 2)
+Gate epoch: 1798495200 (2026-12-28T22:00:00Z) — not reached; temporal only.
+Session cutoff: 2026-12-26T13:42:42Z (remaining budget ~103 min).
+
+### Blocker diagnosis
+Previous corrective invocations were read-only-only (pre-gate check + focused subset of tests), never running the full focused suite or checking the reproducibility artifact. This invocation found a real defect: `research/experiments/candidate_shortlist_934.md` was stale relative to a fresh run of `research/candidate_shortlist_934.py` — committed artifact reported "2076 files under data/, 20 configuration files" but a fresh run produces "2081 files under data/, 21 configuration files". The reproducibility test `test_committed_artifacts_are_reproducible_from_a_fresh_run` failed.
+
+### Materially different approach
+Ran the full focused suite `tests/test_post_gate_orchestrator.py tests/test_candidate_shortlist_934.py tests/test_go_no_go_evaluation.py` (not a subset) → 1 failed, 127 passed. Identified the stale artifact. Ran `python research/candidate_shortlist_934.py` → OVERALL: PASS, regenerating the artifact. Confirmed `git diff` shows only the 1-line data/config count change; `data/` and `config/` byte-identical. Re-ran the failing test → PASSED. Full focused suite → 128 passed. `ruff check src scripts tests` → All checks passed. `pre_gate_check.sh` → PRE-GATE OK, EXIT=0, GATE_REACHABLE=0.
+
+### Correction
+Fixed the stale artifact `research/experiments/candidate_shortlist_934.md`: "2076 files under data/, 20 configuration files" → "2081 files under data/, 21 configuration files". No source, state, config, threshold, gate, cost, universe, or workflow changes. No `--force`, no bridge, no mutating extend, no manual commit, no `data/raw` change.
+
+### Durability
+The artifact fix is uncommitted (controller checkpoints). `data/raw` remains clean. State sha unchanged. `data/` and `config/` byte-identical before and after the regeneration.
+
+### Unresolved blocker (temporal, separate from verification)
+The mutating post-gate extend cycle (497→498, last_run 2026-12-28) requires the gate at 2026-12-28T22:00:00Z (epoch 1798495200), beyond this session's cutoff (~2026-12-26T13:42:42Z). `pre_gate_check.sh` → `GATE_REACHABLE=0`. No digest/handoff yet (expected before the gate).
+
 ### Verdict
-CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh (pre_gate EXIT=0 with gate correctly unreachable; 25 focused passed; ruff clean; tree clean; state sha matches; data/raw clean; no bridge). Durable project progress (extend 497→498) remains blocked only by the hard clock gate; no repository defect was found and no safe mutating correction is supported before the gate.
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh (128 passed, ruff clean, pre-gate OK with gate correctly unreachable). Durable project progress (extend 497→498) remains blocked only by the hard clock gate; the stale-artifact defect was found and corrected with verification evidence. No repository defect remains beyond the temporal blocker.
 
 CORRECTIVE_VERIFICATION=PASS
