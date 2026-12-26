@@ -18,8 +18,27 @@
   repository at the time of this freeze. Code revision at freeze: current
   working tree.
 
-**Status: pending evaluation.** Frozen evaluation has not yet run; no
-promotion; no variant opened. The declared prior is weak (the segment scored
+- v002 (`rates_duration_001`, 2026-12-26): Status correction of record after
+  the Cycle 955 evaluation (`research/experiments/rates_duration_001_evaluation.md`,
+  commit 14f3b2f). The frozen pre-registration was executed on the committed
+  cache with the fetcher never called and nothing written under `data/` or
+  `config/`; the frozen rule, gates, cost model, universe and Sharpe convention
+  are unchanged. Cycle 955 results: mean fold OOS Sharpe -0.204381, positive
+  fold rate 0.416667, pooled OOS trades 32, pooled OOS Sharpe -0.253787,
+  mean benchmark-relative excess ~0.000070/yr with 95% CI
+  [-0.000036, 0.000172] (excludes zero), gross capture 0.00229331 per unit
+  against the 0.000300/unit hurdle (PASS), and DSR 0.023829 (probability
+  0.509506) for the single declared trial. The expense-ratio sensitivity
+  (TLT 0.15%/yr) leaves the verdict unchanged. Falsification conditions
+  firing: wf_mean_oos_sharpe, benchmark_relative_excess_ci and
+  fold_or_trade_gate; gross_capture_below_cost_hurdle does not fire. Label
+  remains **Rejected/Failed**; no promotion; no variant opened. This entry
+  records the committed evaluation verdict and does not re-run, re-tune or
+  re-pre-register the candidate.
+
+**Status: evaluated 2026-12-26 (Cycle 955). Rejected/Failed** on
+wf_mean_oos_sharpe, benchmark_relative_excess_ci and fold_or_trade_gate.
+No promotion; no variant opened. The declared prior is weak (the segment scored
 2/5 on mechanism and 2/5 on net edge); this is a small, stable, understandable
 rule, not a spectacular claim.
 

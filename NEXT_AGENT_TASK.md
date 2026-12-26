@@ -1,6 +1,36 @@
 # NEXT_AGENT_TASK.md
 
-## 2026-12-26T15:56Z session — CYCLE 952 EVALUATOR CORRECTION OF RECORD (cost units + crash + dimensionless capture); VERDICT UNCHANGED; DURABLE CODE/TEST/RECORD CHANGE
+## 2026-12-26T18:56Z session — BASELINE RE-CONFIRMED; RATES_DURATION_001 STATUS RECONCILED; GATE STILL UNREACHABLE (~51.1h); NO DURABLE CODE/STATE CHANGE
+
+### What changed
+- `research/hypotheses/rates_duration_001.md`: added v002 status correction-of-record. The hypothesis still said 'pending evaluation' though Cycle 955 (commit 14f3b2f) already executed the frozen evaluation and rejected it. Status set to 'evaluated 2026-12-26 (Cycle 955). Rejected/Failed' on wf_mean_oos_sharpe, benchmark_relative_excess_ci and fold_or_trade_gate; no promotion; no variant; frozen rule/gates unchanged. No re-run, no rule/code/data/config/state change. (CORRECTIVE_HANDOFF_CURRENT.md carryover.)
+- `.kilo-runtime/worker-disposition.json`: refreshed review-0006 to `verified` with fresh HEAD 8a59fa2 evidence (liquidity_001 focused test 18 passed EXIT=0; gate ~51.1h away, GATE_REACHABLE=0). Runtime file only, not committed.
+- `CORRECTIVE_HANDOFF_CURRENT.md`: appended fresh addendum.
+
+### What was verified (this session)
+- Baseline: `git status --porcelain` empty; HEAD `8a59fa2` == `origin/main`; state sha `4867fdba…` (497 sessions, last_run 2026-12-24) matches baseline; `data/`/`config/` clean; no `provider_digest_20261228.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261228.md`, no bridge/orchestrator process.
+- Gate clock: now=2026-12-26T18:56:44Z; gate epoch 1798495200 (2026-12-28T22:00:00Z); delta ~183959s (~51.1h); `GATE_REACHABLE=0`; unreachable in-session (beyond session cutoff).
+- `tests/test_liquidity_001_evaluation.py` → **18 passed** EXIT=0 (re-confirms supervisor review-0006 pooled-OOS DSR sample-alignment fix intact).
+- `tests/test_rates_duration_001_evaluation.py` → **12 passed** EXIT=0.
+- `tests/test_post_gate_orchestrator.py`/`test_pre_gate_check.py` → **104 passed**; `ruff check scripts tests` → All checks passed; `bash -n` OK.
+- Fail-closed no-op fix present in committed HEAD (`scripts/post_gate_orchestrator.sh:372-380`).
+
+### Pre-existing unrelated failure (not touched, not caused by this session)
+- `tests/test_rates_duration_cache_extension_001.py` (3 tests) exits non-zero despite all internal `PASS` gates; reads scratch frames from `/tmp/scratchpad/rates_duration_fetch` and fingerprints `data/`/`config/`. Left as-is; unrelated to gate task.
+
+### Acceptance criteria status
+1 PASS (honest GATE_REACHABLE=0, no mutating extend); 2 PASS (no mutating extend/bridge, weekend no-op not forced, tree clean); 3 N/A this session (gate ~51.1h away vs session budget; deferred, not a failure); 4 PASS (data/config clean); 5 PASS (fail-closed fix present/tested, ruff clean, focused tests green, no live trading/credentials/workflow changes).
+
+### Verdict
+GATE_CYCLE=BLOCKED by the hard clock only; no PASS emitted for the gate cycle. No durable project progress is possible before 2026-12-28T22:00:00Z.
+
+### Next task (start at/after 2026-12-28T22:00:00Z)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=<current sha> bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle (or one `--wait-until-gate` bridge). Do not force a no-op; if `sessions extended: 0`, record no-op/blocked and stop.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op behavior intact.
+4. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+---
 
 ### What changed
 - `research/commodityrel_001_evaluation.py`: removed the second `/10000.0` on `get_cost_params()` decimal return units (costs were 10000x too small); rewrote `cost_hurdle_and_capture` to compute scalar annualized relative-spread volatility and a finite capture fraction = (held-minus-benchmark 252-session return)/spread vol, with dimensionless cost hurdle = cost drag/spread vol; condition iii compares dimensionless capture to dimensionless hurdle. Regenerated both committed records.
