@@ -676,17 +676,26 @@ def build_raw_inventory(raw_dir: Path) -> list[dict[str, Any]]:
             continue
         frame = pd.read_parquet(path)
         if isinstance(frame.index, pd.DatetimeIndex):
-            session_calendar.extend(pd.DatetimeIndex(frame.index).tolist())
+            idx = pd.DatetimeIndex(frame.index)
+            if idx.tz is not None:
+                idx = idx.tz_convert("UTC").tz_localize(None)
+            session_calendar.extend(idx.tolist())
     calendar = sorted(set(session_calendar))
     if not calendar:
         fail("no equity session calendar could be built")
-    crypto_last = max(
-        (pd.Timestamp(item["last"]) for item in inventory if item["provenance"] != PROVENANCE_YFINANCE),
-        default=None,
-    )
+    crypto_timestamps: list[pd.Timestamp] = []
+    for item in inventory:
+        if item["provenance"] != PROVENANCE_YFINANCE:
+            ts = pd.Timestamp(item["last"])
+            if ts.tz is not None:
+                ts = ts.tz_convert("UTC").tz_localize(None)
+            crypto_timestamps.append(ts)
+    crypto_last = max(crypto_timestamps, default=None)
     equity_last = calendar[-1]
     for item in inventory:
         last = pd.Timestamp(item["last"])
+        if last.tz is not None:
+            last = last.tz_convert("UTC").tz_localize(None)
         if item["provenance"] == PROVENANCE_YFINANCE:
             item["lag_sessions"] = int(sum(1 for d in calendar if d > last))
             item["lag_reference"] = "equity session calendar"
