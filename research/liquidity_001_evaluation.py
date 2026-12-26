@@ -303,6 +303,7 @@ def evaluate(close: pd.DataFrame, config: dict[str, Any], volume: pd.DataFrame) 
     )
 
     folds = []
+    pooled_oos_strat_excess_parts = []
     for split in splits:
         start = pd.Timestamp(split["test_start"], tz=close.index.tz)
         end = pd.Timestamp(split["test_end"], tz=close.index.tz)
@@ -312,6 +313,7 @@ def evaluate(close: pd.DataFrame, config: dict[str, Any], volume: pd.DataFrame) 
             continue
         s = strat_excess[oos_mask].dropna()
         b = bench_excess[oos_mask].dropna()
+        pooled_oos_strat_excess_parts.append(s)
         if len(s) < 10:
             continue
         s_sharpe = sharpe_ratio(s)
@@ -367,7 +369,7 @@ def evaluate(close: pd.DataFrame, config: dict[str, Any], volume: pd.DataFrame) 
     # research/experiments/liquidity_001_evaluation_erratum_001.md.
     try:
         dsr_res = compute_dsr(
-            strat_excess.dropna(),
+            pd.concat(pooled_oos_strat_excess_parts).sort_index().loc[lambda x: ~x.index.duplicated(keep="first")].dropna(),
             n_configs=int(config["total_configs"]),
             n_bootstrap=int(config["bootstrap_draws"]),
             block_size=DSR_BLOCK_SIZE,
