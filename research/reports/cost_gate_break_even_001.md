@@ -18,9 +18,9 @@
 
 | Percentile | Median (High-Low)/Close across symbols |
 |------------|----------------------------------------|
-| p10 | 68.00 bp |
-| p25 | 94.18 bp |
-| p50 | 127.82 bp |
+| p10 | 68.32 bp |
+| p25 | 94.73 bp |
+| p50 | 129.44 bp |
 
 ## Per-candidate results
 
