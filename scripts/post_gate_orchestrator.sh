@@ -370,14 +370,13 @@ else
       cmd2_appended=0
     fi
     if (( cmd2_appended == 0 )); then
-      if grep -q 'fetch error:' /tmp/cmd2.out; then
-        # Provider error or empty fetch: real failure, fail closed.
-        record_failure "cmd2 extend did not append a session" "extend returned 0 with a fetch error and the state sha was unchanged (${state_pre_cmd2:-absent}); provider bar likely not finalized or the provider failed. Treating the cycle as incomplete, not OK."
-      else
-        # Clean no-op: no completed candidate session available (market holiday /
-        # weekend). Zero writes, state unchanged. Not a failure — record as a note.
-        log "cmd2 extend: no completed candidate session available (market holiday/weekend); zero writes, state unchanged. Treating as clean no-op."
-      fi
+      # Fail closed on any no-op: the extend exits 0 both when it appends a
+      # session and when it has no finalized provider bar ("no new completed
+      # session", "sessions extended: 0", zero writes). A cycle that trusted rc
+      # alone would write an OK handoff with the state still on the prior
+      # session, violating the run_history/date acceptance criteria. A provider
+      # fetch error and a holiday/weekend no-op are both incomplete cycles.
+      record_failure "cmd2 extend did not append a session" "extend returned 0 but reported 0 sessions appended and the state sha was unchanged (${state_pre_cmd2:-absent}); provider bar likely not finalized or no completed session exists. Treating the cycle as incomplete, not OK."
     fi
   fi
 fi
