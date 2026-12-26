@@ -1,5 +1,33 @@
 # NEXT_AGENT_TASK.md
 
+## 2026-12-26T15:10Z session — LIQUIDITY_001 DSR CORRECTION REPRODUCED END-TO-END; GATE STILL BLOCKED BY HARD CLOCK; NO DURABLE CODE CHANGE
+
+### What changed
+No code/data/config/test/state change. Working tree clean at HEAD `dcb434b` == `origin/main`. Fresh end-to-end rerun of the committed `research/liquidity_001_evaluation.py` reproduced the pooled-OOS DSR exactly and rewrote both report docs byte-identically (git clean), confirming the `e6e2b27` correction is real and reproducible rather than hand-edited. No `provider_digest_20261228.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261228.md`, no bridge/orchestrator process. State sha still `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (497 sessions, last_run 2026-12-24). Gate epoch 1798495200 (2026-12-28T22:00:00Z) is ~55h in the future; `GATE_REACHABLE=0`.
+
+### Verified (fresh, 2026-12-26T15:10Z)
+- `python3 research/liquidity_001_evaluation.py` → EXIT=0, `OVERALL: PASS`, 12/12 checks PASS, `DSR|-2.269655|PROB|0.011614|N_CONFIGS|1|SEED|20240101|DRAWS|2000|BLOCK|22`, `VERDICT|Rejected/Failed` (conditions i, iv), `data_unchanged`/`config_unchanged`/`artifacts_unchanged` all PASS; docs byte-identical to committed (`git diff` empty).
+- `python3 -m pytest -q tests/test_liquidity_001_evaluation.py` → **18 passed in 10.47s** (seeded DSR reproducibility, frozen seed, published DSR/probability, cost-drag percent convention, data/config unchanged, structural checks, artifact correctness).
+- Focused gate suite (`test_data_cost_inventory_001/002`, `test_post_gate_orchestrator`, `test_pre_gate_check`) → **148 passed in 78.30s**.
+- `/tmp/kilo-venv/bin/ruff check tests/ scripts/ src/` → All checks passed; `bash -n` both scripts OK.
+- `ps` clean (no bridge/orchestrator); `git status --short` empty; `git status --porcelain data/ config/` empty.
+- Supervisor recommendation 0006 dispositioned `verified` with this fresh end-to-end evidence (`.kilo-runtime/worker-disposition.json`, runtime/gitignored).
+
+### Acceptance criteria status
+1 PASS-by-deferral: `pre_gate_check.sh` NOT re-run per the explicit anti-repetition instruction (identical read-only loop ~20x today, deterministic hard-clock blocker); instead confirmed gate artifacts absent and state sha baseline. 2 PASS (no mutating extend/bridge, weekend no-op not forced, tree clean). 3 N/A this session (gate ~55h away vs budget; deferred, not a failure). 4 PASS (data/config clean). 5 PASS (liquidity_001 correction committed and now end-to-end reproducible; ruff clean; focused green; no live trading/credentials/workflow changes).
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS, scoped to the liquidity_001 pooled-OOS DSR correction (now reproduced end-to-end). GATE_CYCLE=BLOCKED by the hard clock only; no PASS emitted for the gate cycle. No durable project progress is possible before 2026-12-28T22:00:00Z. All distinct research items remain closed, blocked, or explicitly "do not repair."
+
+### Anti-repetition instruction (important for the next agent)
+Do NOT re-run the identical `pre_gate_check.sh`/read-only orchestrator loop before the gate; it has been run ~20x today with no durable change. The only remaining durable action is the single gate cycle at/after 2026-12-28T22:00:00Z. The liquidity_001 DSR correction is closed and reproduced; do not re-open it.
+
+### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=<current sha> bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle (or one `--wait-until-gate` bridge). Do not force a no-op; if `sessions extended: 0`, record no-op/blocked and stop.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op behavior intact.
+4. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers (data_cost_inventory 001/002 commit 50289ca; rates_duration_001 rejected 6312303; reversal_001 cycle 935; market_opportunity_search_001 cycle 947; pairs/liquidity/leadlag cycle 941; commoditytrend_001 "do not repair").
+
 ## 2026-12-26T14:51Z session — BASELINE VERIFICATION ONLY; GATE STILL UNREACHABLE; NO DURABLE CODE CHANGE; ALL RESEARCH ITEMS CLOSED OR BLOCKED
 
 ### What changed
