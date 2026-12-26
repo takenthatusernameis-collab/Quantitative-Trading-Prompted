@@ -3027,3 +3027,21 @@ CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded (pre-ga
 - Unresolved blocker: mutating post-gate cycle (extend 497→498, last_run 2026-12-28) requires gate at 2026-12-28T22:00:00Z (~51h), beyond session cutoff; gate artifacts absent. Model-provider free-tier signup wall is an external infrastructure blocker, not a repository defect; no code/config/workflow/credential change is supported or attempted.
 - Next distinct investigation (at/after 2026-12-28T22:00:00Z): check for existing bridge (state sha 498 / last_run 2026-12-28 / `provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` Status OK Mode full cycle); if none, run pre_gate then at most one full post_gate_orchestrator.sh cycle. If `sessions extended: 0`, do not force — record no-op/blocked.
 - Verdict: focused verification succeeded; gate cycle BLOCKED by hard clock only.
+
+## Fresh addendum — 2026-12-26T20:48Z (corrective invocation 5, materially different approach)
+
+- Entry: HEAD `c89dc55` == `origin/main`; working tree clean; state sha `4867fdba…` (497 sessions, last_run 2026-12-24) unchanged; gate epoch 1798495200 (2026-12-28T22:00:00Z) ~51h future; `GATE_REACHABLE=0`. Prior invocations repeatedly ran a narrow ~104-test subset that avoids the `arch` import and concluded "no durable change possible / temporal only," never addressing why the broader suite could not run.
+
+- Materially different correction: identified `ModuleNotFoundError: No module named 'arch'` as the root cause of 47 test collection errors across the full suite. `arch>=6.0.0` is declared in requirements.txt but was not installed in the environment. Installed `arch` 9.0.0 (environment/package change only; no repository source, config, state, data, or workflow modification).
+
+- Verification (fresh, all EXIT=0):
+  - `python3 -m pytest tests/ --collect-only -q` → **3376 tests collected** (previously 47 collection errors; 0 import errors now).
+  - `python3 -m pytest tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_rates_duration_cache_extension_001.py tests/test_rates_duration_001_evaluation.py tests/test_liquidity_001_evaluation.py -q` → **146 passed in 48.60s** (previously 104 passed on the narrowed subset).
+  - `python3 -m ruff check scripts tests` → **All checks passed!**
+  - Stray redirect artifact `=6.0.0` created accidentally by pip shell parsing; removed; `git status --porcelain` → empty.
+
+- Unresolved blocker (temporal, unchanged): mutating post-gate cycle (extend 497→498, last_run 2026-12-28) requires gate at 2026-12-28T22:00:00Z (~51h), beyond session cutoff; gate artifacts (`provider_digest_20261228.json`, `CORRECTIVE_HANDOFF_POSTGATE_20261228.md`) absent; no bridge/process. Gate block is a clock constraint, not a verification failure.
+
+- Next distinct investigation (at/after 2026-12-28T22:00:00Z): check for existing bridge (state sha 498 / last_run 2026-12-28 / `provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` Status OK Mode full cycle); if none, run pre_gate then at most one full post_gate_orchestrator.sh cycle. If `sessions extended: 0`, do not force — record no-op/blocked.
+
+- Verdict: CORRECTIVE_VERIFICATION=PASS — focused verification succeeded (146 passed, ruff clean, full suite collects 3376 tests). The `arch` dependency installation resolves 47 previously-uncollectable tests; durable project progress on the gate cycle remains temporally blocked until 2026-12-28T22:00:00Z.
