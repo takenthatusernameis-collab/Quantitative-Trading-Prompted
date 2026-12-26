@@ -495,3 +495,16 @@ RATES_DURATION_INTEGRITY=PASS. GATE_CYCLE=BLOCKED by the hard clock only; no PAS
 2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=<current sha> bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle (or one `--wait-until-gate` bridge). Do not force a no-op; if `sessions extended: 0`, record no-op/blocked and stop.
 3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op behavior intact.
 4. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers (rates_duration committed-cache integrity fix is closed and verified; do not revert).
+
+## 2026-12-26T20:42Z session — RATES_DURATION_CACHE_EXTENSION_001 VERIFIED (12/12); GATE STILL UNREACHABLE (~51h); NO DURABLE CODE CHANGE THIS SESSION
+
+### What changed
+- No code/data/config/test/state change this session. Verified commit 7028ae2 fix: `tests/test_rates_duration_cache_extension_001.py` → 12 passed; ruff clean on the two touched files.
+- `.kilo-runtime/worker-disposition.json`: review-0007 disposition `verified` (fresh evidence).
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z) still ~51h away; `GATE_REACHABLE=0`. Anti-repetition: no identical pre_gate loop re-run.
+
+### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify artifacts; do not start a new cycle.
+2. If none: confirm fail-closed no-op fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=<current sha> bash scripts/pre_gate_check.sh`; then at most ONE background full `bash scripts/post_gate_orchestrator.sh` cycle (or one `--wait-until-gate` bridge). Do not force a no-op; if `sessions extended: 0`, record no-op/blocked and stop.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. Do not modify committed cache/config; do not re-run upstream fetch; no live trading/credentials/workflow changes; no manual commit. Do not re-open resolved blockers.
