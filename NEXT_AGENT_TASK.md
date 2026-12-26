@@ -1,5 +1,19 @@
 # NEXT_AGENT_TASK.md
 
+## 2026-12-26T15:48Z session — SAFETY-NET CHECK ONLY; GATE ~54.7h AWAY; NO DURABLE CHANGE; NEXT TASK UNCHANGED
+
+### What changed
+No code/data/config/test/state change. HEAD `1678c62` == `origin/main`; tree clean; `provider_digest_20261228.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` absent; no bridge/orchestrator process. No mutating extend/bridge; weekend no-op not forced. The identical `pre_gate_check.sh`/read-only orchestrator re-verification was deliberately NOT repeated (anti-repetition instruction; ~20 runs today, deterministic hard-clock blocker). Gate epoch 1798495200 (2026-12-28T22:00:00Z) remains ~197173s (~54.8h) in the future; `GATE_REACHABLE=0`.
+
+### Next task (unchanged; start at/after 2026-12-28T22:00:00Z)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed no-op hunk and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=<current sha> bash scripts/pre_gate_check.sh`; then at most ONE background full `bash scripts/post_gate_orchestrator.sh` cycle (or one `--wait-until-gate` bridge). Do not force a no-op; if `sessions extended: 0`, record no-op/blocked and stop.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op behavior intact.
+4. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+### Anti-repetition (important for the next agent)
+Do NOT re-run the identical `pre_gate_check.sh`/read-only orchestrator loop before the gate. The only remaining durable action is the single gate cycle at/after 2026-12-28T22:00:00Z. The liquidity_001 DSR correction is closed and reproduced; do not re-open it.
+
 ## 2026-12-26T15:12Z session — GATE-CYCLE SAFETY NET RE-CONFIRMED AT HEAD 5a408c7; GATE ~54.8h AWAY; NO DURABLE CHANGE; NEXT TASK UNCHANGED
 
 ### What changed
