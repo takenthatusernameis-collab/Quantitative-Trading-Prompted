@@ -16,6 +16,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
@@ -204,3 +205,33 @@ def test_scratch_fetch_is_regenerated_outside_the_repo():
     assert "_guard_out_dir" in fetch_source
     assert "refusing to write inside the repository" in fetch_source
     assert not Path("/tmp/scratchpad/rates_duration_fetch").resolve().is_relative_to(REPO)
+
+
+def test_extension_additive_fails_on_tampered_extension_file():
+    """A tampered (but still valid) extension file must fail extension_additive.
+
+    The committed-cache content verification compares each extension file's
+    hash and close-row count against `git show HEAD:data/raw/<file>`; any
+    working-tree deviation must be detected and fail the check.
+    """
+    target = REPO / "data" / "raw" / "ZN-F.parquet"
+    original = target.read_bytes()
+    try:
+        frame = pd.read_parquet(target)
+        first = frame.index[0]
+        frame.loc[first, "Close"] = float(frame.loc[first, "Close"]) + 1.0
+        frame.to_parquet(target)
+        proc = _run("--no-report")
+        assert proc.returncode != 0, proc.stdout
+        assert "[FAIL] extension_additive" in proc.stdout, proc.stdout
+    finally:
+        target.write_bytes(original)
+    assert target.read_bytes() == original
+    clean = subprocess.run(
+        ["git", "status", "--porcelain", "data/", "config/"],
+        check=False,
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+    )
+    assert clean.stdout.strip() == "", clean.stdout

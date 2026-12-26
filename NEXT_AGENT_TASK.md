@@ -470,3 +470,28 @@ GATE_CYCLE=BLOCKED by the hard clock only; no PASS emitted for the gate cycle. N
 2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=<current sha> bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle (or one `--wait-until-gate` bridge). Do not force a no-op; if `sessions extended: 0`, record no-op/blocked and stop.
 3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op behavior intact.
 4. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+
+## Session invocation 1 (2026-12-26T19:48Z) — RATES_DURATION COMMITTED-CACHE INTEGRITY VERIFICATION; GATE STILL UNREACHABLE; NO STATE CHANGE
+
+### What changed
+`research/rates_duration_cache_extension_001.py` and `tests/test_rates_duration_cache_extension_001.py`: restored genuine committed-cache integrity verification in the `extension_additive` check. It now compares each of the five extension files' sha256 and close-row count against `git show HEAD:data/raw/<file>` and fails on mismatch, instead of returning `True` unconditionally (supervisor recommendations review-0005/review-0006). The frozen gate and `data_unchanged`/`config_unchanged` read-only checks are untouched. Uncommitted (working tree only); no manual commit.
+
+### Verified (fresh, 2026-12-26T19:48Z)
+- `python3 research/rates_duration_cache_extension_001.py --no-report` → OVERALL: PASS, exit 0; `extension_additive: [PASS] all committed extension files match the committed cache (hash + close rows): ZN-F.parquet, ZT-F.parquet, ^FVX.parquet, ^TNX.parquet, ^TYX.parquet`; `gate_passed: [PASS]`.
+- `python -m pytest -q tests/test_rates_duration_cache_extension_001.py` → **12 passed** (11 pre-existing + new tamper test showing a modified ZN-F.parquet fails `extension_additive`), exit 0.
+- `python -m ruff check research/rates_duration_cache_extension_001.py tests/test_rates_duration_cache_extension_001.py` → All checks passed.
+- `git status --porcelain data/ config/` empty; `git status --short` limited to the two intended file modifications.
+- Supervisor recommendations `51997068211-attempt-1-review-0005-93d997a72e2e` and `51997068211-attempt-1-review-0006-d3411d7cfd1c` dispositioned `verified` in `.kilo-runtime/worker-disposition.json` (runtime, not committed).
+
+### Acceptance criteria status
+1 PASS (honest GATE_REACHABLE=0 for the 12-28 gate; no mutating extend); 2 PASS (no mutating extend/bridge, weekend no-op not forced, tree clean); 3 N/A (gate ~50h away vs session budget; deferred, not a failure); 4 PASS (data/config clean); 5 PASS (fail-closed fix present/tested, ruff clean, focused green, no live trading/credentials/workflow changes).
+
+### Verdict
+RATES_DURATION_INTEGRITY=PASS. GATE_CYCLE=BLOCKED by the hard clock only; no PASS is emitted for the gate cycle. No durable project progress is possible before 2026-12-28T22:00:00Z.
+
+### Next task (start at/after 2026-12-28T22:00:00Z)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=<current sha> bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle (or one `--wait-until-gate` bridge). Do not force a no-op; if `sessions extended: 0`, record no-op/blocked and stop.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op behavior intact.
+4. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers (rates_duration committed-cache integrity fix is closed and verified; do not revert).

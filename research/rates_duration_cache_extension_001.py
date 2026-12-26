@@ -43,7 +43,10 @@ reports whether the extended panel passes the gate. It does NOT edit
 from __future__ import annotations
 
 import argparse
+import hashlib
+import io
 import json
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -286,6 +289,31 @@ def measure_panel(
     }
 
 
+def committed_file_stats(file_name: str) -> dict[str, Any] | None:
+    """Hash and close-row count of the committed (HEAD) copy of a cache file.
+
+    The committed cache is the git-tracked copy under data/raw. Returns None
+    when the file is not tracked at HEAD (a brand-new, uncommitted addition),
+    in which case there is no committed version to compare against and the
+    file is treated as purely additive rather than a modification.
+    """
+    rel = f"data/raw/{file_name}"
+    result = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "show", f"HEAD:{rel}"],
+        check=False,
+        capture_output=True,
+    )
+    if result.returncode != 0:
+        return None
+    frame = pd.read_parquet(io.BytesIO(result.stdout))
+    close = frame["Close"].dropna()
+    return {
+        "sha256": hashlib.sha256(result.stdout).hexdigest(),
+        "rows": len(frame),
+        "close_rows": len(close),
+    }
+
+
 def run_checks(
     payload: dict[str, Any],
     data_before: dict[str, str],
@@ -311,12 +339,32 @@ def run_checks(
         "scratch provenance report carries TLT/ZN=F/ZT=F and the curve",
     )
     existing_added = manifest["added_would_modify_existing"]
+    mismatches: list[str] = []
+    for symbol, file_name in existing_added:
+        committed = committed_file_stats(file_name)
+        if committed is None:
+            # Not tracked at HEAD: a brand-new addition, not a modification of
+            # the committed cache, so there is nothing to mismatch against.
+            continue
+        current = cache_entry(
+            symbol,
+            file_name,
+            REPO_ROOT / "data" / "raw" / file_name,
+            load_frame(REPO_ROOT / "data" / "raw" / file_name),
+            "committed_cache",
+        )
+        if current["sha256"] != committed["sha256"] or current["close_rows"] != committed["close_rows"]:
+            mismatches.append(
+                f"{file_name}: committed sha256={committed['sha256'][:12]} rows={committed['rows']} "
+                f"vs working sha256={current['sha256'][:12]} rows={current['rows']}"
+            )
     check(
         "extension_additive",
-        True,
-        f"extension files already present in committed cache: {', '.join(n for _, n in existing_added)}"
-        if existing_added
-        else "purely additive: none of the five extension files exist in data/raw yet",
+        not mismatches,
+        ("all committed extension files match the committed cache (hash + close rows): "
+         + ", ".join(n for _, n in existing_added))
+        if not mismatches
+        else "extension_additive: " + "; ".join(mismatches),
     )
     check(
         "committed_cache_retained",
