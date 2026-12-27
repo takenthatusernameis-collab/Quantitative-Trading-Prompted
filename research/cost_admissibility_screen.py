@@ -812,7 +812,7 @@ def build_calendar_candidate() -> Candidate:
     sim_path = PROCESSED_DIR / "simulation_calendar_effects_001.parquet"
     weights_ref_path = PROCESSED_DIR / "weights_calendar_effects_001.parquet"
     sim_ref = pd.read_parquet(sim_path)
-    weights_ref = pd.read_parquet(weights_ref_path)
+    _ = pd.read_parquet(weights_ref_path)
     data_end = str(sim_ref.index.max().date())
 
     close = load_cached_close_frame(universe, end=data_end)
@@ -2158,7 +2158,7 @@ def _git_revision() -> str:
             for chunk in iter(lambda: fh.read(1 << 20), b""):
                 h.update(chunk)
         return h.hexdigest()
-    except Exception:  # pragma: no cover - provenance only, never fails the run
+    except Exception:  # noqa: BLE001 - pragma: no cover - provenance only, never fails the run
         return "unknown"
 
 

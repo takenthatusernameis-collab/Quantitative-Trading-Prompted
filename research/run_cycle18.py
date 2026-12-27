@@ -94,7 +94,7 @@ def _git_hash() -> str:
             check=False, capture_output=True, text=True, cwd=REPO_ROOT,
         )
         return r.stdout.strip() if r.returncode == 0 else "unknown"
-    except Exception:
+    except Exception:  # noqa: BLE001
         return "unknown"
 
 
@@ -359,7 +359,7 @@ def run_benchmarks(close: pd.DataFrame, close_core: pd.DataFrame, splits: list[d
     # incumbent - slice for test
     try:
         inc_test_ret, _ = eval_incumbent(close_core, TEST_START, END_DATE, warmup="slice")
-    except Exception:
+    except Exception:  # noqa: BLE001
         inc_test_ret = pd.Series(dtype=float, index=cs_test_ret.index)
     # wf benchmarks
     def ew_fn(s,e): return eval_equal_weight(close,s,e)
@@ -411,9 +411,8 @@ def evaluate_gates(wf_summary: dict, grid_df: pd.DataFrame, wf_fold_df: pd.DataF
     n_within = 0
     for p in [1,2,3]:
         row = grid_df[(grid_df["pre_days"]==p) & (grid_df["post_days"]==3)]
-        if len(row):
-            if abs(float(row["test_sharpe"].iloc[0]) - baseline_test_sharpe) <= thresh + 1e-10:
-                n_within += 1
+        if len(row) and abs(float(row["test_sharpe"].iloc[0]) - baseline_test_sharpe) <= thresh + 1e-10:
+            n_within += 1
     gate1 = np.isfinite(mean_wf_sharpe) and mean_wf_sharpe >= GATE_WF_SHARPE_MIN
     gate2 = np.isfinite(pct_pos) and pct_pos >= GATE_POSITIVE_FOLD_RATE_MIN
     gate3 = pooled_trades > GATE_POOLED_TRADES_MIN
