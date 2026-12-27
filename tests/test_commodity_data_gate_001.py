@@ -35,12 +35,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
+import research.commodity_data_gate_001 as mod
 from research.commodity_data_gate_001 import (
     COMMON_INCEPTION_DEADLINE,
     DEFAULT_SCRATCH_DIR,
@@ -276,3 +278,224 @@ def test_the_committed_records_carry_the_gate_verdict():
     assert "PASS" in report
     assert "PASS" in experiment
     assert "OVERALL: PASS" not in report  # the report is prose, not a tool dump
+
+
+# --- Synthetic offline tests for the pure helpers (no scratch fetch, no network) ---
+
+
+def _price_frame(rows: list[tuple[str, float]]) -> pd.DataFrame:
+    """Build a Close-only frame with a tz-aware UTC index."""
+    index = pd.DatetimeIndex([pd.Timestamp(r[0]) for r in rows]).tz_localize("UTC")
+    return pd.DataFrame({"Close": [r[1] for r in rows]}, index=index)
+
+
+def _write_parquet(root: Path, name: str, frame: pd.DataFrame) -> Path:
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / name
+    frame.to_parquet(path)
+    return path
+
+
+class TestSha256File:
+    """Tests for the file digest helper."""
+
+    def test_empty_file(self, tmp_path: Path) -> None:
+        path = tmp_path / "empty.bin"
+        path.write_bytes(b"")
+        assert mod.sha256_file(path) == hashlib.sha256(b"").hexdigest()
+
+    def test_known_vector(self, tmp_path: Path) -> None:
+        path = tmp_path / "data.bin"
+        path.write_bytes(b"the quick brown fox")
+        assert mod.sha256_file(path) == hashlib.sha256(b"the quick brown fox").hexdigest()
+
+    def test_multichunk_exceeds_one_mib(self, tmp_path: Path) -> None:
+        path = tmp_path / "big.bin"
+        data = bytes(range(256)) * 4097  # slightly over 1 MiB
+        path.write_bytes(data)
+        assert mod.sha256_file(path) == hashlib.sha256(data).hexdigest()
+
+
+class TestFingerprint:
+    """Tests for the directory fingerprint helper."""
+
+    def test_empty_dir(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(mod, "REPO_ROOT", tmp_path)
+        assert mod.fingerprint(tmp_path) == {}
+
+    def test_nested_sorted_relative_keys(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(mod, "REPO_ROOT", tmp_path)
+        (tmp_path / "a").mkdir()
+        (tmp_path / "a" / "b.txt").write_text("b")
+        (tmp_path / "c.txt").write_text("c")
+        out = mod.fingerprint(tmp_path)
+        assert set(out) == {"a/b.txt", "c.txt"}
+        assert out["c.txt"] == hashlib.sha256(b"c").hexdigest()
+
+    def test_missing_root_yields_empty(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(mod, "REPO_ROOT", tmp_path)
+        assert mod.fingerprint(tmp_path / "does_not_exist") == {}
+
+
+class TestLoadPriceFrame:
+    """Tests for frame loading and index normalisation."""
+
+    def test_requires_close_column(self, tmp_path: Path) -> None:
+        path = tmp_path / "f.parquet"
+        pd.DataFrame(
+            {"Open": [1.0]},
+            index=pd.DatetimeIndex([pd.Timestamp("2020-01-02")]),
+        ).to_parquet(path)
+        with pytest.raises(mod.GateError):
+            mod.load_price_frame(path)
+
+    def test_normalises_naive_index_to_utc(self, tmp_path: Path) -> None:
+        path = tmp_path / "f.parquet"
+        pd.DataFrame(
+            {"Close": [1.0, 2.0]},
+            index=pd.DatetimeIndex(
+                [pd.Timestamp("2020-01-02"), pd.Timestamp("2020-01-03")]
+            ),
+        ).to_parquet(path)
+        out = mod.load_price_frame(path)
+        assert out.index.tz is not None
+        assert str(out.index.tz) == "UTC"
+
+    def test_tz_aware_index_passthrough(self, tmp_path: Path) -> None:
+        path = tmp_path / "f.parquet"
+        idx = pd.DatetimeIndex(
+            [
+                pd.Timestamp("2020-01-02", tz="UTC"),
+                pd.Timestamp("2020-01-03", tz="UTC"),
+            ]
+        )
+        pd.DataFrame({"Close": [1.0, 2.0]}, index=idx).to_parquet(path)
+        out = mod.load_price_frame(path)
+        assert str(out.index.tz) == "UTC"
+        assert list(out["Close"]) == [1.0, 2.0]
+
+    def test_sorts_index(self, tmp_path: Path) -> None:
+        path = tmp_path / "f.parquet"
+        idx = pd.DatetimeIndex(
+            [pd.Timestamp("2020-01-03"), pd.Timestamp("2020-01-02")]
+        ).tz_localize("UTC")
+        pd.DataFrame({"Close": [3.0, 1.0]}, index=idx).to_parquet(path)
+        out = mod.load_price_frame(path)
+        assert list(out.index) == [
+            pd.Timestamp("2020-01-02", tz="UTC"),
+            pd.Timestamp("2020-01-03", tz="UTC"),
+        ]
+
+
+class TestMeasureSymbol:
+    """Tests for the per-symbol integrity counters."""
+
+    def test_basic_counts_and_bounds(self) -> None:
+        mod.SCRATCH_CANDIDATES = []
+        frame = _price_frame(
+            [("2020-01-02", 100.0), ("2020-01-03", 110.0), ("2020-01-06", 90.0)]
+        )
+        out = mod.measure_symbol("DBC", frame)
+        assert out["symbol"] == "DBC"
+        assert out["rows"] == 3
+        assert out["close_rows"] == 3
+        assert out["first"] == "2020-01-02"
+        assert out["last"] == "2020-01-06"
+        assert out["missing_prices"] == 0
+        assert out["dup_timestamps"] == 0
+        assert out["non_positive_prices"] == 0
+        assert out["first_close"] == 100.0
+        assert out["last_close"] == 90.0
+        assert 0.17 < out["max_abs_1d_return"] < 0.19
+        assert out["sha256_16"] == "-"
+
+    def test_missing_close_dropped_from_close_rows(self) -> None:
+        frame = _price_frame(
+            [("2020-01-02", 100.0), ("2020-01-03", float("nan")), ("2020-01-06", 110.0)]
+        )
+        out = mod.measure_symbol("BNO", frame)
+        assert out["rows"] == 3
+        assert out["close_rows"] == 2
+        assert out["missing_prices"] == 1
+
+    def test_duplicate_timestamps_counted(self) -> None:
+        frame = _price_frame(
+            [("2020-01-02", 100.0), ("2020-01-02", 101.0), ("2020-01-03", 102.0)]
+        )
+        out = mod.measure_symbol("UNG", frame)
+        assert out["dup_timestamps"] == 1
+
+    def test_non_positive_prices_counted(self) -> None:
+        frame = _price_frame(
+            [("2020-01-02", 100.0), ("2020-01-03", 0.0), ("2020-01-06", -5.0)]
+        )
+        out = mod.measure_symbol("GLD", frame)
+        assert out["non_positive_prices"] == 2
+        assert out["close_rows"] == 3
+
+
+class TestCompareWithCache:
+    """Tests for the upstream-vs-cache comparison, including absent branches."""
+
+    def test_symbol_not_cached_returns_absent(self, tmp_path: Path) -> None:
+        frame = _price_frame([("2020-01-02", 100.0)])
+        out = mod.compare_with_cache("DBC", frame, tmp_path / "raw")
+        assert out["cache_present"] is False
+        assert out["overlap_sessions"] == 0
+        assert out["symbol"] == "DBC"
+
+    def test_identical_overlap_and_extension_before_cache(self, tmp_path: Path) -> None:
+        raw = tmp_path / "raw"
+        _write_parquet(
+            raw,
+            "DBC.parquet",
+            _price_frame([("2020-01-06", 102.0), ("2020-01-07", 103.0)]),
+        )
+        upstream = _price_frame(
+            [("2020-01-02", 100.0), ("2020-01-03", 101.0), ("2020-01-06", 102.0)]
+        )
+        out = mod.compare_with_cache("DBC", upstream, raw)
+        assert out["cache_present"] is True
+        assert out["overlap_sessions"] == 1
+        assert out["identical_sessions"] == 1
+        assert out["max_abs_diff"] == 0.0
+        assert out["extension_sessions"] == 2
+        assert out["extension_first"] == "2020-01-02"
+        assert out["extension_last"] == "2020-01-03"
+
+
+class TestSessionSplits:
+    """Tests for the session-calendar split generator."""
+
+    def test_too_short_returns_empty(self) -> None:
+        sessions = pd.DatetimeIndex(pd.bdate_range("2020-01-02", periods=10))
+        assert mod.session_splits(sessions) == []
+
+    def test_enough_sessions_yields_folds(self) -> None:
+        sessions = pd.DatetimeIndex(pd.bdate_range("2000-01-01", "2012-01-01"))
+        folds = mod.session_splits(sessions)
+        assert len(folds) >= 1
+        assert set(folds[0]) == {
+            "fold",
+            "train_start",
+            "train_end",
+            "test_start",
+            "test_end",
+        }
+
+
+class TestFmt:
+    """Tests for the formatting helper."""
+
+    def test_none_and_nan(self) -> None:
+        assert mod.fmt(None) == "-"
+        assert mod.fmt(float("nan")) == "-"
+
+    def test_rounding(self) -> None:
+        assert mod.fmt(1.234567) == "1.234567"
+        assert mod.fmt(1.234567, digits=2) == "1.23"
+        assert mod.fmt(0.0) == "0.000000"
