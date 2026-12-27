@@ -335,3 +335,19 @@ def test_load_price_frame_naive_to_utc(tmp_path):
 def test_fmt_none_nan():
     assert fmt(float("nan")) == "-"
     assert fmt(None) == "-"
+
+
+def test_fmt_rounding():
+    assert fmt(1.23456789, 3) == "1.235"
+
+
+def test_session_splits_too_short_bdate():
+    import pandas as pd
+    idx = pd.bdate_range("2020-01-01", periods=5, tz="UTC")
+    assert session_splits(idx) == []
+
+
+def test_sha256_file_empty(tmp_path):
+    p = tmp_path / "empty.bin"
+    p.write_bytes(b"")
+    assert sha256_file(p) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
