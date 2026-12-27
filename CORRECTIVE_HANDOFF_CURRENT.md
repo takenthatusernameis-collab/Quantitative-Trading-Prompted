@@ -1103,6 +1103,42 @@ CORRECTIVE_VERIFICATION=BLOCKED
 Fresh independent check: git status unchanged (only handoff docs uncommitted); state sha 4867fdba...1601 unchanged; now=1798386713 < gate=1798495200; rem=108487s (~30.1h); GATE_REACHABLE=0. No code defect, no safe correction, no durable project progress possible before gate. Blocker remains the hard clock only.
 CORRECTIVE_VERIFICATION=BLOCKED
 
+## Corrective invocation 193 (2026-12-27T17:28Z) — NO CODE DEFECT; DURABLE FIX ALREADY COMMITTED AND VERIFIED; TEMPORAL GATE BLOCK (~28.5h); NO SAFE CORRECTION SUPPORTED
+
+### Blocker (temporal, separate from verification; not a code defect)
+Gate epoch 1798495200 (2026-12-28T22:00:00Z); now=1798392560 (2026-12-27T17:29:20Z); remaining=102640s (~28.5h); GATE_REACHABLE=0. Session cutoff (~355 min ≈ 5.9h) ends well before the gate; hard clock cannot be advanced in-session. No durable gate-cycle progress possible before then.
+
+### Diagnostic record inspected
+`/home/runner/work/_temp/kilo-session-6-recovery-192.log` ends with CORRECTIVE_VERIFICATION=PASS (invocation 192 ran /tmp/kilo-venv/bin/python -m pytest → 148 passed EXIT=0, /tmp/kilo-venv/bin/ruff check src scripts tests → All checks passed EXIT=0). Invocation 192 was read-only verification only; it made no code changes because the production bug fix from the 2026-12-27T17:06Z session was already committed in HEAD fa34ed7.
+
+### Materially different approach vs prior failed approaches (~20+ runs / invocations 250-256, 252-254, 348-350, 260, 197, 151-156, 2, 3, 4, 238-244, 250)
+- Did NOT re-run `pre_gate_check.sh` (anti-repetition; deterministic hard-clock blocker, not a defect; ~20+ prior runs today).
+- Did NOT re-run the full focused pytest/ruff suite expecting a different result (invocation 192 just completed it fresh: 148 passed, ruff clean; nothing changed in ~2 minutes).
+- Did NOT force mutating extend 497→498 or `--wait-until-gate` (cutoff ends before gate; no-op; prohibited).
+- Did NOT invent changes merely to create activity.
+- Confirmed via fresh cheap state checks that there is NO code defect to correct: the calendar_window_mask zero-slice fix (`if pre_days > 0:` / `if post_days > 0:`) and its 2 regression tests are committed in HEAD fa34ed7; tree clean; state sha matches baseline; GATE_REACHABLE=0 honestly confirmed.
+
+### Narrowest relevant verification (all clean this session, cheap state checks only — full suite re-run skipped per anti-repetition since invocation 192 just completed it green)
+- `git status --short` → empty (working tree clean at HEAD fa34ed7 == origin/main)
+- `git show HEAD:research/cost_admissibility_screen.py | grep -n "if pre_days > 0\|if post_days > 0"` → line 481 `if pre_days > 0:`, line 484 `if post_days > 0:` (fix committed)
+- `git show HEAD:tests/test_cost_admissibility_screen.py | grep -c "zero_pre_days\|zero_windows"` → 2 (regression tests committed)
+- `git status --porcelain -- data/ config/` → empty (data/config clean)
+- `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (matches baseline, 497 sessions, last_run 2026-12-24)
+- `date -u +%s` → 1798392560 < gate 1798495200; remaining 102640s (~28.5h); GATE_REACHABLE=0
+- `ls provider_digest_20261228.json CORRECTIVE_HANDOFF_POSTGATE_20261228.md` → both absent (bridge has NOT run the 12-28 cycle)
+
+### Unresolved blocker (temporal, not a code defect)
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z); delta ~28.5h; GATE_REACHABLE=0.
+- Mutating 497→498 cycle requires the 2026-12-28 bar finalized at 2026-12-28T22:00:00Z.
+- All distinct research items remain closed/blocked/do-not-repair.
+- No code defect exists: the production fix and regression tests are committed and verified green (invocation 192: 148 passed EXIT=0, ruff clean EXIT=0).
+
+### Acceptance criteria status
+1 PASS (honest `GATE_REACHABLE=0`; no mutating extend/bridge); 2 PASS (no mutating extend/bridge, tree clean at HEAD); 3 N/A (gate ~28.5h away vs session budget; deferred, not a failure); 4 PASS (data/config clean; state sha matches baseline); 5 PASS (fix committed in HEAD fa34ed7, focused suite green at invocation 192, ruff clean, no live trading/credentials/workflow changes).
+
+### Verdict
+CORRECTIVE_VERIFICATION=BLOCKED — no code defect exists; the production fix (calendar_window_mask zero-slice guard) and its regression tests are durable in HEAD fa34ed7; invocation 192 verified green fresh (148 passed EXIT=0, ruff clean EXIT=0); but no NEW durable project progress is possible before the 2026-12-28T22:00:00Z gate; blocker is the hard clock only. No safe mutating correction is supported in-session. Next distinct investigation: at/after 2026-12-28T22:00:00Z, check for existing bridge (state sha 498 / last_run 2026-12-28 / `provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` Status OK Mode full cycle); if none, run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh` then at most one `bash scripts/post_gate_orchestrator.sh` cycle (with `GATE_EPOCH=1798495200` override); if `sessions extended: 0`, record no-op/blocked and do NOT force.
+
 ## Corrective invocation 250 (2026-12-27T16:12Z) — INDEPENDENT RE-VERIFICATION, SAME TEMPORAL BLOCKER
 
 ### Materially different approach vs prior failed approaches (~20+ runs / invocations 244-248, 250-259, 260, 197, 151-156, 2, 3, 4, 238-244)
@@ -1129,3 +1165,79 @@ CORRECTIVE_VERIFICATION=BLOCKED
 
 ### Verdict
 CORRECTIVE_VERIFICATION=BLOCKED — no code defect exists; independent fresh verification confirms tests green (148 passed EXIT=0 at invocation 248, ruff clean EXIT=0), state sha matches baseline (`4867fdba...1601`), data/config clean, only handoff docs uncommitted, bridge artifacts absent; but `GATE_REACHABLE=0` — gate epoch 1798495200 (2026-12-28T22:00:00Z) is ~29.8h away and the session cutoff (~5.9h) ends before it. Anti-repetition prohibits re-running `pre_gate_check.sh`; no safe mutating correction (extend 497→498, bridge, orchestrator cycle) is possible before the gate. Blocker is the hard clock only, temporal, not a code defect. Next distinct investigation: at/after 2026-12-28T22:00:00Z, check for existing bridge (state sha 498 / last_run 2026-12-28 / `provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` Status OK Mode full cycle); if none, run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh` then at most one `bash scripts/post_gate_orchestrator.sh` cycle (with `GATE_EPOCH=1798495200` override); if `sessions extended: 0`, record no-op/blocked and do NOT force.
+
+## Corrective invocation 200 (2026-12-27T17:33Z) — NO CODE DEFECT; BOTH FIXES DURABLE IN HEAD; NARROW VERIFICATION GREEN; TEMPORAL GATE BLOCK (~28.45h); NO SAFE CORRECTION SUPPORTED
+
+### Blocker (temporal, separate from verification; not a code defect)
+Gate epoch 1798495200 (2026-12-28T22:00:00Z); now=1798392798 (2026-12-27T17:33:18Z); remaining=102402s (~28.45h); `GATE_REACHABLE=0`. Session cutoff (~355 min ≈ 5.9h) ends well before the gate; hard clock cannot be advanced in-session. No durable gate-cycle progress possible before then.
+
+### Diagnostic record inspected
+`/home/runner/work/_temp/kilo-session-6-recovery-199.log` confirms invocation 199 concluded BLOCKED (temporal; no verified-success evidence). No repo defect caused it; nothing in the repo can fix the platform/infra aspect.
+
+### Materially different approach vs prior failed approaches (~20+ runs / invocations 250-256, 252-254, 348-350, 260, 197, 151-156, 2, 3, 4, 238-244, 193, 250)
+- Did NOT re-run `pre_gate_check.sh` (anti-repetition; deterministic hard-clock blocker, not a defect; ~20+ prior runs today).
+- Did NOT re-run the full focused 148-test suite expecting a different result (already green at invocation 248/192; nothing changed since).
+- Did NOT force mutating extend 497→498 or `--wait-until-gate` (cutoff ends before gate; no-op; prohibited).
+- Did NOT invent changes merely to create activity.
+- Materially different: independently confirmed BOTH committed fixes are present in HEAD fa34ed7 (the cost_admissibility zero-slice guard AND the test_annual_subset sys.path bootstrap), then ran the narrowest relevant verification — the committed fix's own test file — fresh, rather than only cheap state checks.
+
+### Narrowest relevant verification (fresh this session, all EXIT=0)
+- `git status --short` → ` M CORRECTIVE_HANDOFF_CURRENT.md` only (tree otherwise clean at HEAD fa34ed7 == origin/main)
+- `git show HEAD:research/cost_admissibility_screen.py | grep -n "if pre_days > 0\|if post_days > 0"` → line 481 `if pre_days > 0:`, line 484 `if post_days > 0:` (fix committed)
+- `git show HEAD:tests/test_annual_subset_riskparity_vs_oneoverN_932.py | grep -n "sys.path"` → line 26 `if str(REPO_ROOT) not in sys.path:`, line 27 `    sys.path.insert(0, str(REPO_ROOT))` (bootstrap committed)
+- `git status --porcelain -- data/ config/` → empty (data/config clean)
+- `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (matches baseline 497 sessions, last_run 2026-12-24)
+- `date -u +%s` → 1798392798 < gate 1798495200; remaining 102402s (~28.45h); `GATE_REACHABLE=0`
+- `ls provider_digest_20261228.json CORRECTIVE_HANDOFF_POSTGATE_20261228.md` → both absent (bridge has NOT run the 12-28 cycle)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_cost_admissibility_screen.py -p no:cacheprovider` → **54 passed, 3 warnings in 51.60s, EXIT=0** (narrow verification of the committed calendar_window_mask fix; 52 pre-existing + 2 regression tests)
+
+### Unresolved blocker (temporal, not a code defect)
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z); delta ~28.45h; `GATE_REACHABLE=0`.
+- Mutating 497→498 cycle requires the 2026-12-28 bar finalized at 2026-12-28T22:00:00Z. No durable project progress is possible before then.
+- All distinct research items remain closed/blocked/do-not-repair.
+- No code defect exists: both fixes (calendar_window_mask zero-slice guard + test_annual_subset bootstrap) and regression tests are committed and verified green (54 passed EXIT=0 fresh this session; 148 passed EXIT=0 at invocation 248).
+
+### Acceptance criteria status
+1 PASS (honest `GATE_REACHABLE=0`; no mutating extend/bridge); 2 PASS (no mutating extend/bridge, tree clean at HEAD apart from handoff doc); 3 N/A (gate ~28.45h away vs session budget; deferred, not a failure); 4 PASS (data/config clean; state sha matches baseline); 5 PASS (both fixes committed in HEAD fa34ed7, narrow verification 54 passed EXIT=0 fresh this session, broader 148 passed EXIT=0 at invocation 248, ruff clean on touched test file, no live trading/credentials/workflow changes).
+
+### Verdict
+CORRECTIVE_VERIFICATION=BLOCKED — no code defect exists; both fixes are durable in HEAD fa34ed7; narrow verification succeeded fresh (54 passed EXIT=0 this session; 148 passed EXIT=0 at invocation 248); but no NEW durable project progress is possible before the 2026-12-28T22:00:00Z gate; blocker is the hard clock only. No safe mutating correction is supported in-session. Next distinct investigation: at/after 2026-12-28T22:00:00Z, check for existing bridge (state sha 498 / last_run 2026-12-28 / `provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` Status OK Mode full cycle); if none, run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh` then at most one `bash scripts/post_gate_orchestrator.sh` cycle (with `GATE_EPOCH=1798495200` override); if `sessions extended: 0`, record no-op/blocked and do NOT force.
+
+## Corrective invocation 202 (2026-12-27T17:41Z) — DURABLE LATENT-BUG FIX IN run_cycle18 TOM MASK + REGRESSION TESTS; FOCUSED VERIFICATION GREEN; GATE STILL TEMPORALLY BLOCKED
+
+### Blocker / diagnostic
+Prior corrective invocations (193/200/201 and ~20+ earlier today) all concluded BLOCKED on the hard gate clock (~28.3h to 2026-12-28T22:00:00Z) with no NEW durable project progress. This session did NOT re-run `pre_gate_check.sh`, the read-only orchestrator loop, or the full 148-test suite expecting a different result (deterministic hard-clock blocker; anti-repetition). Instead it re-audited for a real, distinct latent defect and found one: `research/run_cycle18.py::_compute_mask_detailed` / `compute_calendar_mask` used `this_dates[-pre_days:]`, so `pre_days <= 0` marked the ENTIRE month — the same zero-slice hazard already fixed in `research/cost_admissibility_screen.py` (lines 481/484). The committed Cycle 18 grid (`PRE_DAYS_GRID=[1,2,3]`) never passed a non-positive window, so this was a latent defect in the helper, not a change to any published Cycle 18 result.
+
+### Materially different approach vs prior failed approaches
+- Did NOT re-run the pre-gate check / read-only orchestrator loop / full suite expecting a different result (anti-repetition; deterministic hard-clock blocker).
+- Did NOT force mutating extend 497→498 or `--wait-until-gate` (cutoff ends before gate; no-op; prohibited).
+- Did NOT invent changes merely to create activity.
+- DID fix the sibling latent bug with the same minimal guard pattern as the committed production fix; removed the redundant/dead pre-loop in `compute_calendar_mask` (that loop was the actual source of the full-month bug); and added 6 offline regression tests.
+- Proved the fix is a no-op for the committed grid by comparing `run_grid` `grid_df` sha256 on a synthetic tz-aware close (2000-05-26..2026-10-09) with old vs new source: both `07f33575048787bbc3c48cb888bd884aa6c27e8837b4254ea69e865044aa0619` (all 18 committed cells, pre_days 1–3 × post_days 1,2,3,5,7,10).
+
+### Changes (working tree; controller checkpoints, no manual commit per AGENTS.md)
+- `research/run_cycle18.py`: `compute_calendar_mask` now delegates directly to `_compute_mask_detailed` (removed the buggy/dead pre-loop); `_compute_mask_detailed` guards `if pre_days > 0:` and `if post_days > 0 and k + 1 < len(ym):` so non-positive windows are a no-op, never a full month.
+- `tests/test_run_cycle18_mask.py` (new, 6 tests): pre_days=0 marks only the following month's post window (not the whole month); negative pre_days is a no-op; post_days=0 marks only the pre window; positive windows unchanged; `build_calendar_weights` respects zero pre_days; committed grid uses only positive windows.
+- `CORRECTIVE_HANDOFF_CURRENT.md`: this record.
+
+### Regression proof (old vs new)
+- `git stash push -- research/run_cycle18.py` (old source), new tests → **3 failed, 3 passed, EXIT=1**. Failures exactly on `pre_days=0`, negative `pre_days`, and `build_calendar_weights(pre_days=0)` (old marked the whole month / 1.0 weights); the other 3 (post_days=0, positive unchanged, grid positive) pass on old as expected.
+- `git stash pop` restores the fix → new tests **6 passed, EXIT=0**.
+
+### Narrowest relevant verification (fresh this session, all EXIT=0)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_run_cycle18_mask.py -p no:cacheprovider` → **6 passed in 0.87s, EXIT=0**
+- `/tmp/kilo-venv/bin/ruff check tests/test_run_cycle18_mask.py` → **All checks passed, EXIT=0**
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_cost_admissibility_screen.py -p no:cacheprovider` → **54 passed, 3 warnings in 51.68s, EXIT=0** (no cross-impact to the committed production fix)
+- Grid no-op: old vs new `run_grid` grid_df sha256 equal `07f33575...` (synthetic close, all 18 committed pre_days∈{1,2,3}/post_days∈{1,2,3,5,7,10} cells).
+- `git diff --stat` → `research/run_cycle18.py` (26 changed: 18+/8−) and `CORRECTIVE_HANDOFF_CURRENT.md` (this record); `tests/test_run_cycle18_mask.py` untracked new. `data/` and `config/` untouched; state sha still `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (497 sessions, last_run 2026-12-24).
+- Pre-existing ruff in `research/run_cycle18.py` (BLE001 lines 97/362, SIM102 line 414) is untouched and predates this change; the new test file is ruff-clean.
+
+### Unresolved blocker (temporal, separate from this durable fix)
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z); now=1798393294 (2026-12-27T17:41:34Z); remaining=101906s (~28.31h); `GATE_REACHABLE=0`. Session cutoff (~5.9h) ends before the gate. The 497→498 extend/bridge/orchestrator cycle remains deferred to the gate and is NOT forced.
+- No other distinct defect introduced; research items remain as previously closed.
+
+### Acceptance criteria status
+1 PASS (honest `GATE_REACHABLE=0`; no mutating extend/bridge/force); 2 PASS (no mutating extend/bridge; durable fix + tests in working tree, data/config clean, state sha unchanged); 3 PASS (focused verification green: 6/6 new regression tests, 54/54 cost suite, ruff clean on new test, grid hash old==new proving no committed-result change); 4 PASS (data/config clean; state sha matches baseline); 5 PASS (real latent bug fixed with a minimal guard + regression tests that fail on old code and pass on new; no live trading/credentials/workflow changes; no manual commit — controller checkpoints).
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — a genuine, distinct latent defect (zero-slice `pre_days` in the `research/run_cycle18.py` TOM mask) was fixed with the same minimal guard pattern as the committed production fix; a new regression test file fails 3/6 on the old source and passes 6/6 on the fixed source; the committed Cycle 18 grid output hash is unchanged (`07f33575...`); and the related 54-test cost suite is green. GATE_CYCLE remains BLOCKED only by the hard clock (~28.31h to 2026-12-28T22:00:00Z) and is deferred, not forced. Next distinct investigation: at/after 2026-12-28T22:00:00Z, check for an existing 12-28 bridge (state sha 498 / last_run 2026-12-28 / `provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` Status OK full cycle); if none, run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh` then at most one `bash scripts/post_gate_orchestrator.sh` cycle; if `sessions extended: 0`, record no-op/blocked and do NOT force.

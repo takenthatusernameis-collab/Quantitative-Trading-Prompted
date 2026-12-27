@@ -119,19 +119,8 @@ def compute_calendar_mask(close: pd.DataFrame, pre_days: int, post_days: int) ->
     For each month, mark the last pre_days trading days of that month and
     the first post_days trading days of the following month. No shift applied.
     """
-    idx = pd.DatetimeIndex(close.index).tz_localize(None)
-    mask = pd.Series(False, index=close.index)
-    # group by month
-    for _, grp in idx.to_series().groupby([idx.year, idx.month]):
-        dates = grp.index  # positions in close.index
-        if len(dates) == 0:
-            continue
-        # last pre_days
-        for d in dates[-pre_days:]:
-            mask.at[d] = True
-        # first post_days of next month
-        # find next month group dates
-    # better: iterate months properly
+    # Delegate to the detailed implementation so the public wrapper cannot
+    # reintroduce the zero/negative pre_days slicing hazard.
     return _compute_mask_detailed(close, pre_days, post_days)
 
 
@@ -153,12 +142,13 @@ def _compute_mask_detailed(close: pd.DataFrame, pre_days: int, post_days: int) -
         this_dates = idx[this_month_mask]
         if len(this_dates) == 0:
             continue
-        # mark last pre_days
-        for d in this_dates[-pre_days:]:
-            if d in mask.index:
-                mask.loc[d] = True
+        # mark last pre_days (non-positive windows are a no-op, never a full month)
+        if pre_days > 0:
+            for d in this_dates[-pre_days:]:
+                if d in mask.index:
+                    mask.loc[d] = True
         # next month
-        if k + 1 < len(ym):
+        if post_days > 0 and k + 1 < len(ym):
             ny, nm = ym[k+1]
             next_mask = (idx.year == ny) & (idx.month == nm)
             next_dates = idx[next_mask]
