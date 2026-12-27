@@ -137,6 +137,61 @@ def test_gross_and_turnover_matches_the_repository_path_returns() -> None:
 
 
 # ======================================================================
+# Turn-of-month window mask (calendar signal, Cycle 882)
+# ======================================================================
+
+def _bucket_by_month(idx: pd.DatetimeIndex) -> list[list[pd.Timestamp]]:
+    buckets: dict[tuple[int, int], list[pd.Timestamp]] = {}
+    for ts in idx:
+        buckets.setdefault((ts.year, ts.month), []).append(ts)
+    return [sorted(days) for days in buckets.values()]
+
+
+def test_calendar_window_mask_empty_index_is_all_false():
+    idx = pd.DatetimeIndex([], tz="UTC")
+    mask = screen.calendar_window_mask(idx, 3, 2)
+    assert len(mask) == 0
+    assert mask.dtype == bool
+    assert not mask.any()
+
+
+def test_calendar_window_mask_end_of_month_is_a_suffix():
+    """With post_days=0 only end-of-month windows are set; within each month
+    they must be exactly the last `pre_days` trading days."""
+    idx = pd.bdate_range("2026-01-05", "2026-04-10", tz="UTC")
+    mask = screen.calendar_window_mask(idx, pre_days=2, post_days=0)
+    for days in _bucket_by_month(idx):
+        days = sorted(days)
+        n = min(2, len(days))
+        if n:
+            assert mask.loc[days[-n:]].all(), days
+        if n < len(days):
+            assert not mask.loc[days[:-n]].any(), days
+
+
+def test_calendar_window_mask_combined_is_union_without_extras():
+    """End-of-month (flagged by the month itself) and start-of-month (flagged
+    by the previous month) windows union; nothing else is True."""
+    idx = pd.bdate_range("2026-01-05", "2026-04-10", tz="UTC")
+    mask = screen.calendar_window_mask(idx, 2, 2)
+    months = _bucket_by_month(idx)
+    for i, days in enumerate(months):
+        days = sorted(days)
+        allowed = set(days[-2:])
+        if i > 0:
+            allowed |= set(days[:2])
+        true_days = {d for d in days if bool(mask.loc[d])}
+        assert true_days == allowed, (days, true_days, allowed)
+
+
+def test_calendar_window_mask_is_deterministic():
+    idx = pd.bdate_range("2026-01-05", "2026-06-30", tz="UTC")
+    assert screen.calendar_window_mask(idx, 3, 2).equals(
+        screen.calendar_window_mask(idx, 3, 2)
+    )
+
+
+# ======================================================================
 # The mechanical guard (Cycle 880 erratum)
 # ======================================================================
 def test_guard_accepts_a_consistent_cost_drag() -> None:
