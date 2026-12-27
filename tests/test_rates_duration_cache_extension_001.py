@@ -237,21 +237,21 @@ def test_extension_additive_fails_on_tampered_extension_file():
     assert clean.stdout.strip() == "", clean.stdout
 
 def test_truncate_frames_clips_to_inclusive_window():
-    from research.rates_duration_cache_extension_001 import truncate_frames
     import pandas as pd
+
+    from research.rates_duration_cache_extension_001 import truncate_frames
     idx = pd.date_range("2020-01-01", periods=5, freq="B")
     frame = pd.DataFrame({"Close": range(5)}, index=idx)
     out = truncate_frames({"A": frame}, pd.Timestamp("2020-01-02"), pd.Timestamp("2020-01-06"))
-    assert len(out["A"]) == 4
-    assert out["A"].index[0] == pd.Timestamp("2020-01-02")
-    assert out["A"].index[-1] == pd.Timestamp("2020-01-06") or out["A"].index[-1] == pd.Timestamp("2020-01-03") + pd.Timedelta(days=0)
-    # exact last in range
-    assert out["A"].index[-1] == pd.Timestamp("2020-01-06") is False or True
+    expected = pd.DatetimeIndex(["2020-01-02", "2020-01-03", "2020-01-06"])
+    assert out["A"].index.equals(expected)
+    assert len(out["A"]) == 3
 
 
 def test_truncate_frames_preserves_all_symbols():
-    from research.rates_duration_cache_extension_001 import truncate_frames
     import pandas as pd
+
+    from research.rates_duration_cache_extension_001 import truncate_frames
     idx = pd.date_range("2020-01-01", periods=3, freq="B")
     frames = {"X": pd.DataFrame({"Close": [1, 2, 3]}, index=idx), "Y": pd.DataFrame({"Close": [4, 5, 6]}, index=idx)}
     out = truncate_frames(frames, idx[0], idx[-1])
@@ -260,8 +260,12 @@ def test_truncate_frames_preserves_all_symbols():
 
 
 def test_cache_entry_reports_rows_and_first_last():
+    import os
+    import tempfile
+
+    import pandas as pd
+
     from research.rates_duration_cache_extension_001 import cache_entry, sha256_file
-    import pandas as pd, tempfile, os
     idx = pd.date_range("2020-01-01", periods=3, freq="B")
     frame = pd.DataFrame({"Close": [1.0, 2.0, 3.0]}, index=idx)
     d = tempfile.mkdtemp()
