@@ -612,3 +612,37 @@ RATES_DURATION_INTEGRITY=PASS. GATE_CYCLE=BLOCKED by the hard clock only; no PAS
 2. If none: confirm fail-closed no-op fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=<current sha> bash scripts/pre_gate_check.sh`; then at most ONE background full `bash scripts/post_gate_orchestrator.sh` cycle (or one `--wait-until-gate` bridge). Do not force a no-op; if `sessions extended: 0`, record no-op/blocked and stop.
 3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
 4. Do not modify committed cache/config; do not re-run upstream fetch; no live trading/credentials/workflow changes; no manual commit. Do not re-open resolved blockers.
+
+---
+
+## 2026-12-27T00:52Z session — FRESH FOCUSED VERIFICATION (pytest/ruff/drift); GATE STILL TEMPORALLY BLOCKED (~45.2h); NO DURABLE CODE/STATE CHANGE
+
+### What changed
+No code/data/config/test/state change. HEAD `7049d938ea82033643ffee479fb2586a7d0d9ff9` == `origin/main`; tree clean before and after; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24); `data/raw`/`config/` clean. No `provider_digest_20261228.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261228.md`, no bridge/orchestrator process. `/tmp/kilo-venv` absent; system pytest 9.2.0 + ruff 0.17.8 used instead. This materially differs from the 00:43Z safety-net entry (git-status-only) AND from the ~20+ pre_gate_check.sh runs now forbidden by anti-repetition: the actual focused verification (pytest/ruff/drift) was run fresh.
+
+### Verification (fresh, all EXIT=0)
+- `python3 -m pytest tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py -q` → **148 passed, 1 warning in 73.43s**, PYTEST_EXIT=0
+- `python3 -m ruff check src scripts tests` → **All checks passed!**, RUFF_EXIT=0
+- `python3 research/drift_invariant_check.py` → `SUMMARY sessions=497 regime_transitions=10 high_turnover_sessions=10 threshold=0.5`, DRIFT_EXIT=0
+- `git status --porcelain` → empty after all verification (no test-induced modifications); `git status --porcelain -- data/ config/` empty
+
+### Gate clock
+now=1798332524 (2026-12-27T00:48:44Z); gate epoch 1798495200 (2026-12-28T22:00:00Z); delta=162676s (~45.2h) future; `GATE_REACHABLE=0`. Mutating 497→498 cycle (last_run 2026-12-28) requires the gate, beyond this session's 355-minute cutoff and the weekend. Hard clock cannot be advanced in-session; no safe mutating correction is supported (pre-gate contract STOPs; extend without finalized bar is a verified no-op — do NOT force).
+
+### Correction
+None. No code defect exists at HEAD `7049d93` (tree clean before; all prior fixes committed and verified). No `--force`, no bridge, no mutating extend, no manual commit, no `data/raw` change. No change invented merely to create activity.
+
+### Durability
+This session made no source/state/config/gate/cost/universe/workflow change. Durable evidence: this task block + the addendum in `CORRECTIVE_HANDOFF_CURRENT.md` (uncommitted; controller checkpoint commits). Working tree clean.
+
+### Acceptance criteria status
+1 PASS (honest `GATE_REACHABLE=0`; no mutating extend/bridge); 2 PASS (no mutating extend/bridge, weekend no-op not forced, tree clean); 3 N/A this session (gate ~45.2h away vs session budget; deferred, not a failure); 4 PASS (data/config clean; state sha matches baseline); 5 PASS (focused pytest 148 green, ruff clean, drift PASS, no live trading/credentials/workflow changes).
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh (148 passed in 73.43s, ruff clean, drift PASS, tree clean after, state sha unchanged). No code defect to correct; durable gate-cycle progress (497→498) remains blocked only by the hard clock gate (~45.2h to 2026-12-28T22:00:00Z), not by any verification or code defect.
+
+### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green, run `GATE_EPOCH=1798495200 STATE_SHA256=<current sha> bash scripts/pre_gate_check.sh`, then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle (or one `--wait-until-gate` bridge). Do not force a no-op; if `sessions extended: 0`, record no-op/blocked and stop.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers (rates_duration_001 Rejected 6312303; commodityrel_001 correction closed; data_cost_inventory 001/002 commit 50289ca; liquidity_001 DSR correction e6e2b27; run_mom121 regression fix committed; handoff-hygiene archive fix; data_cost_inventory 2014 correction 9f85a32).
