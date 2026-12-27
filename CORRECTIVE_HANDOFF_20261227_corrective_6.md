@@ -140,3 +140,19 @@ EXIT=0
 **Unchanged**: tree clean at HEAD `200b9af` == `origin/main`; state sha `4867fdba…` unchanged (497 sessions, last_run 2026-12-24); no code/data/config/state changes; no manual commit (controller checkpoints). Kilo infra/session-DB `EffectDrizzleQueryError` is outside the repo.
 
 **Verdict**: CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded (148 passed, ruff clean, pre_gate_check.sh GATE_REACHABLE=0 EXIT=0). The post-gate mutating cycle remains temporally blocked by the hard clock (gate 2026-12-28T22:00:00Z, ~38.4h away, session cutoff ~5.9h), not by any code defect.
+---
+### Addendum — corrective invocation 4 (2026-12-27T07:50Z): supervisor reviews 0006/0007 dispositioned verified
+
+**Verification commands and outputs:**
+```
+/tmp/kilo-venv/bin/pytest -q tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py
+148 passed in 114.76s EXIT=0
+/tmp/kilo-venv/bin/ruff check scripts tests
+All checks passed! EXIT=0
+git status --porcelain -> empty; HEAD 01d9ab5 == origin/main (adds corrective_6.md only)
+sha256sum data/processed/paper_trading_state.yaml -> 4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601
+gate: epoch 1798495200 (2026-12-28T22:00:00Z); now 1798357491 (2026-12-27T07:44:51Z); remaining ~38.25h; GATE_REACHABLE=0
+ls provider_digest_20261228.json CORRECTIVE_HANDOFF_POSTGATE_20261228.md -> both absent; no bridge/orchestrator process
+```
+**Disposition:** recommendation `52043093785-attempt-1-review-0006-1ee12d9568a4` verified (commit `01d9ab5` present, tree clean); recommendation `52043093785-attempt-1-review-0007-dc7e8a76ecb3` verified (pytest 148 passed EXIT=0, ruff clean, git clean after run).
+**Unchanged:** tree clean at HEAD `01d9ab5`; no code/data/config/state changes (commit `01d9ab5` is docs-only handoff); Kilo infra/session-DB `EffectDrizzleQueryError` outside repo.
