@@ -45,6 +45,7 @@ from research.equity_volatility_data_gate_001 import (
     GateError,
     evaluate,
     fingerprint,
+    fmt,
     load_price_frame,
     measure_symbol,
     panel_measurement,
@@ -295,3 +296,42 @@ def test_panel_measurement_basic():
     out = panel_measurement(frames)
     assert "common_inception" in out
     assert out["symbols"] == ("A",)
+
+
+def test_sha256_file_empty_and_known_vector(tmp_path):
+    p = tmp_path / "empty.bin"
+    p.write_bytes(b"")
+    assert sha256_file(p) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    p2 = tmp_path / "abc.bin"
+    p2.write_bytes(b"abc")
+    assert sha256_file(p2) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+
+
+def test_fingerprint_missing_root(tmp_path, monkeypatch):
+    import research.equity_volatility_data_gate_001 as m
+    monkeypatch.setattr(m, "REPO_ROOT", tmp_path)
+    assert fingerprint(tmp_path / "nope") == {}
+
+
+def test_load_price_frame_missing_close(tmp_path):
+    import pandas as pd
+    p = tmp_path / "x.parquet"
+    pd.DataFrame({"Open": [1.0, 2.0]}).to_parquet(p)
+    with pytest.raises(GateError):
+        load_price_frame(p)
+
+
+def test_load_price_frame_naive_to_utc(tmp_path):
+    import pandas as pd
+    idx = pd.to_datetime(["2020-01-01", "2020-01-02"])
+    df = pd.DataFrame({"Close": [1.0, 2.0]}, index=idx)
+    p = tmp_path / "x.parquet"
+    df.to_parquet(p)
+    out = load_price_frame(p)
+    assert str(out.index.tz) == "UTC"
+    assert out.index.is_monotonic_increasing
+
+
+def test_fmt_none_nan():
+    assert fmt(float("nan")) == "-"
+    assert fmt(None) == "-"

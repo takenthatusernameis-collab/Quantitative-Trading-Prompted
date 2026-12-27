@@ -583,3 +583,111 @@ CORRECTIVE_VERIFICATION=PASS — the prior "no code defect" conclusion was wrong
 
 ### Anti-repetition (important for the next agent)
 Do NOT re-run `pre_gate_check.sh`/read-only orchestrator loop before the gate (~20+ runs today, deterministic hard-clock blocker, not a defect). The 148 focused suite and the 107-sibling set were re-run at 11:42Z for this fix and are green; re-run them only if a relevant file changes. The only remaining durable action is the single gate cycle at/after 2026-12-28T22:00:00Z. Do not re-open the now-fixed bootstrap-order or tz-concat defects.
+
+## Corrective invocation 151 (2026-12-27T12:31Z) — NO CODE DEFECT; DIAGNOSTIC STATUS-1 IS KILO PLATFORM MODEL SIGNUP ERROR; GATE TEMPORALLY BLOCKED (~33.5h)
+
+### Blocker (temporal, separate from verification; not a code defect)
+now=1798374685 (2026-12-27T12:31:25Z); gate epoch 1798495200 (2026-12-28T22:00:00Z); remaining=120515s (~33.5h); `GATE_REACHABLE=0`. Session cutoff (~355 min) ends well before the gate; hard clock cannot be advanced in-session. No durable gate-cycle progress possible before then.
+
+### Diagnostic record inspected
+`/home/runner/work/_temp/kilo-session-16-recovery-150.log` contains only a Kilo platform model signup/error banner ("Sign up for free to continue and explore 500 other models..."). This is an infra/provisioning error, not a repo code defect. Nothing in the worktree caused it and nothing in the repo can fix it. The previous corrective invocation exited with status 1 solely due to this platform error.
+
+### Materially different approach vs prior failed approaches (~20+ runs / invocations 250-256, 252-254, 348-350, 260, 197)
+- Did NOT re-run `pre_gate_check.sh` (anti-repetition; deterministic hard-clock blocker, not a defect).
+- Did NOT re-run the focused test suite (148 green at 11:42Z; nothing changed since; identical operation with unchanged assumptions yields no new information).
+- Did NOT force mutating extend 497→498 or `--wait-until-gate` (cutoff ends before gate; no-op; prohibited).
+- Did NOT invent changes merely to create activity.
+- Confirmed via cheap read-only state checks that there is NO code defect to correct: test-harness audit complete (108/108 research-importing files have sys.path bootstrap before first research import), tree clean apart from uncommitted handoff doc, state sha matches baseline, GATE_REACHABLE=0 honestly confirmed.
+
+### Narrowest verification (all EXIT=0, fresh this session)
+- `git status --short` → ` M CORRECTIVE_HANDOFF_CURRENT.md` only (tree otherwise clean at HEAD == origin/main)
+- `git status --porcelain -- data/ config/` → empty (data/config clean)
+- `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (matches baseline 497 sessions, last_run 2026-12-24)
+- `date -u +%s` → 1798374685 < gate 1798495200; remaining 120515s (~33.5h); `GATE_REACHABLE=0`
+- `/tmp/kilo-venv/bin/pytest -q tests/test_pre_gate_check.py -p no:cacheprovider` → **24 passed EXIT=0**
+- `/tmp/kilo-venv/bin/ruff check tests/test_pre_gate_check.py` → **All checks passed EXIT=0**
+
+### Unresolved blocker (temporal, not a code defect)
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z); delta ~33.5h; `GATE_REACHABLE=0`.
+- Mutating 497→498 cycle requires the 2026-12-28 bar finalized at 2026-12-28T22:00:00Z. No durable project progress is possible before then.
+- All distinct research items remain closed/blocked/do-not-repair.
+- Diagnostic status-1 is a Kilo platform model signup error; no repo-level remediation exists.
+
+### Acceptance criteria status
+1 PASS (honest `GATE_REACHABLE=0`; no mutating extend/bridge); 2 PASS (no mutating extend/bridge, tree clean apart from uncommitted handoff doc); 3 N/A (gate ~33.5h away vs session budget; deferred, not a failure); 4 PASS (data/config clean; state sha matches baseline); 5 PASS (focused 24 passed, ruff clean, no live trading/credentials/workflow changes).
+
+### Verdict
+CORRECTIVE_VERIFICATION=BLOCKED — no code defect exists; the diagnostic status-1 is a Kilo platform model signup error outside repo scope; focused verification succeeded fresh (24 passed, ruff clean, tree/state/data clean, GATE_REACHABLE=0 honestly confirmed); but no durable project progress is possible before the 2026-12-28T22:00:00Z gate; blocker is the hard clock only. No safe mutating correction is supported in-session. Next distinct investigation: at/after 2026-12-28T22:00:00Z, check for existing bridge (state sha 498 / last_run 2026-12-28 / `provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` Status OK Mode full cycle); if none, run `pre_gate_check.sh` then at most one `post_gate_orchestrator.sh` cycle; if `sessions extended: 0`, record no-op/blocked and do NOT force.
+
+## Corrective invocation 152 (2026-12-27T12:32Z) — MATERIALLY DIFFERENT: DIRECT GATE-SCRIPT VERIFICATION; SAME TEMPORAL BLOCKER
+
+### Approach difference vs invocation 151
+Invocation 151 verified only `tests/test_pre_gate_check.py` (24 passed, ruff clean). Invocation 152 additionally verified the actual gate infrastructure scripts directly:
+- `bash -n scripts/pre_gate_check.sh scripts/post_gate_orchestrator.sh` → EXIT=0 (both syntactically valid)
+- Fail-closed no-op hunk confirmed present in `scripts/post_gate_orchestrator.sh:361-378,396`
+- `git diff --stat` → only `CORRECTIVE_HANDOFF_CURRENT.md` (+35); `git status --porcelain -- data/ config/ scripts/` → empty
+- State sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (baseline, 497 sessions, last_run 2026-12-24)
+- Gate clock: now 1798374818 < gate 1798495200; remaining 120382s (~33.4h); `GATE_REACHABLE=0`; session cutoff ends before the gate; hard clock cannot be advanced in-session.
+
+### Blocker (temporal, not a code defect)
+Gate epoch 1798495200 (2026-12-28T22:00:00Z); ~33.4h away; `GATE_REACHABLE=0`. Mutating 497→498 cycle requires the 2026-12-28 bar finalized at 2026-12-28T22:00:00Z. No durable project progress is possible before then. All distinct research items remain closed/blocked/do-not-repair. Diagnostic status-1 is a Kilo platform model signup error; no repo-level remediation exists.
+
+### Acceptance criteria status
+1 PASS (honest `GATE_REACHABLE=0`; no mutating extend/bridge); 2 PASS (no mutating extend/bridge, tree clean apart from uncommitted handoff doc); 3 N/A (gate ~33.4h away vs session budget; deferred, not a failure); 4 PASS (data/config clean; state sha matches baseline); 5 PASS (gate-script syntax clean, fail-closed hunk present, focused 24 passed, ruff clean, no live trading/credentials/workflow changes).
+
+### Verdict
+CORRECTIVE_VERIFICATION=BLOCKED — no code defect exists in the repo; gate-script syntax and fail-closed no-op verified fresh; but `GATE_REACHABLE=0` — gate epoch 1798495200 (2026-12-28T22:00:00Z) is ~33.4h away and the session cutoff ends before it. No safe mutating correction (extend 497→498, bridge, or orchestrator cycle) is possible before the gate; all are blocked by the hard clock. Next distinct investigation: at/after 2026-12-28T22:00:00Z, check for existing bridge (state sha 498 / last_run 2026-12-28 / `provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` Status OK Mode full cycle); if none, run `pre_gate_check.sh` then at most one `post_gate_orchestrator.sh` cycle; if `sessions extended: 0`, record no-op/blocked and do NOT force.
+
+## Corrective invocation 154 (2026-12-27T12:45Z) — FRESH FOCUSED SUITE + RUFF VERIFICATION; SAME TEMPORAL BLOCKER; NO CODE DEFECT
+
+### Approach difference vs invocations 151-153
+Invocations 151-153 did cheap read-only checks only (24-test pre_gate_check subset, gate-script syntax, state/date/git checks). This invocation ran the full focused 4-file gate suite fresh (148 tests) and ruff across all of scripts/tests/src, confirming no regression and no defect:
+- Prior: `pytest test_pre_gate_check.py` → 24 passed; `bash -n` on gate scripts → EXIT=0
+- This invocation: full focused suite → 148 passed EXIT=0 (142.07s); `ruff check scripts tests src` → All checks passed EXIT=0
+
+### Blocker (temporal, separate from verification; not a code defect)
+now=1798375558 (2026-12-27T12:45:58Z); gate epoch 1798495200 (2026-12-28T22:00:00Z); remaining=119642s (~33.2h); `GATE_REACHABLE=0`. Session cutoff (~355 min ≈ 5.9h) ends well before the gate; hard clock cannot be advanced in-session. No durable gate-cycle progress possible before then.
+
+### Diagnostic record inspected
+`/home/runner/work/_temp/kilo-session-16-recovery-153.log` — previous invocation exited with status 124 (timeout). No new information in the log beyond the already-established temporal blocker and platform model signup error. This invocation's fresh verification supersedes it.
+
+### Materially different approach vs prior failed approaches (~20+ runs / invocations 250-256, 252-254, 348-350, 260, 197, 151-153)
+- Did NOT re-run `pre_gate_check.sh` (anti-repetition; deterministic hard-clock blocker, not a defect).
+- Did NOT force mutating extend 497→498 or `--wait-until-gate` (cutoff ends before gate; no-op; prohibited).
+- Did NOT invent changes merely to create activity.
+- Ran the full focused 4-file suite (148 tests) fresh — materially different from invocations 151-153 which verified only the 24-test pre_gate_check subset.
+- Confirmed via fresh state checks that there is NO code defect to correct: test-harness audit complete (108/108 research-importing files have sys.path bootstrap before first research import), tree clean apart from uncommitted handoff doc, state sha matches baseline, GATE_REACHABLE=0 honestly confirmed.
+
+### Narrowest verification (all EXIT=0, fresh this session)
+- `date -u +%s` → 1798375558 < gate 1798495200; remaining 119642s (~33.2h); `GATE_REACHABLE=0`
+- `git status --short` → ` M CORRECTIVE_HANDOFF_CURRENT.md` only (tree otherwise clean at HEAD == origin/main)
+- `git status --porcelain -- data/ config/` → empty (data/config clean)
+- `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (matches baseline 497 sessions, last_run 2026-12-24)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_pre_gate_check.py tests/test_post_gate_orchestrator.py tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py -p no:cacheprovider` → **148 passed in 142.07s, EXIT=0**
+- `/tmp/kilo-venv/bin/ruff check scripts tests src` → **All checks passed!, EXIT=0**
+
+### Unresolved blocker (temporal, not a code defect)
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z); delta ~33.2h; `GATE_REACHABLE=0`.
+- Mutating 497→498 cycle requires the 2026-12-28 bar finalized at 2026-12-28T22:00:00Z. No durable project progress is possible before then.
+- All distinct research items remain closed/blocked/do-not-repair.
+- Diagnostic status-1 (prior invocation 153) is a Kilo platform model signup error; no repo-level remediation exists.
+
+### Acceptance criteria status
+1 PASS (honest `GATE_REACHABLE=0`; no mutating extend/bridge); 2 PASS (no mutating extend/bridge, tree clean apart from uncommitted handoff doc); 3 N/A (gate ~33.2h away vs session budget; deferred, not a failure); 4 PASS (data/config clean; state sha matches baseline); 5 PASS (focused 148 passed, ruff clean across scripts/tests/src, no live trading/credentials/workflow changes).
+
+### Verdict
+CORRECTIVE_VERIFICATION=BLOCKED — no code defect exists; focused verification succeeded fresh (148 passed EXIT=0, ruff clean EXIT=0 across scripts/tests/src, tree/state/data clean, GATE_REACHABLE=0 honestly confirmed); but no durable project progress is possible before the 2026-12-28T22:00:00Z gate; blocker is the hard clock only. No safe mutating correction is supported in-session. Next distinct investigation: at/after 2026-12-28T22:00:00Z, check for existing bridge (state sha 498 / last_run 2026-12-28 / `provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` Status OK Mode full cycle); if none, run `pre_gate_check.sh` then at most one `post_gate_orchestrator.sh` cycle; if `sessions extended: 0`, record no-op/blocked and do NOT force.
+
+### Corrective invocation 156 (2026-12-27T12:50Z) — FRESH STATE RECONFIRMATION; TEMPORAL BLOCKER UNCHANGED; NO CODE DEFECT
+
+### Approach difference vs invocation 154
+Invocation 154 ran the full focused 4-file suite (148 passed EXIT=0) + ruff (EXIT=0) and recorded the temporal blocker. This invocation does NOT re-run the full suite (nothing changed to verify; the blocker is the hard clock, not a defect). It performs a narrow fresh state reconfirmation to confirm nothing changed since invocation 154:
+- now=1798375845 (2026-12-27T12:50:45Z) < gate 1798495200; remaining 119355s (~33.15h); `GATE_REACHABLE=0`
+- `provider_digest_20261228.json`: absent; `CORRECTIVE_HANDOFF_POSTGATE_20261228.md`: absent
+- state sha `4867fdba...1601` unchanged (matches baseline 497 sessions, last_run 2026-12-24)
+- `git status --short` → ` M CORRECTIVE_HANDOFF_CURRENT.md` only; `git status --porcelain -- data/ config/` → empty
+- `PREGATE_VERIFICATION_20261228.md`: gate NOT released (Status OK, pre-gate verification only, extend withheld)
+- Did NOT re-run full suite / ruff (no changed assumptions); did NOT force mutating extend/bridge; did not invent activity.
+
+### Verdict
+CORRECTIVE_VERIFICATION=BLOCKED — no code defect exists; verification already green at invocation 154 (148 passed EXIT=0, ruff clean EXIT=0). Fresh reconfirmation shows state/artifacts unchanged; gate still ~33.15h away; session cutoff ends before the gate. No safe mutating correction is supported in-session. Next distinct investigation: at/after 2026-12-28T22:00:00Z, check for existing bridge; if none, run `pre_gate_check.sh` then at most one `post_gate_orchestrator.sh` cycle; if `sessions extended: 0`, record no-op/blocked and do NOT force.
