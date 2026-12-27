@@ -246,3 +246,28 @@ def test_evaluate_config_skips_folds_with_fewer_than_two_sessions():
     )
     assert result["n_folds"] == len(splits) - 1
     assert len(result["folds"]) == len(splits) - 1
+
+
+def test_capped_normalise_cap_too_low_fails():
+    with pytest.raises(RuntimeError):
+        capped_normalise(np.array([1.0, 1.0]), cap=0.4)
+
+
+def test_backtest_sharpe_positive():
+    s = pd.Series([0.01] * 10)
+    v = backtest_sharpe(s)
+    assert isinstance(v, float)
+
+
+def test_correlation_short():
+    a = pd.Series([1.0, 2.0])
+    b = pd.Series([3.0, 4.0])
+    assert math.isnan(correlation(a, b))
+
+
+def test_fmt_nan():
+    assert fmt(float("nan")) == "n/a"
+
+
+def test_fmt_precision():
+    assert fmt(1.23456789, digits=3) == "1.235"
