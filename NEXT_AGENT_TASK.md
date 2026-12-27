@@ -821,3 +821,31 @@ CORRECTIVE_VERIFICATION=PASS (fresh focused verification: 148 passed, ruff clean
 4. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff Status: OK full cycle; drift 498; coverage attested>=3 PASS; reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
 5. After a clean cycle: regenerate candidate_shortlist_934.md, re-run test_committed_artifacts_are_reproducible_from_a_fresh_run, update task to the 2026-12-29T22:00:00Z gate.
 6. Do not modify committed cache/config; do not re-run upstream fetch; no live trading/credentials/workflow changes; no manual commit. Do not re-open resolved blockers.
+
+---
+
+## 2026-12-27T06:43Z session — SAFETY-NET VERIFICATION; GATE TEMPORALLY BLOCKED (~39.1h); NO DURABLE CHANGE
+
+### What changed
+No code/data/config/test/state change. HEAD `028c4e9` == `origin/main`; tree clean before and after. State sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24); `data/raw`/`config/` clean. No `provider_digest_20261228.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261228.md`, no bridge/orchestrator process. Anti-repetition honored: did NOT re-run `pre_gate_check.sh` (deterministic hard-clock blocker, ~20+ prior runs).
+
+### Verification (fresh, all EXIT=0)
+- Focused 5-file suite (`test_data_cost_inventory_001/002`, `test_post_gate_orchestrator`, `test_pre_gate_check`, `test_rates_duration_001_evaluation`) -> **166 passed in 163.83s** (PYTEST_EXIT=0).
+- `/tmp/kilo-venv/bin/ruff check src scripts tests` -> **All checks passed!** (RUFF_EXIT=0).
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` -> `OK   recorded exposure matches artifact / SUMMARY sessions=497 regime_transitions=10 high_turnover_sessions=10 threshold=0.5` (DRIFT_EXIT=0).
+- `git status --porcelain` -> empty; `git status --porcelain -- data/ config/` empty.
+- Gate clock: now=1798354370 (2026-12-27T06:43:Z); gate epoch 1798495200 (2026-12-28T22:00:00Z); delta ~140830s (~39.1h); `GATE_REACHABLE=0`.
+
+### Acceptance criteria status
+1 PASS (honest `GATE_REACHABLE=0`, no mutating extend/bridge); 2 PASS (no mutating extend/bridge, weekend no-op not forced, tree clean); 3 N/A this session (gate ~39h away vs session budget; deferred, not a failure); 4 PASS (data/config clean; state sha matches baseline); 5 PASS (focused pytest 166 green, ruff clean, drift PASS, no live trading/credentials/workflow changes).
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS (fresh focused verification: 166 passed, ruff clean, drift PASS, clean tree, state sha unchanged). No code defect to correct; durable gate-cycle progress (497→498) remains blocked only by the hard clock gate (~39h to 2026-12-28T22:00:00Z); no PASS emitted for the gate cycle.
+
+### Next task (authoritative; unchanged from prior entries)
+1. If session starts BEFORE 2026-12-28T22:00:00Z: safety-net verification only (fresh focused pytest + ruff + drift + tree/state/artifact/process checks); do NOT run `pre_gate_check.sh`/the read-only orchestrator loop, do NOT force, do NOT start a bridge unless the run cutoff spans the gate. Record no-op/blocked and hand off.
+2. If at/after the gate and a bridge/cycle already ran: verify its artifacts (state sha 498 / last_run 2026-12-28 / digest session=2026-12-28 / handoff `Status: OK` `Mode: full cycle`); do not start a new cycle.
+3. If at/after the gate and no bridge/cycle ran (state 497 / 2026-12-24): run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; if released, run at most ONE full `bash scripts/post_gate_orchestrator.sh` cycle. If sessions extended: 0, record no-op/blocked and do NOT force.
+4. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; `data/raw` clean; focused green; fail-closed no-op intact.
+5. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, update task to the 2026-12-29T22:00:00Z gate.
+6. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
