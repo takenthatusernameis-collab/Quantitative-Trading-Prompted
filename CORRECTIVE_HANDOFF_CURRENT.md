@@ -1,5 +1,74 @@
 # CORRECTIVE_HANDOFF_CURRENT.md
 
+## Corrective invocation 71 (2026-12-27T22:54Z) — DEAD-BROKEN RESEARCH FUNCTION REMOVED; FULL SUITE GREEN; GATE STILL TEMPORALLY BLOCKED (~23.5h); NO STATE/DATA/CONFIG CHANGE
+
+### What changed
+- `research/shortlist_gross_edge_001.py`: removed `recompute_pairs_correct()` (77 lines), a dead function that returned `None` with incomplete/broken internals. Evidence it was dead and broken: `main()` calls `recompute_pairs_correct2()`/`recompute_reversal()`/`recompute_liquidity()`/`recompute_leadlag_fixed()` — never `recompute_pairs_correct()`; `tests/test_shortlist_gross_edge_001.py` never references it; grep found only its definition. It was a latent crash-if-called defect (returned `None` where a dict was expected).
+- No source/state/config/data/workflow change otherwise. `data/raw` max date = 2026-12-24 == state `last_run_date` (497 sessions); in sync. `git status --short` limited to the shortlist file + this handoff.
+
+### Verification (fresh, all EXIT=0)
+- `git status --short` → ` M CORRECTIVE_HANDOFF_CURRENT.md M research/shortlist_gross_edge_001.py` only; `git status --porcelain -- data/ config/` empty; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24).
+- Full test suite `tests/` → **3542 passed, 5 skipped, EXIT=0** (~40 min), 0 failures.
+- `tests/test_shortlist_gross_edge_001.py tests/test_walkforward.py` → **43 passed EXIT=0** (7.92s).
+- `python3 -m ruff check research/shortlist_gross_edge_001.py` → 23 errors, all pre-existing style findings (TRY203 etc.) in remaining code; none introduced by the removal (lines deleted, none added).
+- `python3 research/drift_invariant_check.py` → `OK recorded exposure matches artifact`.
+- Gate clock: now=2026-12-27T22:54Z < gate 1798495200 (2026-12-28T22:00:00Z); remaining ~23.1h; `GATE_REACHABLE=0`. `provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` absent; no bridge/orchestrator process (`ps` clean). Per anti-repetition, `pre_gate_check.sh`/read-only loop NOT re-run (~20+ runs; deterministic hard-clock blocker).
+- Additional distinct checks this session (all clean): whole-repo pyflakes `--select=F` on src/research/tests → no undefined names/duplicates (F821/F811/F823/F401 all passed); only pre-existing F841 unused locals in research/ experiment scripts; candidate config↔pre-registration cross-check consistent (incumbent `tsmomentum_spytrend_001` handled separately); reversal_001 already pre-registered (Cycle 935, frozen a910dd4) and Rejected/Failed — shortlist 934's stale "next task" superseded, not re-opened.
+
+### Materially different approach vs prior failed approaches (~20+ runs)
+- Did NOT re-run `pre_gate_check.sh`/read-only orchestrator loop (anti-repetition; deterministic hard-clock blocker, not a defect).
+- Did NOT force mutating extend 497→498 or `--wait-until-gate` (cutoff ends before gate; no-op).
+- Did NOT add more synthetic tests merely to create activity.
+- Removed a verified dead/broken function (latent defect) instead of adding coverage.
+- Confirmed cache max date == state last_run (data pipeline in sync; gate extension will pick up the 2026-12-28 bar when finalized).
+
+### Unresolved blocker (temporal, not a code defect)
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z); delta ~23.1h; `GATE_REACHABLE=0`. Session cutoff ends before the gate. Mutating 497→498 requires the 2026-12-28 bar finalized at 2026-12-28T22:00:00Z. Hard clock cannot be advanced in-session.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh (full suite 3542 passed/5 skipped EXIT=0; shortlist+walkforward 43 passed; drift PASS; tree/state/config/data clean; no defect found besides the removed dead function). Durable progress: removed latent dead `recompute_pairs_correct()` defect. Gate-cycle progress (497→498) remains blocked only by the hard clock (~23.1h to 2026-12-28T22:00:00Z); no PASS emitted for the gate cycle.
+
+### Next distinct investigation (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle. If `sessions extended: 0`, record no-op/blocked and do NOT force.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update this task to the 2026-12-29T22:00:00Z gate.
+5. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+---
+
+### Blocker (temporal, separate from verification; not a code defect)
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z); now=2026-12-27T22:26Z; remaining ~23.6h; `GATE_REACHABLE=0`. Session cutoff ends before the gate; hard clock cannot be advanced in-session.
+- Prior corrective invocation exited status 1 due to an environment model-signup error (`Error: Sign up for free to continue and explore 500 other models.`); no project change was attempted or made.
+- Mutating 497→498 gate cycle (last_run 2026-12-28, digest `provider_digest_20261228.json`, handoff `CORRECTIVE_HANDOFF_POSTGATE_20261228.md`) requires the 2026-12-28 bar finalized at 2026-12-28T22:00:00Z. No durable project progress is possible before then.
+
+### Materially different approach vs prior failed approaches (~20+ runs)
+- Did NOT re-run `pre_gate_check.sh`/read-only orchestrator loop (anti-repetition; deterministic hard-clock blocker, not a defect).
+- Did NOT force mutating extend 497→498 or `--wait-until-gate` (cutoff ends before gate; no-op).
+- Did NOT invent changes merely to create activity.
+- Confirmed via fresh narrow verification there is NO code defect to correct: tree clean, focused suite green, state sha matches baseline, `GATE_REACHABLE=0` honestly confirmed.
+
+### Narrowest relevant verification (fresh, all EXIT=0)
+- `git status --short` → empty (working tree clean at HEAD == origin/main).
+- `git status --porcelain -- data/ config/` → empty (data/config clean).
+- `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (matches baseline, 497 sessions, last_run 2026-12-24).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_walkforward.py -p no:cacheprovider` → **24 passed EXIT=0** (0.35s; focused walkforward pure-helper edge-case suite, synthetic/tmp only, no network/state/write).
+- `/tmp/kilo-venv/bin/ruff check tests/test_walkforward.py` → **All checks passed** EXIT=0.
+
+### Unresolved blocker (temporal, not a code defect)
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z); delta ~23.6h; `GATE_REACHABLE=0`. All distinct research items remain closed, blocked, or explicitly "do not repair."
+
+### Next distinct investigation (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle. If `sessions extended: 0`, record no-op/blocked and do NOT force.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update this task to the 2026-12-29T22:00:00Z gate.
+5. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+### Verdict
+CORRECTIVE_VERIFICATION=BLOCKED — focused verification succeeded fresh (24 passed EXIT=0, ruff clean, tree clean, state sha matches baseline, `GATE_REACHABLE=0` honestly confirmed), but no durable project progress is possible before the 2026-12-28T22:00:00Z gate; blocker is the hard clock only, not a code defect. No safe mutating correction is supported in-session.
+
+---
 ## Corrective invocation 1 (2026-12-27T22:04Z) — WALKFORWARD PURE-HELPER EDGE-CASE TESTS ADDED; GATE STILL BLOCKED BY HARD CLOCK (~23.9h); NO STATE CHANGE
 
 ### What changed
