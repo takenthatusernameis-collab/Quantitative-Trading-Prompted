@@ -1,9 +1,36 @@
 # NEXT_AGENT_TASK.md
 
+## 2026-12-27T18:40Z corrective session — NEGATIVE-WINDOW REGRESSION TESTS ADDED; COMMIT ATTRIBUTION CORRECTED; GATE BLOCKED (~27.3h); NO SOURCE CHANGE
+
+### What changed
+- `tests/test_cost_admissibility_screen.py` (+2, test-only): added `test_calendar_window_mask_negative_pre_days_is_no_op` (`pre=-3, post=1` must equal post-only) and `test_calendar_window_mask_negative_post_days_is_no_op` (`pre=2, post=-1` must equal pre-only), pinning the negative branch of the just-landed `> 0` guard (old slicing `[-(-3):]==[3:]` / `[:-(-1)]==[1:]` dropped days).
+- No source/data/config/state change. Guards remain in `research/cost_admissibility_screen.py` (~481/484) and `research/run_cycle18.py` (`_compute_mask_detailed`, ~146/151), committed in `fa34ed7`/`2e01151`. `fcbafbc` is lint-only (noqa / unused `weights_ref` / `evaluate_gates` simplification) and does NOT contain the guard — the prior "fix commit fcbafbc" label was corrected.
+- Audit: other window slicers (`src/simulation/evaluation.py::_compute_rolling_metrics`, `research/paper_record_raw_coverage_audit.py::rolling_sharpe_at`, `research/promotion_feasibility_backtest.py::rolling_window`, `research/gate_false_negative_rate.py`) only receive validated positive windows in reachable calls; not changed (unreachable, no committed-result impact).
+
+### What was verified (fresh, this session)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_cost_admissibility_screen.py tests/test_run_cycle18_mask.py -p no:cacheprovider` -> **62 passed EXIT=0** (52.40s).
+- `/tmp/kilo-venv/bin/ruff check tests/test_cost_admissibility_screen.py` -> **All checks passed** EXIT=0.
+- Pre-fix slicing reproduced in-process: old negative cases did not equal the correct no-op windows (`False`); fixed source equals (`True`). New tests fail on old behavior, pass on fixed source.
+- Broad gate-path suite -> **148 passed EXIT=0** (91.01s) re-run this session (new tests are in a file outside that selection).
+- `git status --porcelain -- data/ config/` empty; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24).
+- Gate clock: now=2026-12-27T18:40Z < gate 1798495200 (2026-12-28T22:00:00Z); remaining ~27.3h; `GATE_REACHABLE=0`. Bridge artifacts absent; no bridge/orchestrator process.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS (focused 62 passed, broad 148 passed, ruff clean, state sha/data/config clean; new negative-window tests proven to detect pre-fix slicing). GATE_CYCLE=BLOCKED by the hard clock only (~27.3h > session cutoff); no gate-cycle progress possible in-session. Durable delta: 2 regression tests (working tree; controller checkpoint required — no manual commit per task rule) + record corrections. No new reachable code defect found.
+
+### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle. If `sessions extended: 0`, record no-op/blocked and do NOT force.
+3. Verify: extend 497->498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update this task to the 2026-12-29T22:00:00Z gate.
+5. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+---
+
 ## 2026-12-27T18:29Z session — FIX VERIFICATION INDEPENDENTLY RE-CONFIRMED; SIBLING run_cycle18 LATENT FIX; GATE BLOCKED (~27.4h); NO STATE CHANGE
 
 ### What changed
-No source/state/data/config change this session; working tree clean at HEAD fcbafbc == origin/main (controller checkpoint). The production fix `calendar_window_mask pre_days=0` zero-slice guard and the sibling latent fix in `research/run_cycle18.py::_compute_mask_detailed`/wrapper (non-positive `pre_days`/`post_days` are no-ops, never a full month) plus regression tests `tests/test_run_cycle18_mask.py` (6 tests) are both durable in HEAD fa34ed7/2e01151 (fix commit fcbafbc). `data/processed/paper_trading_state.yaml` sha `4867fdba...` unchanged (497 sessions, last_run 2026-12-24).
+No source/state/data/config change this session; working tree clean at HEAD fcbafbc == origin/main (controller checkpoint). The production fix `calendar_window_mask pre_days=0` zero-slice guard and the sibling latent fix in `research/run_cycle18.py::_compute_mask_detailed`/wrapper (non-positive `pre_days`/`post_days` are no-ops, never a full month) plus regression tests `tests/test_run_cycle18_mask.py` (6 tests) are both durable in HEAD fa34ed7/2e01151 (fcbafbc is a later lint-only commit; the guard is not in fcbafbc). `data/processed/paper_trading_state.yaml` sha `4867fdba...` unchanged (497 sessions, last_run 2026-12-24).
 
 ### What was verified (fresh, this session — independent re-verification)
 - `/tmp/kilo-venv/bin/python -m pytest -q tests/test_cost_admissibility_screen.py tests/test_run_cycle18_mask.py -p no:cacheprovider` -> **60 passed EXIT=0** (54 cost_admissibility_screen + 6 run_cycle18_mask regression tests on the committed production fix).

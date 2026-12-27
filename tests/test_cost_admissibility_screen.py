@@ -265,6 +265,28 @@ def test_calendar_window_mask_zero_windows_is_all_false():
     assert not mask.any()
 
 
+def test_calendar_window_mask_negative_pre_days_is_no_op():
+    """Negative pre_days must not slice as [-(-3):] == [3:] and drop days."""
+    idx = pd.bdate_range("2026-01-05", "2026-03-10", tz="UTC")
+    mask = screen.calendar_window_mask(idx, -3, 1)
+    for i, days in enumerate(_bucket_by_month(idx)):
+        allowed = set(days[:1]) if i > 0 else set()
+        true_days = {d for d in days if bool(mask.loc[d])}
+        assert true_days == allowed, (days, true_days)
+
+
+def test_calendar_window_mask_negative_post_days_is_no_op():
+    """Negative post_days must not slice as [:-(-1)] == [1:] and drop a day."""
+    idx = pd.bdate_range("2026-01-05", "2026-03-10", tz="UTC")
+    mask = screen.calendar_window_mask(idx, 2, -1)
+    for days in _bucket_by_month(idx):
+        days = sorted(days)
+        n = min(2, len(days))
+        allowed = set(days[-n:])
+        true_days = {d for d in days if bool(mask.loc[d])}
+        assert true_days == allowed, (days, true_days)
+
+
 # ======================================================================
 # The mechanical guard (Cycle 880 erratum)
 # ======================================================================

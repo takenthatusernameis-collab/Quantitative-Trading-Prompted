@@ -1,5 +1,41 @@
 # CORRECTIVE_HANDOFF_CURRENT.md
 
+## Corrective invocation 1 (2026-12-27T18:40Z) — NEGATIVE-WINDOW REGRESSION TESTS ADDED; COMMIT ATTRIBUTION CORRECTED; GATE STILL BLOCKED BY HARD CLOCK (~27.3h)
+
+### What changed
+- `tests/test_cost_admissibility_screen.py` (+2, test-only): pins the negative branch of the just-landed `calendar_window_mask` guard.
+  - `test_calendar_window_mask_negative_pre_days_is_no_op`: `pre_days=-3, post_days=1` must equal the post-only window (guards the old `[-(-3):] == [3:]` drop-first-3 slicing).
+  - `test_calendar_window_mask_negative_post_days_is_no_op`: `pre_days=2, post_days=-1` must equal the pre-only window (guards the old `[:-(-1)] == [1:]` drop-first-1 slicing).
+- No source/data/config/state change. Guards remain in `research/cost_admissibility_screen.py` (`pre_days > 0` / `post_days > 0`, lines ~481/484) and `research/run_cycle18.py` (`_compute_mask_detailed`, lines ~146/151), committed in `fa34ed7` (cost screen) and `2e01151` (run_cycle18).
+- Record correction: the prior task entry claimed "fix commit fcbafbc" contains the guard. It does not — `fcbafbc` is a later lint-only/refactor commit (`noqa` tags, unused `weights_ref`, `evaluate_gates` guard simplification). The guards are in `fa34ed7`/`2e01151`. `NEXT_AGENT_TASK.md` corrected accordingly.
+- Audit of the same hazard elsewhere: `src/simulation/evaluation.py::_compute_rolling_metrics` (window<=0 would misuse `arr[-0:]`/`arr[1:]`), `research/paper_record_raw_coverage_audit.py::rolling_sharpe_at`, `research/promotion_feasibility_backtest.py::rolling_window`, and `research/gate_false_negative_rate.py` use window slicing, but all reachable calls pass validated positive windows (63 / fixed defaults / committed grids). Not changed: unreachable, outside smallest-sufficient scope, would alter no committed result.
+
+### Materially different approach vs prior failed approaches
+Did NOT re-run `pre_gate_check.sh`/the read-only orchestrator (anti-repetition; deterministic hard-clock blocker) and did NOT force a mutating extend. Instead: (a) audited the residual non-positive-window hazard in active/near-active code, (b) closed the one documented-but-untested branch (negative windows) with two regression tests, and (c) corrected a factual commit-attribution error that could mislead the next agent/controller. No invented source change.
+
+### What was verified (fresh, this session)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_cost_admissibility_screen.py tests/test_run_cycle18_mask.py -p no:cacheprovider` -> **62 passed EXIT=0** (60 prior + 2 new negative-window tests, 52.40s).
+- `/tmp/kilo-venv/bin/ruff check tests/test_cost_admissibility_screen.py` -> **All checks passed** EXIT=0.
+- Regression proof (pre-fix slicing reproduced in-process): old `calendar_window_mask` with `pre=-3,post=1` and `pre=2,post=-1` **did not equal** the correct no-op windows (`False`); fixed source equals (`True`). The new tests fail on the old behavior and pass on the fixed source.
+- Broad gate-path suite (unchanged code; new tests are in a file outside that selection): `tests/test_pre_gate_check.py tests/test_post_gate_orchestrator.py tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py` -> **148 passed EXIT=0** (91.01s), re-run this session.
+- `git status --porcelain -- data/ config/` empty; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24).
+- Gate clock: now=2026-12-27T18:40Z < gate 1798495200 (2026-12-28T22:00:00Z); remaining ~27.3h; `GATE_REACHABLE=0`. Bridge artifacts absent; no bridge/orchestrator process.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS (focused 62 passed, broad 148 passed, ruff clean, state sha/data/config clean; new negative-window tests proven to detect the pre-fix slicing). GATE_CYCLE=BLOCKED by the hard clock only (~27.3h > session cutoff); no gate-cycle progress is possible in-session. Durable delta this invocation: 2 regression tests (working tree; controller checkpoint required — no manual commit per task rule) + two record corrections. No source/state/data/config change; no new code defect found that is reachable with validated inputs.
+
+### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle. If `sessions extended: 0`, record no-op/blocked and do NOT force.
+3. Verify: extend 497->498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update this task to the 2026-12-29T22:00:00Z gate.
+5. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+### Anti-repetition (important for the next agent)
+Do NOT re-run the identical `pre_gate_check.sh`/read-only orchestrator loop before the gate; it has been run ~20+ times today with no durable change (deterministic hard-clock blocker, not a defect). The only remaining durable action is the single gate cycle at/after 2026-12-28T22:00:00Z. Do not re-open resolved blockers.
+
+---
+
 ## Corrective invocation 1 (2026-12-27T17:06Z) — PRODUCTION BUG FIX (calendar_window_mask pre_days=0 zero-slice); GATE STILL TEMPORALLY BLOCKED (~28.9h)
 
 ### What changed
