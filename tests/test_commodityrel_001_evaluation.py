@@ -34,10 +34,17 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from research.commodityrel_001_evaluation import (
+    _ret_252,
+    annual,
     cost_hurdle_and_capture,
     evaluate_all,
+    load_close,
+    month_end_sessions,
+    relative_weights,
     render_experiment,
     render_report,
+    sha256_file,
+    volatility,
 )
 
 OUT_REPORT = REPO_ROOT / "research" / "reports" / "commodityrel_001_evaluation.md"
@@ -155,3 +162,60 @@ def test_short_panel_yields_zero_observations() -> None:
     assert cap["capture_observations"] == 0
     assert np.isnan(cap["capture_fraction_median"])
     assert np.isnan(cap["cost_hurdle_fraction"])
+
+def test_month_end_sessions_groups_by_year_month():
+    idx = pd.to_datetime(["2020-01-15", "2020-01-31", "2020-02-14", "2020-02-29"])
+    out = month_end_sessions(idx)
+    assert len(out) == 2
+    assert out[0].day == 31 and out[1].day == 29
+
+
+def test_annual_empty_and_single():
+    assert annual(pd.Series([], dtype=float)) == 0.0
+    s = pd.Series([0.01, 0.02, -0.005])
+    assert np.isfinite(annual(s))
+
+
+def test_volatility_empty_and_single():
+    assert volatility(pd.Series([], dtype=float)) == 0.0
+    assert volatility(pd.Series([0.01])) == 0.0
+    assert volatility(pd.Series([0.01, 0.02, -0.005])) > 0.0
+
+
+def test_ret_252_nan_base_and_positive():
+    prior = pd.Series([1.0], index=pd.to_datetime(["2020-01-02"]))
+    level = pd.Series([1.1], index=pd.to_datetime(["2020-01-02"]))
+    t = pd.Timestamp("2020-01-02")
+    assert _ret_252(level, prior, t) == pytest.approx(0.1)
+    prior2 = pd.Series([0.0], index=pd.to_datetime(["2020-01-02"]))
+    assert np.isnan(_ret_252(level, prior2, t))
+    prior3 = pd.Series([np.nan], index=pd.to_datetime(["2020-01-02"]))
+    assert np.isnan(_ret_252(level, prior3, t))
+
+
+def test_relative_weights_shape_and_values():
+    rng = np.random.default_rng(0)
+    idx = pd.bdate_range("2010-01-04", periods=300)
+    close = pd.DataFrame({"A": 100 * np.exp(np.cumsum(rng.normal(0, 0.01, 300))),
+                          "B": 100 * np.exp(np.cumsum(rng.normal(0, 0.01, 300)))}, index=idx)
+    w = relative_weights(close)
+    assert w.shape == close.shape
+    assert set(w.columns) == set(close.columns)
+    vals = set(w.stack().dropna().unique())
+    assert vals.issubset({0.0, 1.0})
+
+
+def test_sha256_file_empty_and_known(tmp_path):
+    p = tmp_path / "empty.bin"
+    p.write_bytes(b"")
+    assert sha256_file(p) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    p2 = tmp_path / "abc.txt"
+    p2.write_bytes(b"abc")
+    assert sha256_file(p2) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+
+
+def test_load_close_missing_raises(tmp_path, monkeypatch):
+    import research.commodityrel_001_evaluation as m
+    monkeypatch.setattr(m, "RAW_DIR", tmp_path)
+    with pytest.raises(m.EvaluationError):
+        load_close("NOPE")
