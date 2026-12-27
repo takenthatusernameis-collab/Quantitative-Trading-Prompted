@@ -18,6 +18,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,7 +43,10 @@ def test_forward_extension_rehearsal_passes_end_to_end() -> None:
     assert "RESULT: PASS" in output, output
     assert "idempotent RESULT" in output, output
     assert "canonical state hash unchanged: True" in output, output
-    assert "canonical data/raw unchanged: True" in output, output
+    assert "canonical data/raw unchanged: True" in output
+    # The rehearsal must target the actual next US session (2026-12-28,
+    # skipping the 2026-12-25 Christmas closure), not a market holiday.
+    assert "target: 2026-12-28" in output, output
 
 
 class TestSha:
@@ -150,3 +154,29 @@ class TestWithSyntheticBar:
         out = fwd._with_synthetic_bar(frame, "2026-01-06", 1.0)
         last_close = float(out["Close"].iloc[-1])
         assert abs(last_close - 101.0) < 1e-9
+
+
+class TestNextTradingSession:
+    """``_next_trading_session`` must skip weekends and US market holidays."""
+
+    def test_after_thursday_before_christmas(self) -> None:
+        # 2026-12-24 is Thursday; 2026-12-25 is Christmas (NYSE closed),
+        # 2026-12-26/27 weekend -> next session is 2026-12-28 Monday.
+        target = fwd._next_trading_session(pd.Timestamp("2026-12-24"))
+        assert target == pd.Timestamp("2026-12-28")
+
+    def test_after_friday_skips_weekend(self) -> None:
+        target = fwd._next_trading_session(pd.Timestamp("2026-12-25"))
+        assert target == pd.Timestamp("2026-12-28")
+
+    def test_never_returns_weekend_or_holiday(self) -> None:
+        from pandas.tseries.holiday import USFederalHolidayCalendar
+        cal = USFederalHolidayCalendar()
+        holidays = set(cal.holidays(start="2026-01-01", end="2026-12-31"))
+        # Spot-check Good Friday 2026-04-03 is skipped.
+        good_friday = pd.Timestamp("2026-04-02")
+        target = fwd._next_trading_session(good_friday)
+        assert target != pd.Timestamp("2026-04-03")
+        assert target.weekday() < 5
+        assert target.date() not in {h.date() for h in holidays}
+        assert target > good_friday

@@ -2,10 +2,10 @@
 
 Unlike ``verify_monday_extension_path.py``, which derives its target from the max
 date of the committed raw cache (2026-11-10, because the extension path never
-writes ``data/raw``), this script targets the session after the committed
-paper-trading state's ``last_run_date``, derived at run time (currently
-2026-12-18 -> 2026-12-21, the Monday gate session). That is the exact session
-the real post-gate cycle would append.
+writes ``data/raw``), this script targets the next actual US trading session
+after the committed paper-trading state's ``last_run_date``, derived at run
+time (currently 2026-12-24 -> 2026-12-28, skipping the 2026-12-25 Christmas
+closure). That is the exact session the real post-gate cycle would append.
 
 The canonical raw cache does not yet contain the target session, so the script
 builds a disposable scratch copy of the cache and appends a synthetic forward
@@ -36,6 +36,8 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import yaml
 
+from pandas.tseries.holiday import AbstractHolidayCalendar, GoodFriday, USFederalHolidayCalendar
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
@@ -58,6 +60,42 @@ def _raw_hashes() -> dict[str, str]:
     }
 
 
+# NYSE sessions exclude weekends and US market holidays. The federal-holiday
+# calendar covers the rehearsal window's Christmas closure. Columbus Day and
+# Veterans Day are NYSE trading days (unlike federal holidays), so they are
+# explicitly kept; Good Friday is added because NYSE is closed but it is not a
+# federal holiday.
+_NYSE_HOLIDAY_CALENDAR: AbstractHolidayCalendar | None = None
+
+
+def _nyse_holiday_dates(start: pd.Timestamp, end: pd.Timestamp) -> set:
+    global _NYSE_HOLIDAY_CALENDAR
+    if _NYSE_HOLIDAY_CALENDAR is None:
+        rules = [r for r in USFederalHolidayCalendar.rules if r.name not in ("Columbus Day", "Veterans Day")]
+        rules = rules + [GoodFriday]
+        _NYSE_HOLIDAY_CALENDAR = AbstractHolidayCalendar(rules=rules)
+    return {ts.date() for ts in _NYSE_HOLIDAY_CALENDAR.holidays(start=start, end=end)}
+
+
+def _next_trading_session(d: pd.Timestamp, tz: ZoneInfo | None = None) -> pd.Timestamp:
+    """Next US equity session strictly after ``d`` (weekends + holidays excluded).
+
+    Complements ``extend_paper_trading_state.next_trading_session``, which
+    deliberately returns the wall-clock upper bound (weekends only) because the
+    real candidate scan skips dates with no completed bar. This helper targets
+    the exact session the real post-gate cycle appends, so the rehearsal stays
+    faithful to the real cycle once ``last_run_date`` sits just before a market
+    holiday such as Christmas.
+    """
+    tz = tz or ZoneInfo("America/New_York")
+    start = pd.Timestamp(d).normalize().tz_localize(tz)
+    holidays = _nyse_holiday_dates(start, start + pd.Timedelta(days=40))
+    nxt = start + pd.Timedelta(days=1)
+    while nxt.weekday() >= 5 or nxt.date() in holidays:
+        nxt += pd.Timedelta(days=1)
+    return nxt
+
+
 def _with_synthetic_bar(frame: pd.DataFrame, target: str, move: float) -> pd.DataFrame:
     """Append a synthetic target session bar, moving OHLC by ``move``."""
     row = frame.iloc[[-1]].copy()
@@ -78,11 +116,16 @@ def main() -> int:
     if state.last_run_date is None:
         print("FAIL: canonical state has no last_run_date"); return 1
     last = pd.Timestamp(state.last_run_date)
-    target_ts = ext.next_trading_session(last, tz=TZ)
+    target_ts = _next_trading_session(last, tz=TZ)
     target = target_ts.strftime("%Y-%m-%d")
     fixed_now = datetime(
         target_ts.year, target_ts.month, target_ts.day, 22, 30, tzinfo=UTC
     )
+    # Guard: the rehearsal must target an actual US trading session, not a
+    # weekend or market holiday (e.g. Christmas on 2026-12-25); otherwise it
+    # would simulate a session the real post-gate cycle never appends.
+    holidays = _nyse_holiday_dates(target_ts, target_ts)
+    assert target_ts.weekday() < 5 and target_ts.date() not in holidays, target
     print("state last_run_date:", state.last_run_date, "runs:", len(state.run_history))
     print("target session:", target, "prior:", last.strftime("%Y-%m-%d"))
     print("pinned clock:", fixed_now.isoformat(), "ET:", fixed_now.astimezone(TZ))
