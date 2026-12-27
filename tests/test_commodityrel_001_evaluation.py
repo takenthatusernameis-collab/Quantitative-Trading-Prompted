@@ -34,15 +34,20 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from research.commodityrel_001_evaluation import (
+    _fmt,
     _ret_252,
     annual,
+    backtest,
+    benchmark_relative,
     cost_hurdle_and_capture,
     evaluate_all,
     load_close,
+    metrics,
     month_end_sessions,
     relative_weights,
     render_experiment,
     render_report,
+    run_walkforward,
     sha256_file,
     volatility,
 )
@@ -219,3 +224,59 @@ def test_load_close_missing_raises(tmp_path, monkeypatch):
     monkeypatch.setattr(m, "RAW_DIR", tmp_path)
     with pytest.raises(m.EvaluationError):
         load_close("NOPE")
+
+
+def test_backtest_basic_keys_and_relations(synthetic_close: pd.DataFrame) -> None:
+    weights = relative_weights(synthetic_close)
+    bt = backtest(synthetic_close, weights, 0.0003)
+    assert set(bt.keys()) == {"gross", "net", "turnover", "costs", "bench_net", "excess"}
+    assert len(bt["net"]) == len(synthetic_close)
+    assert bt["costs"].equals(bt["turnover"] * 0.0003)
+    assert (bt["excess"] == (bt["net"] - bt["bench_net"])).all()
+    assert (bt["net"] == (bt["gross"] - bt["costs"])).all()
+
+
+def test_backtest_zero_cost_matches_gross(synthetic_close: pd.DataFrame) -> None:
+    weights = relative_weights(synthetic_close)
+    bt = backtest(synthetic_close, weights, 0.0)
+    assert (bt["net"] == bt["gross"]).all()
+    assert (bt["costs"] == 0.0).all()
+
+
+def test_metrics_empty_and_nonempty(synthetic_close: pd.DataFrame) -> None:
+    empty = metrics(pd.Series(dtype=float), relative_weights(synthetic_close), 0.02)
+    assert empty == {}
+    w = relative_weights(synthetic_close)
+    rets = synthetic_close.pct_change().fillna(0.0).iloc[:, 0]
+    m = metrics(rets, w, 0.02)
+    assert isinstance(m, dict)
+    assert m != {}
+
+
+def test_fmt_precision_and_nan() -> None:
+    assert _fmt(1.23456789, 4) == "1.2346"
+    assert _fmt(float("nan")) == "nan"
+    with pytest.raises(TypeError):
+        _fmt(None)
+
+
+def test_run_walkforward_returns_structure(synthetic_close: pd.DataFrame) -> None:
+    commission, slippage = 0.0001, 0.0002
+    rf = 0.02
+    out = run_walkforward(synthetic_close, commission + slippage, rf)
+    assert isinstance(out, dict)
+    assert "folds" in out and "n_folds" in out
+    assert "wf_mean_oos_sharpe" in out
+    assert out["n_folds"] == len(out["folds"])
+    assert isinstance(out["pooled_oos_trades"], int)
+
+
+def test_benchmark_relative_returns_structure(synthetic_close: pd.DataFrame) -> None:
+    commission, slippage = 0.0001, 0.0002
+    rf = 0.02
+    out = benchmark_relative(synthetic_close, commission + slippage, rf)
+    assert isinstance(out, dict)
+    assert "ci_excludes_zero" in out
+    assert isinstance(out["ci_excludes_zero"], bool)
+    assert "net_sharpe" in out and "benchmark_sharpe" in out
+    assert np.isfinite(out["net_sharpe"])
