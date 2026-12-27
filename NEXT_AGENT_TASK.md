@@ -1,5 +1,26 @@
 # NEXT_AGENT_TASK.md
 
+## 2026-12-27T22:04Z session — WALKFORWARD PURE-HELPER EDGE-CASE TESTS ADDED; GATE BLOCKED (~23.9h); NO STATE CHANGE
+
+### What changed
+- `tests/test_walkforward.py` (+8 synthetic tests vs untouched `src/evaluation/walkforward.py`): edge cases for `generate_walkforward_splits` (short range still yields valid fold; test window clamped at panel end; purge too large → none), `summarize_walkforward` (single fold; non-sharpe columns all-NaN; no input mutation), `evaluate_walkforward` (all folds fail preserves schema/dates), `run_walkforward` (all backtest calls fail preserves schema). Test-only, synthetic/tmp only, no network, no state/data/raw/write. Source module untouched.
+
+### What was verified (fresh, this session)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_walkforward.py -p no:cacheprovider` → **24 passed EXIT=0** (0.38s).
+- `/tmp/kilo-venv/bin/ruff check tests/test_walkforward.py` → **All checks passed** EXIT=0.
+- `git status --short` → ` M tests/test_walkforward.py` only; `git status --porcelain -- data/ config/` empty; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24).
+- Gate clock: now=2026-12-27T22:04Z < gate 1798495200 (2026-12-28T22:00:00Z); remaining ~23.9h; `GATE_REACHABLE=0`. Bridge artifacts absent; no bridge/orchestrator process. Per anti-repetition, `pre_gate_check.sh`/read-only loop NOT re-run (~20+ runs today; deterministic hard-clock blocker).
+
+### Unresolved blocker (temporal, not a code defect)
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z); delta ~23.9h; `GATE_REACHABLE=0`. Session cutoff ends before the gate. Mutating 497→498 cycle requires the 2026-12-28 bar finalized at 22:00Z. No durable gate progress possible before then.
+
+### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle. If `sessions extended: 0`, record no-op/blocked and do NOT force.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update this task to the 2026-12-29T22:00:00Z gate.
+5. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
 ## 2026-12-27T18:40Z corrective session — NEGATIVE-WINDOW REGRESSION TESTS ADDED; COMMIT ATTRIBUTION CORRECTED; GATE BLOCKED (~27.3h); NO SOURCE CHANGE
 
 ### What changed

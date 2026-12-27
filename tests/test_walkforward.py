@@ -302,3 +302,126 @@ def test_summarize_walkforward_drops_nan_sharpe() -> None:
     assert s["n_folds"] == 3
     assert s["mean_test_sharpe"] == pytest.approx(2.0)
     assert not math.isnan(s["mean_test_ann_return"])
+
+
+def test_generate_splits_short_range_still_yields_valid_fold() -> None:
+    splits = generate_walkforward_splits(
+        "2010-01-01", "2021-03-01",
+        train_years=10.0, test_months=12.0, step_months=6.0,
+        purge_days=21, embargo_days=21,
+    )
+    assert 1 <= len(splits) <= 2
+    for sp in splits:
+        assert set(sp) == {"train_start", "train_end", "test_start", "test_end",
+                           "train_start_idx", "train_end_idx",
+                           "test_start_idx", "test_end_idx"}
+        assert sp["train_start"] <= sp["train_end"] < sp["test_start"] <= sp["test_end"]
+        assert sp["test_start_idx"] - sp["train_end_idx"] - 1 >= 21
+
+
+def test_generate_splits_test_window_clamped_at_panel_end() -> None:
+    splits = generate_walkforward_splits(
+        "2010-01-01", "2022-06-01",
+        train_years=10.0, test_months=12.0, purge_days=600,
+    )
+    assert len(splits) >= 1
+    panel_end = pd.bdate_range("2010-01-01", "2022-06-01")[-1]
+    assert all(sp["test_end"] == panel_end.strftime("%Y-%m-%d") for sp in splits)
+    assert all(sp["test_start"] <= sp["test_end"] for sp in splits)
+
+
+def test_generate_splits_purge_too_large_yields_none() -> None:
+    assert generate_walkforward_splits(
+        "2010-01-01", "2012-01-01",
+        train_years=1.0, test_months=1.0, purge_days=100000,
+    ) == []
+
+
+def test_summarize_walkforward_single_fold() -> None:
+    df = pd.DataFrame({"test_sharpe": [1.5],
+                       "test_ann_return": [0.1],
+                       "test_max_dd": [-0.05],
+                       "test_turnover": [1.0],
+                       "test_trades": [10]})
+    s = summarize_walkforward(df)
+    assert s["n_folds"] == 1
+    assert s["mean_test_sharpe"] == 1.5
+    assert s["median_test_sharpe"] == 1.5
+    assert s["min_test_sharpe"] == 1.5
+    assert s["max_test_sharpe"] == 1.5
+    assert s["pct_positive_sharpe"] == 1.0
+    assert s["mean_test_ann_return"] == 0.1
+    assert s["mean_test_max_dd"] == -0.05
+    assert s["mean_test_trades"] == 10.0
+    assert s["total_test_trades"] == 10
+
+
+def test_summarize_walkforward_non_sharpe_columns_all_nan() -> None:
+    df = pd.DataFrame({"test_sharpe": [1.0, 2.0],
+                       "test_ann_return": [np.nan, np.nan],
+                       "test_max_dd": [np.nan, np.nan],
+                       "test_turnover": [np.nan, np.nan],
+                       "test_trades": [np.nan, np.nan]})
+    s = summarize_walkforward(df)
+    assert s["n_folds"] == 2
+    assert s["mean_test_sharpe"] == pytest.approx(1.5)
+    assert math.isnan(s["mean_test_ann_return"])
+    assert math.isnan(s["mean_test_max_dd"])
+    assert math.isnan(s["mean_test_trades"])
+    assert s["total_test_trades"] == 0
+
+
+def test_summarize_walkforward_does_not_mutate_input() -> None:
+    df = pd.DataFrame({"test_sharpe": [1.0, 2.0, np.nan],
+                       "test_ann_return": [0.1, 0.2, 0.3],
+                       "test_max_dd": [-0.1, -0.2, -0.3],
+                       "test_turnover": [1.0, 2.0, 3.0],
+                       "test_trades": [10, 20, 30]})
+    before = df.copy()
+    summarize_walkforward(df)
+    assert df.equals(before)
+
+
+def test_evaluate_walkforward_all_folds_fail_preserves_schema(monkeypatch) -> None:
+    def cfg(symbols, start, end):
+        raise RuntimeError("synthetic per-fold failure")
+    splits = generate_walkforward_splits(
+        "2010-01-01", "2022-12-31",
+        train_years=10.0, test_months=12.0, step_months=6.0,
+        purge_days=21, embargo_days=21,
+    )
+    df = evaluate_walkforward(
+        ["AAA"], "2010-01-01", "2022-12-31", cfg,
+        train_years=10.0, test_months=12.0, step_months=6.0,
+        purge_days=21, embargo_days=21,
+    )
+    assert len(df) == len(splits) > 0
+    assert set(df.columns) == FOLD_COLUMNS
+    assert df["test_sharpe"].isna().all()
+    assert df["train_sharpe"].isna().all()
+    assert df["test_start"].notna().all()
+    assert df["train_start"].notna().all()
+    assert df["fold"].tolist() == list(range(1, len(splits) + 1))
+
+
+def test_run_walkforward_all_backtest_calls_fail_preserves_schema(monkeypatch) -> None:
+    def rb(symbols, start, end, lookback, skip, top_fraction):
+        raise RuntimeError("synthetic backtest failure")
+    monkeypatch.setattr(
+        "src.evaluation.walkforward.run_backtest_for_config", rb,
+    )
+    splits = generate_walkforward_splits(
+        "2010-01-01", "2022-12-31",
+        train_years=10.0, test_months=12.0, step_months=6.0,
+        purge_days=21, embargo_days=21,
+    )
+    df = run_walkforward(
+        ["AAA", "BBB"], "2010-01-01", "2022-12-31",
+        lookback=60, skip=10, top_fraction=0.4,
+        train_years=10.0, test_months=12.0, step_months=6.0,
+        purge_days=21, embargo_days=21,
+    )
+    assert len(df) == len(splits) > 1
+    assert set(df.columns) == FOLD_COLUMNS
+    assert df["test_sharpe"].isna().all()
+    assert df["test_start"].notna().all()
