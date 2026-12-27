@@ -1,21 +1,19 @@
 # NEXT_AGENT_TASK.md
 
-## 2026-12-27T17:42Z session — FIX VERIFICATION + SIBLING run_cycle18 LATENT FIX; GATE BLOCKED (~28.3h); NO STATE CHANGE
+## 2026-12-27T18:29Z session — FIX VERIFICATION INDEPENDENTLY RE-CONFIRMED; SIBLING run_cycle18 LATENT FIX; GATE BLOCKED (~27.4h); NO STATE CHANGE
 
 ### What changed
-No source/state/data/config change this session; working tree clean at HEAD 2e01151 == origin/main (controller checkpoint). The production fix `calendar_window_mask pre_days=0` zero-slice guard and the sibling latent fix in `research/run_cycle18.py::_compute_mask_detailed`/wrapper (non-positive `pre_days`/`post_days` are no-ops, never a full month) plus regression tests `tests/test_run_cycle18_mask.py` (6 tests) are both durable in HEAD fa34ed7/2e01151. `data/processed/paper_trading_state.yaml` sha `4867fdba...` unchanged (497 sessions, last_run 2026-12-24).
+No source/state/data/config change this session; working tree clean at HEAD fcbafbc == origin/main (controller checkpoint). The production fix `calendar_window_mask pre_days=0` zero-slice guard and the sibling latent fix in `research/run_cycle18.py::_compute_mask_detailed`/wrapper (non-positive `pre_days`/`post_days` are no-ops, never a full month) plus regression tests `tests/test_run_cycle18_mask.py` (6 tests) are both durable in HEAD fa34ed7/2e01151 (fix commit fcbafbc). `data/processed/paper_trading_state.yaml` sha `4867fdba...` unchanged (497 sessions, last_run 2026-12-24).
 
-### What was verified (fresh, this session)
-- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_cost_admissibility_screen.py -p no:cacheprovider` -> **54 passed EXIT=0** (2 regression tests on the committed production fix).
-- Broad suite `tests/test_pre_gate_check.py tests/test_post_gate_orchestrator.py tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py` -> **148 passed EXIT=0**.
-- `tests/test_run_cycle18_mask.py` -> **6 passed EXIT=0**.
-- Independent old-vs-new `run_grid` grid_df sha256 on a synthetic tz-aware close (2000-05-26..2026-10-09): old `a712f0944b...` == new `a712f0944b...` (all 18 committed cells pre_days 1-3 x post_days 1/2/3/5/7/10) — the sibling fix changes no committed result.
-- ruff on new test files clean; source ruff errors (F841/BLE001 in cost_admissibility_screen; BLE001/SIM102 in run_cycle18) pre-existing, untouched.
-- `git status --short` empty; `git status --porcelain -- data/ config/` empty; state sha unchanged.
-- Gate clock: now=1798393322 (2026-12-27T17:42:02Z) < gate 1798495200 (2026-12-28T22:00:00Z); remaining ~101878s (~28.3h); `GATE_REACHABLE=0`. Bridge artifacts `provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` both absent.
+### What was verified (fresh, this session — independent re-verification)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_cost_admissibility_screen.py tests/test_run_cycle18_mask.py -p no:cacheprovider` -> **60 passed EXIT=0** (54 cost_admissibility_screen + 6 run_cycle18_mask regression tests on the committed production fix).
+- Broad suite `tests/test_pre_gate_check.py tests/test_post_gate_orchestrator.py tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py` -> **148 passed EXIT=0** (91.74s).
+- `git status --short` empty; `git status --porcelain -- data/ config/` empty; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged.
+- `ruff check tests/test_run_cycle18_mask.py tests/test_cost_admissibility_screen.py research/cost_admissibility_screen.py research/run_cycle18.py` -> **All checks passed**.
+- Gate clock: now=1798396401 (2026-12-27T18:29:07Z) < gate 1798495200 (2026-12-28T22:00:00Z); remaining ~98799s (~27.4h); `GATE_REACHABLE=0`. Bridge artifacts `provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` both absent; no bridge/orchestrator process.
 
 ### Verdict
-VERIFICATION=PASS (both committed fixes green and regression-proven; grid equivalence old==new proves no committed-result change; state/data/config clean). GATE_CYCLE=BLOCKED by the hard clock only (~28.3h); no durable gate progress possible before the gate; do NOT re-run pre_gate_check.sh or the read-only loop.
+VERIFICATION=PASS (both committed fixes green and regression-proven; independently re-confirmed: 60 + 148 passed, ruff clean, state/data/config clean). GATE_CYCLE=BLOCKED by the hard clock only (~27.4h); no durable gate progress possible before the gate; do NOT re-run pre_gate_check.sh or the read-only loop.
 
 ### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
 1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
