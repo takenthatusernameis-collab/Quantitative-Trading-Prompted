@@ -10,6 +10,7 @@ published numbers.
 
 from __future__ import annotations
 
+import math
 import sys
 from pathlib import Path
 
@@ -32,6 +33,10 @@ def _series(values: list[float]) -> pd.Series:
 def test_annual_turnover_units_uses_the_repository_convention() -> None:
     turnover = _series([2.0, 2.0, 2.0, 2.0])
     assert screen.annual_turnover_units(turnover) == pytest.approx(2.0 * 252.0)
+
+
+def test_annual_turnover_units_empty_series_is_zero() -> None:
+    assert screen.annual_turnover_units(pd.Series([], dtype=float)) == 0.0
 
 
 def test_annualized_cost_drag_is_turnover_times_cost_per_unit() -> None:
@@ -63,6 +68,15 @@ def test_annualized_return_is_geometric() -> None:
     assert screen.annualized_return(returns) == pytest.approx(expected)
 
 
+def test_annualized_return_empty_series_is_nan() -> None:
+    assert math.isnan(screen.annualized_return(pd.Series([], dtype=float)))
+
+
+def test_annualized_return_non_positive_growth_is_nan() -> None:
+    """A -100% day zeroes the compounded growth, so annualization is undefined."""
+    assert math.isnan(screen.annualized_return(_series([-1.0, 0.01])))
+
+
 def test_solve_break_even_finds_a_monotone_crossing() -> None:
     # f(c) = 5 - c, root at c = 5
     result = screen.solve_break_even_cost_bps(lambda c: 5.0 - c, lo=0.0, hi=10.0)
@@ -82,6 +96,13 @@ def test_solve_break_even_finds_a_negative_root_as_a_rebate() -> None:
     result = screen.solve_break_even_cost_bps(lambda c: -1.0 - 0.1 * c, lo=-100.0, hi=10.0)
     assert result["bracketed"] is True
     assert result["solution"] == pytest.approx(-10.0, abs=1e-6)
+
+
+def test_solve_break_even_non_finite_objective_reports_no_bracket() -> None:
+    result = screen.solve_break_even_cost_bps(lambda c: float("nan"), lo=0.0, hi=10.0)
+    assert result["solution"] is None
+    assert result["bracketed"] is False
+    assert result["reason"] == "objective is not finite at a bracket end"
 
 
 # ======================================================================
@@ -108,6 +129,43 @@ def test_invested_window_starts_at_the_first_non_zero_position() -> None:
     window = screen.invested_window(weights)
     assert window[0] == index[2]
     assert len(window) == 3
+
+
+def test_invested_window_all_flat_returns_the_full_index() -> None:
+    index = pd.date_range("2020-01-01", periods=4, tz="UTC")
+    weights = pd.DataFrame({"A": [0.0] * 4, "B": [0.0] * 4}, index=index)
+    window = screen.invested_window(weights)
+    pd.testing.assert_index_equal(window, index)
+
+
+def test_sample_metrics_short_sample_returns_sessions_only() -> None:
+    net = _series([0.01, 0.02, 0.03])
+    weights = pd.DataFrame({"A": [0.5, 0.5, 0.5]})
+    assert screen.sample_metrics(net, weights, net.index[:1]) == {"sessions": 1}
+
+
+def _short_path() -> tuple[pd.Series, pd.Series, pd.DataFrame]:
+    index = pd.date_range("2020-01-01", periods=5, tz="UTC")
+    gross = pd.Series(0.01, index=index)
+    turnover = pd.Series(0.0, index=index)
+    weights = pd.DataFrame({"A": [0.5] * 5}, index=index)
+    return gross, turnover, weights
+
+
+def test_walkforward_table_skips_folds_without_sessions() -> None:
+    gross, turnover, weights = _short_path()
+    splits = [{"test_start": "2030-01-01", "test_end": "2030-12-31"}]
+    df, pooled = screen.walkforward_table(gross, turnover, weights, splits, 3.0)
+    assert df.empty
+    assert pooled.empty
+
+
+def test_walkforward_empty_table_yields_nan_and_zero_folds() -> None:
+    gross, turnover, weights = _short_path()
+    splits = [{"test_start": "2030-01-01", "test_end": "2030-12-31"}]
+    assert math.isnan(screen.wf_mean_sharpe(gross, turnover, weights, splits, 3.0))
+    assert math.isnan(screen.wf_mean_canonical_sharpe(gross, turnover, weights, splits, 3.0))
+    assert screen.wf_summary(gross, turnover, weights, splits, True) == {"folds": 0}
 
 
 def test_gross_and_turnover_matches_the_repository_path_returns() -> None:

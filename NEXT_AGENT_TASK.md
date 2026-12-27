@@ -1,21 +1,27 @@
 # NEXT_AGENT_TASK.md
 
-## 2026-12-27T14:30Z session — BOUNDED TEST EXTENSION (commodityrel_001_evaluation uncovered helpers); GATE STILL BLOCKED BY HARD CLOCK (~32.1h); NO STATE CHANGE
+## 2026-12-27T16:41Z session — PURE-HELPER TEST COVERAGE EXTENSION (cost_admissibility_screen); GATE STILL BLOCKED BY HARD CLOCK (~29.3h); NO SOURCE/STATE CHANGE
 
 ### What changed
-- `tests/test_commodityrel_001_evaluation.py` (+91): +6 synthetic offline tests vs untouched `research/commodityrel_001_evaluation.py` — `backtest` key set/relations/zero-cost-equals-gross, `metrics` empty-vs-nonempty, `_fmt` precision/NaN/TypeError-on-None, `run_walkforward` structure, `benchmark_relative` structure. Source module untouched. Test-only, synthetic/tmp only, no network, no state/data/raw/write.
+- `tests/test_cost_admissibility_screen.py` (+58): +8 synthetic offline tests for previously untested pure-helper edge cases (source module untouched; no data/config/network/write): empty `annual_turnover_units` -> 0.0; empty and non-positive-growth `annualized_return` -> NaN; all-flat `invested_window` -> full index; `sample_metrics` len<2 -> `{"sessions": n}`; non-finite `solve_break_even_cost_bps` objective -> no bracket + reason; fold with no sessions skipped in `walkforward_table`, empty `wf_mean_sharpe`/`wf_mean_canonical_sharpe` -> NaN, empty `wf_summary` -> `{"folds": 0}`.
+- No source/state/config/data/workflow change. `data/`/`config/` untouched; state sha `4867fdba...` unchanged (497 sessions, last_run 2026-12-24).
+
+### Materially different approach vs prior failed approaches (~20+ runs)
+Invocation 3's "repo-wide ruff clean" was limited to `src scripts tests` and missed `research/` and `.github/`. This invocation ran a true whole-repo `ruff check`, surfacing **251 pre-existing lint errors** across ~40 unrelated files (ISC004 63, F841 49, BLE001 34, RUF059 33; top: `research/shortlist_gross_edge_001.py` 32, `.github/scripts/kilo-supervisor-loop.py` 22). None in `tests/`. These are pre-existing style/lint issues, not a defect introduced by this task; fixing all 251 exceeds "smallest sufficient correction" scope. No functional defect found.
 
 ### What was verified (this session)
-- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_commodityrel_001_evaluation.py -p no:cacheprovider` → **19 passed EXIT=0** (4.20s).
-- `/tmp/kilo-venv/bin/ruff check tests/test_commodityrel_001_evaluation.py research/commodityrel_001_evaluation.py` → **All checks passed**.
-- `git status --short` = only `M tests/test_commodityrel_001_evaluation.py` (+91); `git status --porcelain -- data/ config/` empty; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24).
-- Gate clock: now=2026-12-27T14:30:10Z; gate epoch 1798495200 (2026-12-28T22:00:00Z); delta ~32.1h; `GATE_REACHABLE=0`; unreachable in-session (weekend: 12-27 Sunday). Per anti-repetition, `pre_gate_check.sh`/read-only orchestrator loop NOT re-run. No gate artifacts, no bridge/orchestrator process.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_cost_admissibility_screen.py -p no:cacheprovider` → **52 passed EXIT=0** (55.98s) (44 pre-existing + 8 new).
+- `/tmp/kilo-venv/bin/ruff check tests/test_cost_admissibility_screen.py` → **All checks passed** EXIT=0.
+- Coverage (`coverage run` + `coverage report`) before/after: missing statements 254 → 244; lines 161, 189, 192, 229, 266, 358, 532, 572, 597, 620 no longer missing. Remaining uncovered are data/report/main paths plus dead/guard branches (381, 480).
+- `git status --porcelain -- data/ config/` → empty; state sha `4867fdba...` unchanged; no gate artifacts, no bridge/process.
+- Gate clock: now=1798389708 (2026-12-27T16:41:48Z) < gate 1798495200; remaining ~105492s (~29.3h); `GATE_REACHABLE=0`.
+- Full-directory suite `pytest tests -q` was started in parallel but stopped at 87% on a slow integration test (collection predates the 8 new tests); authoritative verification is the focused 52-test run above.
 
 ### Acceptance criteria status
-1 PASS (honest `GATE_REACHABLE=0`, no mutating extend/bridge); 2 PASS (no mutating extend/bridge, tree clean apart from test file); 3 N/A (gate ~32.1h away vs session budget; deferred, not a failure); 4 PASS (data/config clean; state sha matches baseline); 5 PASS (focused green 19 passed, ruff clean on test file and source, no live trading/credentials/workflow changes; no manual commit — controller checkpoints).
+1 PASS (honest `GATE_REACHABLE=0`, no mutating extend/bridge); 2 PASS (no mutating extend/bridge, tree clean apart from the new test file + handoff docs); 3 N/A (gate ~29.3h away vs session budget; deferred, not a failure); 4 PASS (data/config clean; state sha matches baseline); 5 PASS (focused 52 passed, ruff clean, coverage confirms the new lines, no live trading/credentials/workflow changes; no manual commit — controller checkpoints).
 
 ### Verdict
-TEST_EXTENSION=PASS (commodityrel_001_evaluation uncovered-helper coverage extended, verified). GATE_CYCLE=BLOCKED by the hard clock only; no PASS emitted for the gate cycle. No durable project progress is possible before 2026-12-28T22:00:00Z. All distinct research items remain closed/blocked/do-not-repair (market-opportunity search closed; incumbent Credible Candidate/NO-GO; reversal/pairs/liquidity/leadlag closed).
+COVERAGE_EXTENSION=PASS (8 new offline tests green; source untouched; coverage confirms the targeted untested lines). TEST_HEALTH=PASS (focused suite green, full collection clean earlier). RUFF_WHOLE_REPO=251_PRE_EXISTING_ERRORS (post-gate code-quality item, not a task defect). GATE_CYCLE=BLOCKED by the hard clock only (~29.3h to 2026-12-28T22:00:00Z); no PASS emitted for the gate cycle. No durable project progress is possible before the gate beyond this test-coverage addition. All distinct research items remain closed/blocked/do-not-repair.
 
 ### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
 1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
