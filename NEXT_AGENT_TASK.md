@@ -1,5 +1,34 @@
 # NEXT_AGENT_TASK.md
 
+## 2026-12-27T03:53Z session — BOUNDED TEST EXTENSION (commodity_relative_value_screen_001 pure helpers); GATE STILL BLOCKED BY HARD CLOCK (~45h); NO STATE CHANGE
+
+### What changed
+- `tests/test_commodity_relative_value_screen_001.py` 6→23 functions: +17 synthetic offline tests vs `research/commodity_relative_value_screen_001.py` (untouched) — `_fmt` rounding/digits, `annual` empty/zeros/constant closed form, `volatility` <2/constant/closed form, `sharpe` zero-vol fail-closed/closed form, `relative_weights` binary/sum-to-one/warm-up/rising-asset/empty, `_decision` rejected/exploratory/pre-registration branches; test-only, synthetic/tmp only, no network, no state/data/raw/write.
+
+### What was verified (this session)
+- `pytest -q tests/test_commodity_relative_value_screen_001.py` → **23 passed EXIT=0** (3.56s).
+- `/tmp/kilo-venv/bin/ruff check tests/test_commodity_relative_value_screen_001.py` → **All checks passed**.
+- Focused verification suite (`test_data_cost_inventory_001`/`002`, `test_post_gate_orchestrator`, `test_pre_gate_check`) → **148 passed EXIT=0** (92.04s).
+- `git status --short` = only `tests/test_commodity_relative_value_screen_001.py`; `git status --porcelain -- data/ config/` empty; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24).
+- Gate clock: now=2026-12-27T03:53:14Z; gate epoch 1798495200 (2026-12-28T22:00:00Z); delta ~45h; `GATE_REACHABLE=0`; unreachable in-session (weekend: 12-27 Sunday). Per anti-repetition, `pre_gate_check.sh`/read-only orchestrator loop NOT re-run.
+
+### Acceptance criteria status
+1 PASS (honest GATE_REACHABLE=0, no mutating extend/bridge); 2 PASS (no mutating extend/bridge, tree clean apart from the one synthetic test file); 3 N/A (gate ~45h away; deferred); 4 PASS (data/config clean); 5 PASS (focused green, ruff clean, no live trading/credentials/workflow changes).
+
+### Verdict
+TEST_EXTENSION=PASS (commodity_relative_value_screen_001 pure-helper coverage extended, verified). GATE_CYCLE=BLOCKED by the hard clock only; no PASS emitted for the gate cycle. No durable project progress is possible before 2026-12-28T22:00:00Z. All distinct research items remain closed, blocked, or explicitly "do not repair."
+
+### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=<current sha> bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle (or one `--wait-until-gate` bridge). Do not force a no-op; if `sessions extended: 0`, record no-op/blocked and stop.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op behavior intact.
+4. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+### Anti-repetition (important for the next agent)
+Do NOT re-run the identical `pre_gate_check.sh`/read-only orchestrator loop before the gate; it has been run ~20+ times today with no durable change (deterministic hard-clock blocker, not a defect). The only remaining durable action is the single gate cycle at/after 2026-12-28T22:00:00Z. Do not re-open resolved blockers.
+
+---
+
 ## 2026-12-27T02:59Z session — BOUNDED TEST EXTENSION (csmomentum_baseline_001); GATE STILL BLOCKED BY HARD CLOCK (~45.9h); NO STATE CHANGE
 
 ### What changed

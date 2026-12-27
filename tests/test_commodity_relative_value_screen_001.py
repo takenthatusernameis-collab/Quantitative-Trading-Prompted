@@ -30,6 +30,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -46,9 +48,15 @@ from research.commodity_relative_value_screen_001 import (
     SIGNAL_LAG_SESSIONS,
     SKIP_SESSIONS,
     SYMBOLS,
+    _decision,
+    _fmt,
+    annual,
     build_payload,
+    relative_weights,
     render_experiment,
     render_report,
+    sharpe,
+    volatility,
 )
 
 TOOL = "research/commodity_relative_value_screen_001.py"
@@ -204,3 +212,123 @@ def test_committed_metrics_match_a_fresh_measurement(payload):
     assert payload["switches"] == 30
     assert payload["rebalances"] == 248
     assert payload["relative_spread_vol_annual"] == pytest.approx(0.21554959, abs=1e-8)
+
+
+def _synthetic_close(periods: int = 400) -> pd.DataFrame:
+    idx = pd.date_range("2020-01-02", periods=periods, freq="B")
+    rng = np.random.default_rng(11)
+    gld = 100.0 * np.exp(np.cumsum(rng.normal(0.0005, 0.01, size=periods)))
+    dbc = 100.0 * np.exp(np.cumsum(rng.normal(0.0004, 0.012, size=periods)))
+    return pd.DataFrame({"GLD": gld, "DBC": dbc}, index=idx)
+
+
+def test_fmt_rounds_to_six_by_default():
+    assert _fmt(1.5) == "1.500000"
+    assert _fmt(0.0) == "0.000000"
+    assert _fmt(-0.1234567) == "-0.123457"
+    assert _fmt(2.718281828) == "2.718282"
+
+
+def test_fmt_respects_digits():
+    assert _fmt(1.5, 2) == "1.50"
+    assert _fmt(1.2345, 0) == "1"
+    assert _fmt(0.1, 4) == "0.1000"
+
+
+def test_annual_empty_is_zero():
+    assert annual(pd.Series(dtype=float)) == 0.0
+
+
+def test_annual_zeros_is_zero():
+    assert annual(pd.Series([0.0, 0.0, 0.0])) == 0.0
+
+
+def test_annual_constant_return_closed_form():
+    s = pd.Series([0.001] * 252)
+    assert annual(s) == pytest.approx(1.001**252 - 1.0, rel=1e-9)
+
+
+def test_volatility_needs_two_or_more():
+    assert volatility(pd.Series([0.01])) == 0.0
+    assert volatility(pd.Series(dtype=float)) == 0.0
+
+
+def test_volatility_constant_is_zero():
+    assert volatility(pd.Series([0.05] * 10)) == 0.0
+
+
+def test_volatility_closed_form():
+    s = pd.Series([0.01, -0.01])
+    assert volatility(s) == pytest.approx(
+        float(s.std(ddof=1) * np.sqrt(252.0)), rel=1e-9
+    )
+
+
+def test_sharpe_zero_vol_is_zero():
+    # An exactly-constant series has zero volatility: sharpe fails closed to 0.0
+    # for any risk-free rate (no division by zero).
+    s = pd.Series([0.0] * 10)
+    assert sharpe(s, 0.02) == 0.0
+    assert sharpe(s, 0.0) == 0.0
+
+
+def test_sharpe_closed_form():
+    s = pd.Series([0.01] * 252)
+    ann = 1.01**252 - 1.0
+    vol = float(s.std(ddof=1) * np.sqrt(252.0))
+    expected = (ann - 0.02) / vol if vol > 0 else 0.0
+    assert sharpe(s, 0.02) == pytest.approx(expected, rel=1e-9)
+
+
+def test_relative_weights_binary_and_sum_to_one():
+    close = _synthetic_close()
+    w = relative_weights(close)
+    assert list(w.columns) == ["GLD", "DBC"]
+    assert ((w == 0.0) | (w == 1.0)).all().all()
+    # Each session is fully in one asset or fully in cash (warm-up rows are 0).
+    assert (w.sum(axis=1).isin([0.0, 1.0])).all()
+
+
+def test_relative_weights_rising_asset_held_after_warmup():
+    idx = pd.date_range("2020-01-02", periods=400, freq="B")
+    close = pd.DataFrame(
+        {"GLD": np.linspace(100, 110, len(idx)), "DBC": np.linspace(100, 90, len(idx))},
+        index=idx,
+    )
+    w = relative_weights(close)
+    assert (w["GLD"].iloc[-100:] == 1.0).all()
+    assert (w["DBC"].iloc[-100:] == 0.0).all()
+
+
+def test_relative_weights_empty_frame():
+    close = pd.DataFrame(
+        {"GLD": pd.Series(dtype=float), "DBC": pd.Series(dtype=float)},
+        index=pd.DatetimeIndex([]),
+    )
+    w = relative_weights(close)
+    assert w.empty
+    assert list(w.columns) == ["GLD", "DBC"]
+
+
+def test_decision_rejected_when_excess_non_positive():
+    payload = {"excess_net_annual": -0.01, "net_sharpe": 1.0}
+    assert "Rejected/Failed at the screen stage" in _decision(payload)
+
+
+def test_decision_exploratory_when_excess_positive_below_floor():
+    payload = {"excess_net_annual": 0.01, "net_sharpe": 0.5}
+    decision = _decision(payload)
+    assert "exploratory signal at best" in decision
+    assert "promotion floor is not met" in decision
+
+
+def test_decision_pre_registration_signal_when_excess_positive_at_floor():
+    payload = {"excess_net_annual": 0.001, "net_sharpe": 0.9}
+    decision = _decision(payload)
+    assert "exploratory signal for pre-registration" in decision
+    assert "not a promotion" in decision
+
+
+def test_decision_sharpe_below_floor_stays_exploratory():
+    payload = {"excess_net_annual": 0.01, "net_sharpe": 0.899999}
+    assert "exploratory signal at best" in _decision(payload)
