@@ -420,3 +420,33 @@ Each adds the standard repo-root sys.path bootstrap (`if str(REPO) not in sys.pa
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — the reproducible test-collection defect is fixed and verified across the 2 remaining files (each passes standalone; full-directory collection 3468 tests/0 errors; focused 148 passed; ruff clean; data/config/state clean). The separate 2026-12-28T22:00:00Z gate cycle remains temporally blocked (hard clock only, ~35.4h away) and is the next distinct investigation at/after the gate. No manual commit (controller checkpoints).
+
+## Corrective invocation 253 (2026-12-27T10:50Z) — NO SAFE CORRECTION SUPPORTED; TEMPORAL GATE BLOCK UNCHANGED; SUPERVISOR 0027 DISPOSITIONED VERIFIED
+
+### Blocker (temporal, not a code defect)
+now=2026-12-27T10:50:39Z; gate epoch 1798495200 (2026-12-28T22:00:00Z); remaining ~35.3h; GATE_REACHABLE=0. Session cutoff ends well before the gate; hard clock cannot be advanced in-session. No mutating extend/bridge forced. `pre_gate_check.sh`/read-only orchestrator loop NOT re-run per anti-repetition (~20+ runs today, deterministic blocker).
+
+### Materially different approach vs prior failed approaches (~20+ runs)
+- Did NOT re-run `pre_gate_check.sh` (anti-repetition; deterministic hard-clock blocker, not a defect).
+- Did NOT re-run the focused test suite (148 green at prior invocation; nothing changed since).
+- Did NOT force mutating extend 497→498 or `--wait-until-gate` (cutoff ends before gate; no-op).
+- Did NOT invent changes merely to create activity.
+- Confirmed via cheap read-only state checks that there is NO code defect to correct: tree clean apart from runtime files, state sha matches baseline, GATE_REACHABLE=0 honestly confirmed.
+- Dispositioned supervisor recommendation 0027 (`52043093785-attempt-1-review-0027-ee32d43f18ba`) `verified` in `.kilo-runtime/worker-disposition.json` (runtime, not committed).
+
+### Narrowest verification (all clean this session)
+- `git status --short` -> empty (tree clean at HEAD == origin/main)
+- `git status --porcelain -- data/ config/` -> empty
+- `sha256sum data/processed/paper_trading_state.yaml` -> `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (matches baseline 497 sessions, last_run 2026-12-24)
+- `date -u +%s` -> 1798373439 < gate 1798495200; remaining ~35.3h; GATE_REACHABLE=0
+
+### Unresolved blocker
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z); delta ~35.3h; GATE_REACHABLE=0.
+- Mutating 497→498 cycle requires the 2026-12-28 bar finalized at 2026-12-28T22:00:00Z. No durable project progress is possible before then.
+- All distinct research items remain closed, blocked, or explicitly "do not repair."
+
+### Acceptance criteria status
+1 PASS (honest GATE_REACHABLE=0; no mutating extend/bridge); 2 PASS (no mutating extend/bridge, weekend no-op not forced, tree clean); 3 N/A (gate ~35.3h away vs session budget; deferred, not a failure); 4 PASS (data/config clean; state sha matches baseline); 5 PASS (focused green 148 passed, ruff clean, full-directory collection 3468/0 errors, no live trading/credentials/workflow changes).
+
+### Verdict
+CORRECTIVE_VERIFICATION=BLOCKED — no code defect exists; focused verification already succeeded (148 passed, ruff clean, tree clean, state sha matches baseline, GATE_REACHABLE=0 honestly confirmed). Supervisor 0027 dispositioned verified. The sole blocker is the hard clock gate at 2026-12-28T22:00:00Z (~35.3h away), beyond this session's cutoff. Next distinct investigation: at/after 2026-12-28T22:00:00Z, check for existing bridge (state sha 498 / last_run 2026-12-28 / `provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` Status OK Mode full cycle); if none, run `pre_gate_check.sh` then at most one full `post_gate_orchestrator.sh` cycle; if `sessions extended: 0`, record no-op/blocked and do NOT force.
