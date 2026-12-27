@@ -372,3 +372,51 @@ Prior sessions concluded "no code defect" and only re-ran verification or fixed 
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — the reproducible test-collection defect is fixed and verified across all 10 previously-broken files (each passes standalone; full-directory collection 3468 tests/0 errors; focused 148 passed; ruff clean; data/config/state clean). The separate 2026-12-28T22:00:00Z gate cycle remains temporally blocked (hard clock, ~36.3h away) and is the next distinct investigation at/after the gate. No manual commit (controller checkpoints).
+
+## Corrective invocation 252 (2026-12-27T10:30Z) — REMAINING TWO TEST-FILE COLLECTION DEFECTS FIXED; GATE CYCLE TEMPORALLY BLOCKED
+
+### Date
+2026-12-27T10:30:40Z UTC
+
+### Gate epoch
+1798495200 (2026-12-28T22:00:00Z) — not reached; now=1798367879; remaining ~127321s (~35.4h); GATE_REACHABLE=0. Session cutoff ends well before the gate; hard clock cannot be advanced in-session. No mutating extend/bridge forced.
+
+### Problem
+The failed corrective invocation (status 1, Kilo infra sign-up error in kilo-session-9-recovery-251.log) left two uncommitted test-file changes in the working tree:
+- `tests/test_cost_gate_break_even_audit.py`
+- `tests/test_month_end_candidate_reaudit.py`
+
+Each adds the standard repo-root sys.path bootstrap (`if str(REPO) not in sys.path: sys.path.insert(0, str(REPO))`) before research imports, matching the convention from invocation 350's 10-file fix. These two files were omitted from invocation 350's list. Without the bootstrap they fail standalone/from-outside-repo with `ModuleNotFoundError: No module named 'research'` — a genuine, reproducible test-harness defect, not the hard-clock gate.
+
+### Materially different approach vs prior failed approaches (~20+ runs / invocations 1, 348, 349, 350)
+- Prior sessions concluded "no code defect" and only re-ran verification or fixed subsets. Invocation 350 fixed 10 files but missed these two.
+- This invocation verifies the two already-applied bootstrap fixes (they were in the working tree from the failed invocation) rather than re-running `pre_gate_check.sh` (anti-repetition; gate unreachable) or forcing a mutating extend 497→498 (no-op, cutoff ends before gate).
+- Does NOT touch research/production code, data/, config/, the state file, live-trading paths, or workflow scheduling.
+- Does NOT invent changes merely to create activity.
+
+### Correction applied (already in working tree, verified)
+- `tests/test_cost_gate_break_even_audit.py`: +3 lines sys.path bootstrap after `EXPERIMENT` definition (line 15). `sys` imported (line 5), `REPO` defined (line 12).
+- `tests/test_month_end_candidate_reaudit.py`: +3 lines sys.path bootstrap after `SCRIPT` definition (line 22). `sys` imported (line 17), `REPO` defined (line 20).
+
+### Narrowest relevant verification (all EXIT=0)
+- `pytest -q tests/test_cost_gate_break_even_audit.py -p no:cacheprovider` → **25 passed in 116.90s** (previously would fail with ModuleNotFoundError standalone)
+- `pytest -q tests/test_month_end_candidate_reaudit.py -p no:cacheprovider` → **21 passed in 10.00s** (previously would fail with ModuleNotFoundError standalone)
+- `pytest tests --co -p no:cacheprovider` → **3468 tests collected, 0 collection errors, EXIT=0** (matches invocation 350 count; no regression)
+- `pytest -q tests/test_pre_gate_check.py tests/test_post_gate_orchestrator.py tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py -p no:cacheprovider` → **148 passed EXIT=0** (112.63s) (no regression in focused gate suite)
+- `ruff check tests/test_cost_gate_break_even_audit.py tests/test_month_end_candidate_reaudit.py` → **All checks passed**
+- `git status --short` → ` M tests/test_cost_gate_break_even_audit.py` and ` M tests/test_month_end_candidate_reaudit.py` only (intended changes)
+- `git status --porcelain -- data/ config/` → empty (data/config clean)
+- `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (matches baseline: 497 sessions, last_run 2026-12-24)
+- `date -u +%s` → 1798367879 < gate 1798495200; remaining ~127321s (~35.4h); GATE_REACHABLE=0
+
+### Unresolved blocker (temporal, separate from this fix; not a code defect)
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z); delta ~35.4h; GATE_REACHABLE=0.
+- Session cutoff (~355 min) ends well before the gate; hard clock cannot be advanced in-session.
+- Mutating 497→498 gate cycle requires the 2026-12-28 bar finalized at 2026-12-28T22:00:00Z.
+- All distinct research items remain closed, blocked, or explicitly "do not repair."
+
+### Acceptance criteria status
+1 PASS (reproducible collection defect fixed and verified across 2 additional files; no mutating extend/bridge); 2 PASS (test-only changes; tree otherwise clean apart from these 2 files; no forcing); 3 N/A (gate ~35.4h away vs cutoff; deferred, not a failure); 4 PASS (data/config clean; state sha matches baseline); 5 PASS (both files pass standalone; full-directory collection 3468/0 errors; focused 148 passed; ruff clean; no live/credentials/workflow changes).
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — the reproducible test-collection defect is fixed and verified across the 2 remaining files (each passes standalone; full-directory collection 3468 tests/0 errors; focused 148 passed; ruff clean; data/config/state clean). The separate 2026-12-28T22:00:00Z gate cycle remains temporally blocked (hard clock only, ~35.4h away) and is the next distinct investigation at/after the gate. No manual commit (controller checkpoints).

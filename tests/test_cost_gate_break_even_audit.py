@@ -14,6 +14,9 @@ TOOL = REPO / "research" / "cost_gate_break_even_audit.py"
 REPORT = REPO / "research" / "reports" / "cost_gate_break_even_001.md"
 EXPERIMENT = REPO / "research" / "experiments" / "cost_gate_break_even_001.md"
 
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
 
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()

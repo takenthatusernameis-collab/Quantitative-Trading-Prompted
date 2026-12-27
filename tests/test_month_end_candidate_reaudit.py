@@ -21,6 +21,9 @@ REPO = Path(__file__).resolve().parents[1]
 REPORT = REPO / "research" / "reports" / "month_end_candidate_reaudit_001.md"
 SCRIPT = "research/month_end_candidate_reaudit.py"
 
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
 
 def test_committed_report_is_reproducible_from_a_fresh_run():
     committed = REPORT.read_bytes()
