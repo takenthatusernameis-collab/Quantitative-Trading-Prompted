@@ -1,6 +1,34 @@
 # NEXT_AGENT_TASK.md
 
-## 2026-12-27T00:03Z session — SAFETY-NET CHECK ONLY; GATE STILL BLOCKED BY HARD CLOCK (~45.9h); NO DURABLE CHANGE
+## 2026-12-27T02:59Z session — BOUNDED TEST EXTENSION (csmomentum_baseline_001); GATE STILL BLOCKED BY HARD CLOCK (~45.9h); NO STATE CHANGE
+
+### What changed
+- `tests/test_csmomentum_baseline_001.py` 14→35 functions: +20 synthetic offline tests vs `research/csmomentum_baseline_001.py` (untouched) — `compute_momentum` empty panel / skip=0, `month_end_dates` empty / single-month, `build_cs_weights` zero-before-first-rebalance / few-assets / all-NaN-momentum-skip, `portfolio_returns` zero-weights, `turnover_series` empty / single-row, `apply_costs` zero-turnover / zero-bps, `compute_metrics` single-element / NaN-skip, `format_metrics_block` empty / formatted, `generate_report` empty-metrics branch, frozen constants pinned, `_get_git_hash` unknown / git-match, `load_panel` success path; test-only, synthetic/tmp only, no network, no state/data/raw/write.
+- `.kilo-runtime/worker-disposition.json`: recommendation `52021324749-attempt-1-review-0004-080ea634b3de` dispositioned `rejected_with_reason` — its advice to run `pre_gate_check.sh` with the heartbeat CUTOFF_EPOCH conflicts with the anti-repetition instruction (gate unreachable until 2026-12-28T22:00:00Z, ~45.9h, GATE_REACHABLE=0); runtime file only, not committed.
+
+### What was verified (this session)
+- `pytest -q tests/test_csmomentum_baseline_001.py` → **35 passed EXIT=0** (0.45s).
+- `ruff check tests/test_csmomentum_baseline_001.py research/csmomentum_baseline_001.py` → **All checks passed**.
+- `git status --short` = only `tests/test_csmomentum_baseline_001.py`; `git status --porcelain -- data/ config/` empty; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24).
+- Gate clock: now=2026-12-27T02:59:27Z; gate epoch 1798495200 (2026-12-28T22:00:00Z); delta ~165413s (~45.9h); `GATE_REACHABLE=0`; unreachable in-session (weekend: 12-27 Sunday). Per anti-repetition, `pre_gate_check.sh`/read-only orchestrator loop NOT re-run.
+
+### Acceptance criteria status
+1 PASS (honest GATE_REACHABLE=0, no mutating extend/bridge); 2 PASS (no mutating extend/bridge, tree clean apart from the one synthetic test file); 3 N/A (gate ~45.9h away; deferred); 4 PASS (data/config clean); 5 PASS (focused green, ruff clean, no live trading/credentials/workflow changes).
+
+### Verdict
+TEST_EXTENSION=PASS (csmomentum_baseline_001 coverage extended, verified). GATE_CYCLE=BLOCKED by the hard clock only; no PASS emitted for the gate cycle. No durable project progress is possible before 2026-12-28T22:00:00Z. All distinct research items remain closed, blocked, or explicitly "do not repair."
+
+### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=<current sha> bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle (or one `--wait-until-gate` bridge). Do not force a no-op; if `sessions extended: 0`, record no-op/blocked and stop.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op behavior intact.
+4. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+### Anti-repetition (important for the next agent)
+Do NOT re-run the identical `pre_gate_check.sh`/read-only orchestrator loop before the gate; it has been run ~20+ times today with no durable change (deterministic hard-clock blocker, not a defect). The only remaining durable action is the single gate cycle at/after 2026-12-28T22:00:00Z. Do not re-open resolved blockers.
+
+---
+
 
 ### What changed
 No code/data/config/test/state change. HEAD `d9ee662` == `origin/main`; tree clean; `data/` and `config/` clean. `pre_gate_check.sh` deliberately NOT re-run per anti-repetition instruction (deterministic hard-clock blocker, ~20+ runs today). Gate epoch 1798495200 (2026-12-28T22:00:00Z) is ~165413s (~45.9h) in the future; `GATE_REACHABLE=0`. No `provider_digest_20261228.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261228.md`, no bridge/orchestrator process. All distinct research items remain closed/blocked/do-not-repair.
