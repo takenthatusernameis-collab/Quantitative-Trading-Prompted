@@ -314,3 +314,61 @@ CORRECTIVE_VERIFICATION=BLOCKED — focused verification already succeeded (148 
 
 ### Verdict
 Corrective verdict: PASS — the reproducible test-collection defect is fixed and focused verification actually succeeded (single file 24 passed; full-directory collection 3441/0 errors; focused 148 passed; ruff clean; data/config/state clean). The separate 2026-12-28T22:00:00Z gate cycle is not run (temporal, GATE_REACHABLE=0, cutoff ends first) and remains the next distinct investigation at/after the gate. No manual commit (controller checkpoints).
+
+## Corrective invocation 350 (2026-12-27T09:39Z) — REPRODUCIBLE TEST-COLLECTION DEFECT FIXED IN 10 FILES; FOCUSED VERIFICATION PASSED; GATE CYCLE STILL TEMPORALLY NOT RUN
+
+### Blocker (temporal, separate from this correction; not a code defect)
+Gate epoch 1798495200 (2026-12-28T22:00:00Z); now=2026-12-27T09:39:59Z; remaining ~36.3h; GATE_REACHABLE=0. Session cutoff (~355 min) ends well before the gate; hard clock cannot be advanced in-session. No durable gate-cycle progress possible before then.
+
+### Materially different approach vs prior failed approaches (~20+ runs / invocations 1, 348, 349)
+Prior sessions concluded "no code defect" and only re-ran verification or fixed a single file (invocation 349 fixed test_annual_subset_riskparity_vs_oneoverN_932.py only). This invocation:
+- Identified a concrete, reproducible defect across 10 test files: each imports `from research import ...` (or `import research....`) without first adding the repo root to sys.path, causing `ModuleNotFoundError: No module named 'research'` when run standalone or from outside the repo directory. Confirmed via collection error from /tmp.
+- Applied the smallest justified correction: added the standard repo-root sys.path bootstrap (`REPO_ROOT = Path(__file__).resolve().parents[1]; if str(REPO_ROOT) not in sys.path: sys.path.insert(0, str(REPO_ROOT))`) before the research import in each file, matching the convention used by sibling test files (e.g. tests/test_audit_state_aggregates.py:7-9).
+- Did NOT re-run `pre_gate_check.sh` (anti-repetition; deterministic hard-clock blocker).
+- Did NOT force mutating extend 497→498 or a bridge (cutoff ends before the gate; would be a no-op).
+- Did NOT modify data/, config/, the state file, live-trading paths, or workflow scheduling.
+- Did NOT invent changes merely to create activity.
+
+### Correction applied (10 files, +sys.path bootstrap before `from research import ...` / `import research....`)
+- `tests/test_cryptofunding_001_evaluation.py` — added `import sys` already present; added bootstrap before line 25 import.
+- `tests/test_equity_volatility_data_gate_fetch.py` — added `import sys` + `from pathlib import Path` already present; added bootstrap before line 30 import.
+- `tests/test_extend_paper_trading_state.py` — added `import sys`; `from pathlib import Path` already present; added bootstrap before line 18 import.
+- `tests/test_mechanism_comparison_001.py` — `import sys` and `from pathlib import Path` already present; moved bootstrap before line 22 import (REPO_ROOT was defined at line 24, after the import).
+- `tests/test_riskparity_annual_subset_001.py` — added `import sys` and `from pathlib import Path`; added bootstrap before line 15 import.
+- `tests/test_run_mom121_microcap_exploratory.py` — added `import sys` and `from pathlib import Path`; added bootstrap before line 16 import.
+- `tests/test_run_microcap_exploratory.py` — added `import sys` and `from pathlib import Path`; added bootstrap before line 13 import.
+- `tests/test_run_paper_trading_replay.py` — added `import sys` and `from pathlib import Path`; added bootstrap before line 19 import.
+- `tests/test_run_overnight_drift_exploratory.py` — added `import sys`; `from pathlib import Path` already present; added bootstrap before line 17 import.
+- `tests/test_run_cycle15_c4_corrected.py` — added `import sys` and `from pathlib import Path`; added bootstrap before line 19 import.
+
+### Narrowest verification (exact commands and outputs, all EXIT=0)
+- Standalone from /tmp (repo root NOT on sys.path):
+  - `pytest test_cryptofunding_001_evaluation.py` → 19 passed (9.92s)
+  - `pytest test_equity_volatility_data_gate_fetch.py` → 19 passed (1.40s)
+  - `pytest test_extend_paper_trading_state.py` → 40 passed (0.82s)
+  - `pytest test_mechanism_comparison_001.py` → 20 passed (11.38s)
+  - `pytest test_riskparity_annual_subset_001.py` → 22 passed (2.69s)
+  - `pytest test_run_mom121_microcap_exploratory.py` → 17 passed (0.69s)
+  - `pytest test_run_microcap_exploratory.py` → 22 passed (1.30s)
+  - `pytest test_run_paper_trading_replay.py` → 19 passed (1.61s)
+  - `pytest test_run_overnight_drift_exploratory.py` → 28 passed (2.08s)
+  - `pytest test_run_cycle15_c4_corrected.py` → 20 passed (2.80s)
+  (Previously: each exited non-zero with `ModuleNotFoundError: No module named 'research'`.)
+- Full-directory collection: `pytest tests --co -p no:cacheprovider` → **3468 tests collected, 0 collection errors, EXIT=0**.
+- Focused 4-file gate suite: `pytest tests/test_pre_gate_check.py tests/test_post_gate_orchestrator.py tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py -p no:cacheprovider` → **148 passed EXIT=0** (113.23s) (no regression).
+- `ruff check` on all 10 modified files → **All checks passed**.
+- `git status --short` → only the 10 `M tests/test_*.py` entries; no data/config/state changes.
+- `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (matches baseline, 497 sessions, last_run 2026-12-24).
+- `git status --porcelain -- data/ config/` → empty.
+
+### Unresolved blocker (temporal, separate from this fix)
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z); delta ~36.3h; GATE_REACHABLE=0.
+- Session cutoff (~355 min) ends well before the gate; hard clock cannot be advanced in-session.
+- Mutating 497→498 cycle requires the 2026-12-28 bar finalized at 2026-12-28T22:00:00Z.
+- All distinct research items remain closed, blocked, or explicitly "do not repair."
+
+### Acceptance criteria status
+1 PASS (reproducible collection defect fixed and verified across 10 files; no mutating extend/bridge); 2 PASS (test-only changes; tree otherwise clean; no forcing); 3 N/A (gate ~36.3h away vs cutoff; deferred, not a failure); 4 PASS (data/config clean; state sha matches baseline); 5 PASS (all 10 files pass standalone; full-directory collection 3468/0 errors; focused 148 passed; ruff clean; no live/credentials/workflow changes).
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — the reproducible test-collection defect is fixed and verified across all 10 previously-broken files (each passes standalone; full-directory collection 3468 tests/0 errors; focused 148 passed; ruff clean; data/config/state clean). The separate 2026-12-28T22:00:00Z gate cycle remains temporally blocked (hard clock, ~36.3h away) and is the next distinct investigation at/after the gate. No manual commit (controller checkpoints).
