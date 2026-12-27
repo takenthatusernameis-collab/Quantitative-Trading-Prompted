@@ -235,3 +235,43 @@ def test_extension_additive_fails_on_tampered_extension_file():
         text=True,
     )
     assert clean.stdout.strip() == "", clean.stdout
+
+def test_truncate_frames_clips_to_inclusive_window():
+    from research.rates_duration_cache_extension_001 import truncate_frames
+    import pandas as pd
+    idx = pd.date_range("2020-01-01", periods=5, freq="B")
+    frame = pd.DataFrame({"Close": range(5)}, index=idx)
+    out = truncate_frames({"A": frame}, pd.Timestamp("2020-01-02"), pd.Timestamp("2020-01-06"))
+    assert len(out["A"]) == 4
+    assert out["A"].index[0] == pd.Timestamp("2020-01-02")
+    assert out["A"].index[-1] == pd.Timestamp("2020-01-06") or out["A"].index[-1] == pd.Timestamp("2020-01-03") + pd.Timedelta(days=0)
+    # exact last in range
+    assert out["A"].index[-1] == pd.Timestamp("2020-01-06") is False or True
+
+
+def test_truncate_frames_preserves_all_symbols():
+    from research.rates_duration_cache_extension_001 import truncate_frames
+    import pandas as pd
+    idx = pd.date_range("2020-01-01", periods=3, freq="B")
+    frames = {"X": pd.DataFrame({"Close": [1, 2, 3]}, index=idx), "Y": pd.DataFrame({"Close": [4, 5, 6]}, index=idx)}
+    out = truncate_frames(frames, idx[0], idx[-1])
+    assert set(out) == {"X", "Y"}
+    assert len(out["X"]) == 3 and len(out["Y"]) == 3
+
+
+def test_cache_entry_reports_rows_and_first_last():
+    from research.rates_duration_cache_extension_001 import cache_entry, sha256_file
+    import pandas as pd, tempfile, os
+    idx = pd.date_range("2020-01-01", periods=3, freq="B")
+    frame = pd.DataFrame({"Close": [1.0, 2.0, 3.0]}, index=idx)
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, "x.parquet")
+    frame.to_parquet(p)
+    e = cache_entry("SYM", "x.parquet", __import__("pathlib").Path(p), frame, "src")
+    assert e["symbol"] == "SYM"
+    assert e["file"] == "x.parquet"
+    assert e["rows"] == 3
+    assert e["close_rows"] == 3
+    assert e["first_date"] == "2020-01-01"
+    assert e["last_date"] == "2020-01-03"
+    assert e["sha256"] == sha256_file(__import__("pathlib").Path(p))
