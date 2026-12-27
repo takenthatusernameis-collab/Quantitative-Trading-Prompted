@@ -30,7 +30,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pandas as pd
 import pytest
+
+import research.rates_duration_data_gate_001 as mod
 
 REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
@@ -234,3 +237,247 @@ def test_scratch_fetch_is_regenerated_outside_the_repo():
     assert not Path("/tmp/scratchpad/rates_duration_fetch").resolve().is_relative_to(
         REPO
     )
+
+
+# --- Synthetic offline tests for the pure helpers (no scratch fetch, no network) ---
+
+
+def _price_frame(rows: list[tuple[str, float]]) -> pd.DataFrame:
+    """Build a Close-only frame from (date, close) rows.
+
+    The index is normalized to naive-free UTC, matching what
+    ``mod.load_frame`` produces for committed/fetched frames, so the
+    tz-aware comparisons inside ``panel_measurement`` and
+    ``compare_with_cache`` do not raise.
+    """
+    index = pd.DatetimeIndex([pd.Timestamp(r[0]) for r in rows]).tz_localize("UTC")
+    return pd.DataFrame({"Close": [r[1] for r in rows]}, index=index)
+
+
+def _write_parquet(root: Path, name: str, frame: pd.DataFrame) -> Path:
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / name
+    frame.to_parquet(path)
+    return path
+
+
+class TestMeasurePrice:
+    """Tests for ``measure_price`` integrity counters and fail-closed edges."""
+
+    def test_basic_counts_and_bounds(self):
+        frame = _price_frame(
+            [
+                ("2020-01-02", 100.0),
+                ("2020-01-03", 110.0),
+                ("2020-01-06", 90.0),
+            ]
+        )
+        out = mod.measure_price("TLT", frame)
+        assert out["symbol"] == "TLT"
+        assert out["rows"] == 3
+        assert out["close_rows"] == 3
+        assert out["first"] == "2020-01-02"
+        assert out["last"] == "2020-01-06"
+        assert out["missing_prices"] == 0
+        assert out["dup_timestamps"] == 0
+        assert out["non_positive_prices"] == 0
+        assert out["first_close"] == 100.0
+        assert out["last_close"] == 90.0
+        assert 0.18 < out["max_abs_1d_return"] < 0.19
+        assert out["jumps_gt_3pct"] == 2
+
+    def test_non_positive_close_counted(self):
+        frame = _price_frame(
+            [
+                ("2020-01-02", 100.0),
+                ("2020-01-03", 0.0),
+                ("2020-01-06", -5.0),
+            ]
+        )
+        out = mod.measure_price("ZN=F", frame)
+        assert out["non_positive_prices"] == 2
+        assert out["close_rows"] == 3
+
+    def test_missing_close_dropped_from_close_rows(self):
+        frame = _price_frame(
+            [
+                ("2020-01-02", 100.0),
+                ("2020-01-03", float("nan")),
+                ("2020-01-06", 110.0),
+            ]
+        )
+        out = mod.measure_price("ZT=F", frame)
+        assert out["rows"] == 3
+        assert out["close_rows"] == 2
+        assert out["missing_prices"] == 1
+
+    def test_single_row_has_nan_max_return(self):
+        frame = _price_frame([("2020-01-02", 100.0)])
+        out = mod.measure_price("TLT", frame)
+        assert pd.isna(out["max_abs_1d_return"])
+        assert out["jumps_gt_3pct"] == 0
+
+    def test_duplicate_timestamps_counted(self):
+        frame = _price_frame(
+            [
+                ("2020-01-02", 100.0),
+                ("2020-01-02", 101.0),
+                ("2020-01-03", 102.0),
+            ]
+        )
+        out = mod.measure_price("TLT", frame)
+        assert out["dup_timestamps"] == 1
+
+
+class TestMeasureYield:
+    """Tests for ``measure_yield`` integrity counters and range checks."""
+
+    def test_in_range_no_outliers(self):
+        frame = _price_frame(
+            [
+                ("2020-01-02", 2.0),
+                ("2020-01-03", 2.5),
+                ("2020-01-06", 3.0),
+            ]
+        )
+        out = mod.measure_yield("^FVX", frame)
+        assert out["value_rows"] == 3
+        assert out["missing_values"] == 0
+        assert out["non_finite"] == 0
+        assert out["outside_plausible_range"] == 0
+        assert out["outliers_gt_25pct"] == 0
+        assert out["min_value"] == 2.0
+        assert out["max_value"] == 3.0
+
+    def test_non_finite_and_out_of_range_counted(self):
+        frame = pd.DataFrame(
+            {"Close": [2.0, float("inf"), -10.0, 50.0, 3.0]},
+            index=pd.DatetimeIndex(
+                [
+                    pd.Timestamp("2020-01-02"),
+                    pd.Timestamp("2020-01-03"),
+                    pd.Timestamp("2020-01-06"),
+                    pd.Timestamp("2020-01-07"),
+                    pd.Timestamp("2020-01-08"),
+                ]
+            ),
+        )
+        out = mod.measure_yield("^TNX", frame)
+        assert out["non_finite"] == 1
+        assert out["outside_plausible_range"] == 2
+        assert out["value_rows"] == 4
+
+
+class TestSessionSplits:
+    """Tests for the session-calendar split generator."""
+
+    def test_too_short_returns_empty(self):
+        sessions = pd.DatetimeIndex(pd.bdate_range("2020-01-02", periods=10))
+        assert mod.session_splits(sessions) == []
+
+    def test_enough_sessions_yields_folds(self):
+        sessions = pd.DatetimeIndex(pd.bdate_range("2000-01-01", "2012-01-01"))
+        folds = mod.session_splits(sessions)
+        assert len(folds) >= 1
+        assert set(folds[0]) == {
+            "fold",
+            "train_start",
+            "train_end",
+            "test_start",
+            "test_end",
+        }
+
+
+class TestCompareWithCache:
+    """Tests for the committed-cache comparison, including the absent branches."""
+
+    def test_symbol_not_cached_returns_absent(self, tmp_path):
+        frame = _price_frame([("2020-01-02", 100.0)])
+        out = mod.compare_with_cache("^FVX", frame, tmp_path / "raw")
+        assert out["cache_present"] is False
+        assert out["symbol"] == "^FVX"
+        assert out["overlap_sessions"] == 0
+
+    def test_cache_file_missing_returns_absent(self, tmp_path):
+        frame = _price_frame([("2020-01-02", 100.0)])
+        out = mod.compare_with_cache("TLT", frame, tmp_path / "raw")
+        assert out["cache_present"] is False
+
+    def test_identical_overlap_and_extension_before_cache(self, tmp_path):
+        raw = tmp_path / "raw"
+        _write_parquet(
+            raw,
+            "TLT.parquet",
+            _price_frame(
+                [
+                    ("2020-01-06", 102.0),
+                    ("2020-01-07", 103.0),
+                ]
+            ),
+        )
+        upstream = _price_frame(
+            [
+                ("2020-01-02", 100.0),
+                ("2020-01-03", 101.0),
+                ("2020-01-06", 102.0),
+            ]
+        )
+        out = mod.compare_with_cache("TLT", upstream, raw)
+        assert out["cache_present"] is True
+        assert out["overlap_sessions"] == 1
+        assert out["identical_sessions"] == 1
+        assert out["max_abs_diff"] == 0.0
+        assert out["extension_sessions"] == 2
+        assert out["extension_first"] == "2020-01-02"
+        assert out["extension_last"] == "2020-01-03"
+
+
+class TestLoadFrame:
+    """Tests for frame loading and index normalisation."""
+
+    def test_requires_close_column(self, tmp_path):
+        path = tmp_path / "f.parquet"
+        pd.DataFrame(
+            {"Open": [1.0]},
+            index=pd.DatetimeIndex([pd.Timestamp("2020-01-02")]),
+        ).to_parquet(path)
+        with pytest.raises(mod.GateError):
+            mod.load_frame(path)
+
+    def test_normalises_naive_index_to_utc(self, tmp_path):
+        path = tmp_path / "f.parquet"
+        pd.DataFrame(
+            {"Close": [1.0, 2.0]},
+            index=pd.DatetimeIndex(
+                [pd.Timestamp("2020-01-02"), pd.Timestamp("2020-01-03")]
+            ),
+        ).to_parquet(path)
+        out = mod.load_frame(path)
+        assert out.index.tz is not None
+        assert str(out.index.tz) == "UTC"
+
+
+class TestPanelMeasurement:
+    """Tests for multi-instrument panel measurement."""
+
+    def test_common_inception_is_latest_start(self):
+        early = _price_frame(
+            [
+                ("2010-01-01", 1.0),
+                ("2010-01-02", 2.0),
+            ]
+        )
+        late = _price_frame(
+            [
+                ("2010-03-01", 3.0),
+                ("2010-03-02", 4.0),
+            ]
+        )
+        out = mod.panel_measurement({"A": early, "B": late})
+        assert out["common_inception"] == "2010-03-01"
+
+    def test_too_short_zero_folds(self):
+        frame = _price_frame([("2020-01-02", 1.0), ("2020-01-03", 2.0)])
+        out = mod.panel_measurement({"X": frame})
+        assert out["business_day_folds"] == 0
+        assert out["session_calendar_folds"] == 0
