@@ -1365,4 +1365,42 @@ Invocation 446 was killed by the idle watchdog (exit 124) before it completed th
 - Gate cycle remains hard-clock blocked; not forced. Next distinct investigation at/after 2026-12-28T22:00:00Z: check for a 12-28 bridge (state sha 498 / last_run 2026-12-28 / `provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` Status OK full cycle); if absent, run `pre_gate_check.sh` then at most one `post_gate_orchestrator.sh` cycle; if `sessions extended: 0`, record no-op/blocked and do NOT force.
 
 ### Verdict
-CORRECTIVE_VERIFICATION=PASS — focused verification fresh green (38/38, 78/78, ruff clean, formal pre_gate_check with machine-readable `GATE_REACHABLE=0`); repair is test-only with no source/data/state delta and the state sha is preserved. Full-suite re-run in flight for breadth (log path recorded). Gate cycle BLOCKED by hard clock only — not forced, no-op.
+CORRECTIVE_VERIFICATION=PASS — focused verification fresh green (38/38, 78/78, ruff clean, formal pre_gate_check with machine-readable `GATE_REACHABLE=0`); repair is test-only with no source/data/state delta and the state sha is preserved. **Full-suite re-run now COMPLETE and green (see corrective invocation 2 below): `/tmp/full_suite_445b.log` = 3534 passed, 5 skipped, 0 failed, EXIT=0 (2493s).** The idle-watchdog-killed `/tmp/full_suite_447.log` (16%, no EXIT marker) is superseded by that completed run. Gate cycle BLOCKED by hard clock only — not forced, no-op.
+
+---
+
+## Corrective invocation 2 (2026-12-27T21:59Z) — FULL SUITE COMPLETED GREEN (3534 passed / 5 skipped / 0 failed / EXIT=0); HANDOFF TRUNCATION REPAIRED; GATE STILL HARD-CLOCK BLOCKED (~23.9h); NO FORCED CYCLE
+
+### What changed
+- **Durability repair:** restored `CORRECTIVE_HANDOFF_CURRENT.md` from HEAD. The working tree had been replaced by a 36-line summary by invocation 447, deleting the 1368-line committed handoff (including 6 pre-registration / promotion-gate markers). Restored to 1368 lines; tree clean for this doc before appending this section. No source/data/config/state change.
+- **Pending full-suite verification completed:** the full suite in flight across invocations 445/446/447 finished green — `/tmp/full_suite_445b.log`: **3534 passed, 5 skipped, 0 failed, EXIT=0 (2493.02s / 41:33)**. This confirms the c86e397 test repair and the 18:40 negative-window regression tests on the current tree. The `/tmp/full_suite_447.log` duplicate was killed by the idle watchdog (exit 124) at ~16% with no EXIT marker and is superseded by the completed 445b run.
+- No source/data/config/state mutation. `git status --porcelain -- data/ config/` empty; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24, current_nav 131554.0838923138).
+
+### Materially different approach vs prior failed approaches
+Did NOT re-run `pre_gate_check.sh`/the read-only orchestrator (anti-repetition; ~20+ prior runs, deterministic hard-clock blocker) and did NOT force a mutating extend. Instead: (a) completed the in-flight full suite that was genuinely pending (closing the 445/446/447 verification item with exact counts), and (b) repaired a real durability regression — the truncated handoff that had dropped pre-registration/promotion-gate markers — so the durable record is complete before the gate. No invented source change; no reachable code defect exists.
+
+### Verification (fresh this session, all EXIT=0)
+- Full suite `/tmp/full_suite_445b.log`: **3534 passed, 5 skipped, 0 failed, EXIT=0 (2493.02s)** — completed during this invocation (launched 21:19Z).
+- Focused A (`tests/test_verify_forward_extension_path.py` + `_rehearsal.py`): **38 passed, 1 warning in 9.80s**
+- Focused B (`test_pre_gate_check.py`, `test_post_gate_orchestrator.py`, `test_data_cost_inventory_001.py`, `test_data_cost_inventory_002.py`): **148 passed, 1 warning in 90.78s**
+- Focused C (`test_cost_admissibility_screen.py`, `test_run_cycle18_mask.py`): **62 passed, 4 warnings in 51.41s**
+- `ruff check` on both 447 test files: **All checks passed**
+- `git status --porcelain -- data/ config/` → empty (clean); state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (497 sessions, last_run 2026-12-24)
+- Gate clock: now=1798409020 (2026-12-27T21:57Z) < gate 1798495200 (2026-12-28T22:00:00Z); remaining 86180s (~23.9h); controller cutoff 2026-12-28T01:16:12Z (~3.3h). `GATE_REACHABLE=0`; no bridge/orchestrator process; no gate artifacts.
+
+### Unresolved blocker (temporal, separate from verification; not a code defect)
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z) not reached; ~23.9h remaining; controller cutoff ~2026-12-28T01:16:12Z. Hard clock cannot be advanced in-session; no mutating 497→498 extend/bridge is possible before the gate and none was forced.
+- No safe source mutation is supported: full suite is green (0 failed), tree/data/config clean, no reachable defect with validated inputs.
+
+### Next distinct investigation (start at/after 2026-12-28T22:00:00Z)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm fail-closed no-op and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle. If `sessions extended: 0`, record no-op/blocked and do NOT force.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update this task to the 2026-12-29T22:00:00Z gate.
+5. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+### Anti-repetition
+Do NOT re-run the identical `pre_gate_check.sh`/read-only orchestrator loop before the gate; it has been run ~20+ times with no durable change (deterministic hard-clock blocker, not a defect). The only remaining durable action is the single gate cycle at/after 2026-12-28T22:00:00Z. Do not re-open resolved blockers.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification fresh green this session (A 38/38, B 148/148, C 62/62, ruff clean) and the previously pending full suite completed green (3534 passed / 5 skipped / 0 failed / EXIT=0); handoff truncation repaired (1368 lines, 6 pre-registration/promotion markers preserved). GATE_CYCLE remains BLOCKED by the hard clock only (~23.9h to gate; controller cutoff ~3.3h) — not forced, no-op. No safe source mutation supported; no invented changes.
