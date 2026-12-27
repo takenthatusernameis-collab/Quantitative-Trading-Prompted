@@ -42,9 +42,16 @@ from research.equity_volatility_data_gate_001 import (
     MIN_FOLDS,
     REQUIRED_BUSINESS_DAYS,
     SYMBOLS,
+    GateError,
     evaluate,
+    fingerprint,
+    load_price_frame,
+    measure_symbol,
+    panel_measurement,
     render_experiment,
     render_report,
+    session_splits,
+    sha256_file,
 )
 
 TOOL = "research/equity_volatility_data_gate_001.py"
@@ -217,3 +224,74 @@ def test_scratch_fetch_is_regenerated_outside_the_repo():
     assert "refusing to write inside the repository" in fetch_source
     assert DEFAULT_SCRATCH_DIR == Path("/tmp/scratchpad/volatility_fetch")
     assert not DEFAULT_SCRATCH_DIR.resolve().is_relative_to(REPO)
+
+# Synthetic offline tests for the pure helpers (no scratch fetch required).
+
+def test_sha256_file_round_trips(tmp_path):
+    p = tmp_path / "x.bin"
+    p.write_bytes(b"abc")
+    import hashlib
+    assert sha256_file(p) == hashlib.sha256(b"abc").hexdigest()
+
+
+def test_fingerprint_empty_for_missing_root(tmp_path):
+    assert fingerprint(tmp_path / "nope") == {}
+
+
+def test_fingerprint_records_files(tmp_path):
+    root = REPO / ".tmp_fingerprint_probe"
+    root.mkdir(exist_ok=True)
+    try:
+        (root / "a.txt").write_text("hi")
+        out = fingerprint(root)
+        assert len(out) == 1
+        assert next(iter(out.values())) == hashlib.sha256(b"hi").hexdigest()
+    finally:
+        import shutil
+
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def test_load_price_frame_normalises_naive_index(tmp_path):
+    import pandas as pd
+    df = pd.DataFrame({"Close": [1.0, 2.0]}, index=pd.to_datetime(["2020-01-02", "2020-01-03"]))
+    path = tmp_path / "f.parquet"
+    df.to_parquet(path)
+    out = load_price_frame(path)
+    assert out.index.tz is not None
+    assert "Close" in out.columns
+
+
+def test_load_price_frame_requires_close(tmp_path):
+    import pandas as pd
+    df = pd.DataFrame({"Open": [1.0]}, index=pd.to_datetime(["2020-01-02"]))
+    path = tmp_path / "f.parquet"
+    df.to_parquet(path)
+    with pytest.raises(GateError):
+        load_price_frame(path)
+
+
+def test_measure_symbol_counts(tmp_path):
+    import pandas as pd
+    idx = pd.to_datetime(["2020-01-02", "2020-01-03", "2020-01-06"])
+    df = pd.DataFrame({"Close": [10.0, 11.0, 12.0]}, index=idx)
+    out = measure_symbol("X", df)
+    assert out["symbol"] == "X"
+    assert out["rows"] == 3
+    assert out["close_rows"] == 3
+    assert out["missing_prices"] == 0
+
+
+def test_session_splits_too_short():
+    import pandas as pd
+    sessions = pd.DatetimeIndex(pd.to_datetime(["2020-01-02"]))
+    assert session_splits(sessions) == []
+
+
+def test_panel_measurement_basic():
+    import pandas as pd
+    idx = pd.to_datetime(["2020-01-02", "2020-01-03"]).tz_localize("UTC")
+    frames = {"A": pd.DataFrame({"Close": [1.0, 2.0]}, index=idx)}
+    out = panel_measurement(frames)
+    assert "common_inception" in out
+    assert out["symbols"] == ("A",)
