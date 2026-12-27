@@ -1,8 +1,30 @@
 # NEXT_AGENT_TASK.md
 
-## 2026-12-27T17:06Z session — PRODUCTION BUG FIX (calendar_window_mask pre_days=0 zero-slice); GATE STILL TEMPORALLY BLOCKED (~28.9h)
+## 2026-12-27T17:42Z session — FIX VERIFICATION + SIBLING run_cycle18 LATENT FIX; GATE BLOCKED (~28.3h); NO STATE CHANGE
 
 ### What changed
+No source/state/data/config change this session; working tree clean at HEAD 2e01151 == origin/main (controller checkpoint). The production fix `calendar_window_mask pre_days=0` zero-slice guard and the sibling latent fix in `research/run_cycle18.py::_compute_mask_detailed`/wrapper (non-positive `pre_days`/`post_days` are no-ops, never a full month) plus regression tests `tests/test_run_cycle18_mask.py` (6 tests) are both durable in HEAD fa34ed7/2e01151. `data/processed/paper_trading_state.yaml` sha `4867fdba...` unchanged (497 sessions, last_run 2026-12-24).
+
+### What was verified (fresh, this session)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_cost_admissibility_screen.py -p no:cacheprovider` -> **54 passed EXIT=0** (2 regression tests on the committed production fix).
+- Broad suite `tests/test_pre_gate_check.py tests/test_post_gate_orchestrator.py tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py` -> **148 passed EXIT=0**.
+- `tests/test_run_cycle18_mask.py` -> **6 passed EXIT=0**.
+- Independent old-vs-new `run_grid` grid_df sha256 on a synthetic tz-aware close (2000-05-26..2026-10-09): old `a712f0944b...` == new `a712f0944b...` (all 18 committed cells pre_days 1-3 x post_days 1/2/3/5/7/10) — the sibling fix changes no committed result.
+- ruff on new test files clean; source ruff errors (F841/BLE001 in cost_admissibility_screen; BLE001/SIM102 in run_cycle18) pre-existing, untouched.
+- `git status --short` empty; `git status --porcelain -- data/ config/` empty; state sha unchanged.
+- Gate clock: now=1798393322 (2026-12-27T17:42:02Z) < gate 1798495200 (2026-12-28T22:00:00Z); remaining ~101878s (~28.3h); `GATE_REACHABLE=0`. Bridge artifacts `provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` both absent.
+
+### Verdict
+VERIFICATION=PASS (both committed fixes green and regression-proven; grid equivalence old==new proves no committed-result change; state/data/config clean). GATE_CYCLE=BLOCKED by the hard clock only (~28.3h); no durable gate progress possible before the gate; do NOT re-run pre_gate_check.sh or the read-only loop.
+
+### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle. If `sessions extended: 0`, record no-op/blocked and do NOT force.
+3. Verify: extend 497->498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update this task to the 2026-12-29T22:00:00Z gate.
+5. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+---
 - `research/cost_admissibility_screen.py` `calendar_window_mask`: guarded non-positive windows. Previously `pre_days=0` used `month_days[-0:]` == `month_days[0:]`, marking the entire month True (and negative lengths mis-sliced). Now `pre_days > 0` / `post_days > 0` gate the slices. Config grid is pre_days 1–3 / post_days 1–3, so no existing result changes.
 - `tests/test_cost_admissibility_screen.py` (+16): +2 regression tests — zero pre_days marks only the post window; zero windows -> all False.
 - No data/config/state/workflow change; state sha unchanged (497 sessions, last_run 2026-12-24).
