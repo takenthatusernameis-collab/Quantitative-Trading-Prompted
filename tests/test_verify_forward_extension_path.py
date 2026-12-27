@@ -54,10 +54,12 @@ def _state_last_run_date() -> str:
 
 
 def test_verify_forward_extension_path_passes_and_is_side_effect_free() -> None:
-    from research.extend_paper_trading_state import next_trading_session
-
     last_run = _state_last_run_date()
-    target = next_trading_session(
+    # The script targets the exact NYSE session (holiday-aware), so derive the
+    # expected target with the module's holiday-aware helper. The extend helper
+    # is an intentionally holiday-blind wall-clock upper bound and would yield
+    # 2026-12-25 (Christmas) for last_run 2026-12-24, the wrong target.
+    target = mod._next_trading_session(
         pd.Timestamp(last_run), tz=TZ
     ).strftime("%Y-%m-%d")
 

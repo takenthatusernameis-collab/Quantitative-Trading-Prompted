@@ -157,17 +157,22 @@ class TestWithSyntheticBar:
 
 
 class TestNextTradingSession:
-    """``_next_trading_session`` must skip weekends and US market holidays."""
+    """``_next_trading_session`` must skip weekends and US market holidays.
+
+    The helper returns a tz-aware America/New_York timestamp, so assertions
+    compare the calendar date (the contract under test) rather than a naive
+    Timestamp that would raise a tz-naive/tz-aware comparison error.
+    """
 
     def test_after_thursday_before_christmas(self) -> None:
         # 2026-12-24 is Thursday; 2026-12-25 is Christmas (NYSE closed),
         # 2026-12-26/27 weekend -> next session is 2026-12-28 Monday.
         target = fwd._next_trading_session(pd.Timestamp("2026-12-24"))
-        assert target == pd.Timestamp("2026-12-28")
+        assert target.date() == pd.Timestamp("2026-12-28").date()
 
     def test_after_friday_skips_weekend(self) -> None:
         target = fwd._next_trading_session(pd.Timestamp("2026-12-25"))
-        assert target == pd.Timestamp("2026-12-28")
+        assert target.date() == pd.Timestamp("2026-12-28").date()
 
     def test_never_returns_weekend_or_holiday(self) -> None:
         from pandas.tseries.holiday import USFederalHolidayCalendar
@@ -176,7 +181,7 @@ class TestNextTradingSession:
         # Spot-check Good Friday 2026-04-03 is skipped.
         good_friday = pd.Timestamp("2026-04-02")
         target = fwd._next_trading_session(good_friday)
-        assert target != pd.Timestamp("2026-04-03")
+        assert target.date() != pd.Timestamp("2026-04-03").date()
         assert target.weekday() < 5
         assert target.date() not in {h.date() for h in holidays}
-        assert target > good_friday
+        assert target.date() > good_friday.date()
