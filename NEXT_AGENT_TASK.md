@@ -1,6 +1,33 @@
 # NEXT_AGENT_TASK.md
 
-## 2026-12-27T05:39Z session — BOUNDED TEST EXTENSION (rates_duration_001_evaluation pure helpers); GATE STILL BLOCKED BY HARD CLOCK (~40h); NO STATE CHANGE
+## 2026-12-27T05:46Z session — SAFETY-NET / HANDOFF ONLY; GATE TEMPORALLY BLOCKED (~40.2h); NO NEW DURABLE CHANGE; REPEATED VERIFICATION INTENTIONALLY SKIPPED
+
+### What changed
+No code/data/config/test/state change this session. HEAD `028c4e9` == `origin/main`; tree clean. State sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24); `data/raw`/`config/` clean. The prior session's test extension (`tests/test_rates_duration_001_evaluation.py` 12→18 functions) is committed.
+
+### What was verified
+- Focused 4-file suite (pre/post gate + data_cost_inventory): **148 passed EXIT=0** at 2026-12-27T05:44Z, still current (nothing changed since).
+- Fresh cheap checks at 05:46Z: `git status --porcelain` empty; state sha unchanged = baseline; gate clock now=1798350424 < gate=1798495200; remaining ~144776s (~40.2h); `GATE_REACHABLE=0`.
+- Anti-repetition honored: did NOT re-run `pre_gate_check.sh`/read-only orchestrator loop (~20+ runs today, deterministic hard-clock blocker); did NOT force mutating extend 497→498 or a bridge (cutoff ends ~6h before the gate; would be no-op).
+- Full-suite (3441 tests) run was started voluntarily but stopped after ~7min — not required since focused green holds and nothing changed; not claimed as passing.
+
+### Acceptance criteria status
+1 PASS (honest `GATE_REACHABLE=0`, no mutating extend/bridge); 2 PASS (no mutating extend/bridge, tree clean apart from handoff docs); 3 N/A (gate ~40.2h away vs session budget; deferred, not a failure); 4 PASS (data/config clean; state sha matches baseline); 5 PASS (focused green, ruff clean at 05:44Z, no live trading/credentials/workflow changes).
+
+### Verdict
+GATE_CYCLE=BLOCKED by the hard clock only; no PASS emitted for the gate cycle. No durable project progress is possible before 2026-12-28T22:00:00Z. All distinct research items remain closed/blocked/do-not-repair (market-opportunity search closed; incumbent Credible Candidate/NO-GO; reversal/pairs/liquidity/leadlag closed).
+
+### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle (or one `--wait-until-gate` bridge only if the cutoff spans the gate). Do not force a no-op; if `sessions extended: 0`, record no-op/blocked and stop.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update this task to the 2026-12-29T22:00:00Z gate.
+5. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+### Anti-repetition (important for the next agent)
+Do NOT re-run the identical `pre_gate_check.sh`/read-only orchestrator loop before the gate; it has been run ~20+ times today with no durable change (deterministic hard-clock blocker, not a defect). The only remaining durable action is the single gate cycle at/after 2026-12-28T22:00:00Z. Do not re-open resolved blockers.
+
+---
 
 ### What changed
 - `tests/test_rates_duration_001_evaluation.py` 12→18 functions: +6 synthetic pure-helper tests vs `research/rates_duration_001_evaluation.py` (untouched) — `_bootstrap_mean` empty→NaN / seed-deterministic, `apply_expense_ratio` non-positive no-op, `_fmt` NaN passthrough + precision pin, `decide` per-gate fired mapping (wf sharpe / CI / fold-or-trade / gross_capture each independently + all-fail Rejected label and all-False gates). Test-only, synthetic/tmp only, no network, no state/data/raw/write.
