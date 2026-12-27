@@ -478,9 +478,10 @@ def calendar_window_mask(
         month_days = idx[(idx.year == year) & (idx.month == month)]
         if len(month_days) == 0:
             continue
-        for day in month_days[-pre_days:]:
-            mask.loc[day] = True
-        if k + 1 < len(year_months):
+        if pre_days > 0:
+            for day in month_days[-pre_days:]:
+                mask.loc[day] = True
+        if post_days > 0 and k + 1 < len(year_months):
             ny, nm = year_months[k + 1]
             next_days = idx[(idx.year == ny) & (idx.month == nm)]
             for day in next_days[:post_days]:

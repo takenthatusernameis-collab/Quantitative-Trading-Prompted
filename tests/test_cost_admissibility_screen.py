@@ -249,6 +249,22 @@ def test_calendar_window_mask_is_deterministic():
     )
 
 
+def test_calendar_window_mask_zero_pre_days_marks_only_post_window():
+    """pre_days=0 must not collapse to the full month (-0 == 0 slice)."""
+    idx = pd.bdate_range("2026-01-05", "2026-03-10", tz="UTC")
+    mask = screen.calendar_window_mask(idx, 0, 1)
+    for i, days in enumerate(_bucket_by_month(idx)):
+        allowed = set(days[:1]) if i > 0 else set()
+        true_days = {d for d in days if bool(mask.loc[d])}
+        assert true_days == allowed, (days, true_days)
+
+
+def test_calendar_window_mask_zero_windows_is_all_false():
+    idx = pd.bdate_range("2026-01-05", "2026-03-10", tz="UTC")
+    mask = screen.calendar_window_mask(idx, 0, 0)
+    assert not mask.any()
+
+
 # ======================================================================
 # The mechanical guard (Cycle 880 erratum)
 # ======================================================================

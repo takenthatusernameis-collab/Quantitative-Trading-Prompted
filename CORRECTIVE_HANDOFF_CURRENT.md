@@ -1,5 +1,49 @@
 # CORRECTIVE_HANDOFF_CURRENT.md
 
+## Corrective invocation 1 (2026-12-27T17:06Z) — PRODUCTION BUG FIX (calendar_window_mask pre_days=0 zero-slice); GATE STILL TEMPORALLY BLOCKED (~28.9h)
+
+### What changed
+- `research/cost_admissibility_screen.py` — `calendar_window_mask` now skips the pre window when `pre_days <= 0` and the post window when `post_days <= 0`. Previously `pre_days=0` evaluated `month_days[-0:]`, i.e. `month_days[0:]` (Python `-0 == 0`), marking the **entire month** as True; the helper was silently wrong for a zero-length pre window (and negative lengths were also mis-sliced). Behavior for the repository's actual grid (`pre_days` 1–3, `post_days` 1–3) is unchanged.
+- `tests/test_cost_admissibility_screen.py` (+16): +2 regression tests —
+  - `test_calendar_window_mask_zero_pre_days_marks_only_post_window`: with `pre_days=0, post_days=1`, only the first trading day of each month after the first may be True (no full-month marking).
+  - `test_calendar_window_mask_zero_windows_is_all_false`: `pre_days=0, post_days=0` -> all False.
+- No data/config/state/workflow change; `data/`, `config/` untouched; state sha unchanged (497 sessions, last_run 2026-12-24).
+
+### Materially different approach vs prior failed approaches
+Prior corrective invocations either re-verified a green tree (no-op) or extended pure-helper test coverage. This invocation fixes a **real production defect in the active module** and proves the regression test actually detects the old behavior: the fix was temporarily stashed, the 2 new tests **failed against the old source** (2 failed, 52 deselected, showing the whole index True), then restored and passed (2 passed). No activity was invented; the defect was reproduced directly.
+
+### Reproduction / before-after
+- Before fix, `calendar_window_mask(idx, pre_days=0, post_days=1)` on 2026-01-05..2026-03-10 -> **47/47 True** (entire index) instead of the 2 start-of-month days.
+- After fix -> **2 of 47 True** (`2026-02-02`, `2026-03-02`); `pre_days=0, post_days=0` -> any=False.
+
+### What was verified (fresh, this session)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_cost_admissibility_screen.py -p no:cacheprovider` -> **54 passed, 3 warnings in 51.75s** (52 pre-existing + 2 new), EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_pre_gate_check.py tests/test_post_gate_orchestrator.py tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py -p no:cacheprovider` -> **148 passed in 91.43s**, EXIT=0 (no gate-path regression).
+- Regression proof: with the source fix stashed, the 2 new tests -> **2 failed** (old zero-slice bug reproduced); after `git stash pop` -> **2 passed**.
+- `/tmp/kilo-venv/bin/ruff check tests/test_cost_admissibility_screen.py` -> clean. Source `ruff` still reports the **2 pre-existing** errors (F841 unused `weights_ref` at line 815, BLE001 blind `except` at 2161), untouched and not introduced by this change.
+- `sha256sum data/processed/paper_trading_state.yaml` -> `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (unchanged; 497 sessions, last_run 2026-12-24).
+- `git status --porcelain -- data/ config/` -> empty (clean).
+- `/tmp/kilo-venv/bin/python research/drift_invariant_check.py` -> `OK recorded exposure matches artifact; SUMMARY sessions=497 regime_transitions=10 high_turnover_sessions=10 threshold=0.5`.
+- Gate clock: now=1798391165 (2026-12-27T17:06:05Z) < gate 1798495200 (2026-12-28T22:00:00Z); remaining ~104035s (~28.9h); `GATE_REACHABLE=0`.
+
+### Known adjacent latent issue (not changed, scope discipline)
+`research/run_cycle18.py::_compute_mask_detailed` uses the same `this_dates[-pre_days:]` pattern and has the same latent `pre_days=0` bug. Left untouched to avoid altering committed historical experiment code; if a `pre_days=0` run is ever introduced there, apply the same guard.
+
+### Unresolved blocker (temporal, separate from verification; not a code defect)
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z) not reached; `GATE_REACHABLE=0`. The 497->498 gate cycle (pre_gate_check + at most one post_gate_orchestrator cycle, digest, handoff) remains blocked by the hard clock; anti-repetition prohibits re-running the read-only loop before the gate.
+- Session cutoff (~355 min) ends before the gate; hard clock cannot be advanced in-session.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS (real bug fixed and regression-proven; focused 54 passed, broader 148 passed, ruff clean on touched test file, state sha/data/config clean, drift PASS). GATE_CYCLE=BLOCKED by the hard clock only (~28.9h); no PASS emitted for the gate cycle.
+
+### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle. If `sessions extended: 0`, record no-op/blocked and do NOT force.
+3. Verify: extend 497->498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update this task to the 2026-12-29T22:00:00Z gate.
+5. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers. Optionally fix the analogous `run_cycle18.py` zero-slice guard in the same change set if the controller prefers a single patch.
+
+---
 ## Corrective invocation 350 (2026-12-27T16:41:48Z) — PURE-HELPER TEST COVERAGE EXTENSION (cost_admissibility_screen); GATE STILL BLOCKED BY HARD CLOCK (~29.3h)
 
 ### What changed
