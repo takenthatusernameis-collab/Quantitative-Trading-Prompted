@@ -65,6 +65,14 @@ def build_synthetic_frame() -> pd.DataFrame:
         if sym == "^VIX":
             continue
         df = pd.read_parquet(p)
+        # The committed cache mixes tz-aware UTC indexes (futures/ETF) with
+        # tz-naive daily indexes (some rate/futures feeds). Normalize before
+        # concatenating so the synthetic forward-bar frame does not fail with
+        # "Cannot join tz-naive with tz-aware DatetimeIndex".
+        if df.index.tz is None:
+            df.index = df.index.tz_localize("UTC")
+        else:
+            df.index = df.index.tz_convert("UTC")
         frames[sym] = df
     parts = []
     for field in ("Open", "High", "Low", "Close", "Volume"):

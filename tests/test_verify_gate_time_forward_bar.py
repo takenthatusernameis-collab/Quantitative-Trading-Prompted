@@ -31,10 +31,11 @@ import pandas as pd
 import pytest
 import yaml
 
-import research.verify_gate_time_forward_bar as mod
-
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import research.verify_gate_time_forward_bar as mod
 
 SCRIPT = ROOT / "research" / "verify_gate_time_forward_bar.py"
 STATE_PATH = ROOT / "data" / "processed" / "paper_trading_state.yaml"
@@ -81,6 +82,7 @@ def test_gate_time_forward_bar_passes_and_is_side_effect_free():
         capture_output=True,
         text=True,
         timeout=600,
+        cwd=str(ROOT),
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -109,6 +111,7 @@ def test_gate_time_forward_bar_targets_next_session():
         capture_output=True,
         text=True,
         timeout=600,
+        cwd=str(ROOT),
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr

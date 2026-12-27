@@ -33,12 +33,11 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-import research.rates_duration_data_gate_001 as mod
-
 REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
+import research.rates_duration_data_gate_001 as mod
 from research.rates_duration_data_gate_001 import (
     CACHE_FILES,
     COMMON_INCEPTION_DEADLINE,

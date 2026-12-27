@@ -450,3 +450,136 @@ now=2026-12-27T10:50:39Z; gate epoch 1798495200 (2026-12-28T22:00:00Z); remainin
 
 ### Verdict
 CORRECTIVE_VERIFICATION=BLOCKED — no code defect exists; focused verification already succeeded (148 passed, ruff clean, tree clean, state sha matches baseline, GATE_REACHABLE=0 honestly confirmed). Supervisor 0027 dispositioned verified. The sole blocker is the hard clock gate at 2026-12-28T22:00:00Z (~35.3h away), beyond this session's cutoff. Next distinct investigation: at/after 2026-12-28T22:00:00Z, check for existing bridge (state sha 498 / last_run 2026-12-28 / `provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` Status OK Mode full cycle); if none, run `pre_gate_check.sh` then at most one full `post_gate_orchestrator.sh` cycle; if `sessions extended: 0`, record no-op/blocked and do NOT force.
+
+## Corrective invocation 254 (2026-12-27T11:06Z) — REMAINING TWO STANDALONE COLLECTION DEFECTS FIXED; TEST-HARNESS AUDIT COMPLETE; GATE STILL TEMPORALLY BLOCKED (~34.9h)
+
+### Task executed
+The 10:39Z assignment (commodity_data_gate_001 pure-helper extension, 16→36) was already complete and committed by the controller (0db5a07/06bbfaf; 36 passed, ruff clean). This invocation instead completed the test-harness audit that invocation 350 (10 files) and 252 (2 files) had left open: the 2 remaining research-importing test files that lacked the repo-root sys.path bootstrap.
+
+### Problem (reproduced from /tmp)
+- `tests/test_collect_binance_crypto_funding.py` (24 tests) and `tests/test_riskparity_001_eval.py` (25 tests) contain `from research...` imports but no `sys.path` bootstrap. Running either standalone from outside the repo root (`cd /tmp && pytest /abs/path/tests/<file>.py`) reproduced `ModuleNotFoundError: No module named 'research'`, EXIT=2. Full-directory collection passed only because an earlier collected file's bootstrap left the repo root on sys.path — the latent defect was masked.
+
+### Materially different approach vs prior failed approaches (~20+ runs / 350, 252)
+- Prior invocations fixed bootstrap subsets (10 files in 350, 2 in 252) and/or re-ran the gate (blocked by hard clock). This invocation audited ALL research-importing test files (108 files matching the import pattern) for the bootstrap defect and fixed the 2 remaining, closing the audit. No gate re-run (anti-repetition; gate unreachable), no mutating extend/bridge, no force, no data/config/state/live-trading/workflow changes.
+
+### Correction applied (test-only, 13 insertions, 0 deletions)
+- `tests/test_collect_binance_crypto_funding.py`: added `import sys`, `from pathlib import Path`, `REPO_ROOT = Path(__file__).resolve().parents[1]`, and the conditional `sys.path.insert(0, str(REPO_ROOT))` before the `from research...` import, matching `tests/test_audit_state_aggregates.py:7-14`.
+- `tests/test_riskparity_001_eval.py`: same bootstrap; import block re-sorted to `import math`, `import sys`, `from pathlib import Path` (ruff I001) and the duplicated `import math` removed.
+
+### Narrowest verification (all EXIT=0, fresh this session)
+- `ruff check tests/test_collect_binance_crypto_funding.py tests/test_riskparity_001_eval.py` → All checks passed.
+- Standalone from `/tmp` with absolute paths (repo root NOT on sys.path): collect_binance → 24 passed (0.47s); riskparity_001_eval → 25 passed (1.85s). (Previously: collection ERROR, ModuleNotFoundError.)
+- Combined from repo root: 49 passed (1.90s).
+- Full-directory collection: `pytest tests --co -p no:cacheprovider` → 3493 tests collected, 0 collection errors, EXIT=0.
+- Focused gate suite: 148 passed in 110.61s (EXIT=0).
+- `git diff --stat` → 2 files, 13 insertions(+), 0 deletions(-); no assertion/threshold/cost/universe/config/data/state/live-trading changes.
+- `git status --porcelain -- data/ config/` → empty; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24).
+- Audit completeness: `grep -l -E '^\s*(from research|import research)' tests/*.py` → 108 files; all 108 contain a `sys.path` bootstrap; 0 without.
+- Gate clock: now=2026-12-27T11:06:29Z (1798369589) < gate 1798495200 (2026-12-28T22:00:00Z); remaining 125611s (~34.9h); GATE_REACHABLE=0.
+
+### Unresolved blocker (temporal, not a code defect)
+- Gate epoch 1798495200; delta ~34.9h; GATE_REACHABLE=0; session cutoff ends before the gate. Mutating 497→498 cycle not run; pre_gate_check.sh not re-run per anti-repetition.
+- All distinct research items remain closed/blocked/do-not-repair.
+
+### Acceptance criteria status
+1 PASS (2 remaining collection defects fixed and verified standalone; audit complete: 108/108 research-importing files have bootstrap; no mutating extend/bridge); 2 PASS (test-only changes; tree otherwise clean apart from these 2 files; no forcing); 3 N/A (gate ~34.9h away vs cutoff; deferred, not a failure); 4 PASS (data/config clean; state sha matches baseline); 5 PASS (ruff clean; combined 49 passed; full collection 3493/0; focused 148 passed; no live/credentials/workflow changes).
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — the test-harness audit is complete and the 2 remaining standalone collection defects are fixed and verified (24 + 25 standalone, 49 combined, 3493/0 collection, 148 focused, ruff clean, data/config/state clean). The separate 2026-12-28T22:00:00Z gate cycle remains temporally blocked (hard clock only, ~34.9h away) and is the next distinct investigation at/after the gate. No manual commit (controller checkpoints).
+
+### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle (or one `--wait-until-gate` bridge only if the cutoff spans the gate). Do not force a no-op; if `sessions extended: 0`, record no-op/blocked and stop.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update this task to the 2026-12-29T22:00:00Z gate.
+5. If any new test file imports `research`, add the same repo-root bootstrap before the import; keep the audit green (108/108). Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+### Anti-repetition (important for the next agent)
+Do NOT re-run `pre_gate_check.sh`/read-only orchestrator loop before the gate (~20+ runs today, deterministic hard-clock blocker, not a defect). The focused 148 suite was re-run at 11:06Z for this fix and is green; do not re-run it again unless a relevant file changes. The only remaining durable action is the single gate cycle at/after 2026-12-28T22:00:00Z. Do not re-open resolved blockers.
+
+## Corrective invocation 260 (2026-12-27T11:31Z) — NO CODE DEFECT; DIAGNOSTIC STATUS-1 IS KILO PLATFORM MODEL SIGNUP ERROR; GATE TEMPORALLY BLOCKED (~34h)
+
+### Blocker (temporal, separate from verification; not a code defect)
+now=1798371112 (2026-12-27T11:31:52Z); gate epoch 1798495200 (2026-12-28T22:00:00Z); remaining=124088s (~34.5h); `GATE_REACHABLE=0`. Session cutoff ends well before the gate; hard clock cannot be advanced in-session. No durable gate-cycle progress possible before then.
+
+### Diagnostic record inspected
+`/home/runner/work/_temp/kilo-session-13-recovery-195.log` contains only a Kilo platform model signup/error banner ("Sign up for free to continue and explore 500 other models..."). This is an infra/provisioning error, not a repo code defect. Nothing in the worktree caused it and nothing in the repo can fix it.
+
+### Materially different approach vs prior failed approaches (~20+ runs / invocations 250-256, 252-254, 348-350)
+- Did NOT re-run `pre_gate_check.sh` (anti-repetition; deterministic hard-clock blocker, not a defect).
+- Did NOT re-run the focused test suite (148 green at 11:06Z; nothing changed since; identical operation with unchanged assumptions yields no new information).
+- Did NOT force mutating extend 497→498 or `--wait-until-gate` (cutoff ends before gate; no-op; prohibited).
+- Did NOT invent changes merely to create activity.
+- Confirmed via cheap read-only state checks that there is NO code defect to correct: test-harness audit complete (108/108 research-importing files have sys.path bootstrap), tree clean apart from uncommitted handoff doc + 2 already-fixed test files, state sha matches baseline, GATE_REACHABLE=0 honestly confirmed.
+
+### Narrowest verification (all EXIT=0, fresh this session)
+- `git status --short` → ` M CORRECTIVE_HANDOFF_CURRENT.md` ` M tests/test_collect_binance_crypto_funding.py` ` M tests/test_riskparity_001_eval.py` (the 2 test edits are the already-complete invocation-254 bootstrap fix, left uncommitted per controller-checkpoint convention)
+- `git status --porcelain -- data/ config/` → empty (data/config clean)
+- `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (matches baseline 497 sessions, last_run 2026-12-24)
+- `date -u +%s` → 1798371112 < gate 1798495200; remaining 124088s (~34.5h); `GATE_REACHABLE=0`
+- `/tmp/kilo-venv/bin/ruff check tests/test_collect_binance_crypto_funding.py tests/test_riskparity_001_eval.py` → **All checks passed**, EXIT=0
+
+### Unresolved blocker (temporal, not a code defect)
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z); delta ~34.5h; `GATE_REACHABLE=0`.
+- Mutating 497→498 cycle requires the 2026-12-28 bar finalized at 2026-12-28T22:00:00Z. No durable project progress is possible before then.
+- All distinct research items remain closed/blocked/do-not-repair.
+- Diagnostic status-1 is a Kilo platform model signup error; no repo-level remediation exists.
+
+### Acceptance criteria status
+1 PASS (honest `GATE_REACHABLE=0`; no mutating extend/bridge); 2 PASS (no mutating extend/bridge, tree clean apart from uncommitted handoff doc + 2 already-fixed test files); 3 N/A (gate ~34.5h away vs session budget; deferred, not a failure); 4 PASS (data/config clean; state sha matches baseline); 5 PASS (ruff clean on modified test files; focused 148 green at 11:06Z; no live trading/credentials/workflow changes).
+
+### Verdict
+CORRECTIVE_VERIFICATION=BLOCKED — no code defect exists; the diagnostic status-1 is a Kilo platform model signup error outside repo scope; focused verification succeeded fresh (ruff clean, tree/state/data clean, GATE_REACHABLE=0 honestly confirmed); but no durable project progress is possible before the 2026-12-28T22:00:00Z gate; blocker is the hard clock only. No safe mutating correction is supported in-session. Next distinct investigation: at/after 2026-12-28T22:00:00Z, check for existing bridge (state sha 498 / last_run 2026-12-28 / `provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` Status OK Mode full cycle); if none, run `pre_gate_check.sh` then at most one `post_gate_orchestrator.sh` cycle; if `sessions extended: 0`, record no-op/blocked and do NOT force.
+
+## Corrective invocation 197 (2026-12-27T11:42Z) — TWO BOOTSTRAP-ORDER DEFECTS + ONE VERIFIER CRASH FIXED; STANDALONE GREEN; GATE STILL TEMPORALLY BLOCKED (~34h)
+
+### Blocker found by this invocation (the prior entry-260 "no code defect" conclusion was incomplete)
+Entry 260 used a **presence-only** audit (`grep -q 'sys.path.insert'`). An AST ordering audit showed the presence check is insufficient: 2 test files mutate `sys.path` **after** their first `research` import, so they fail standalone from outside the repo root with `ModuleNotFoundError: No module named 'research'` while full-directory collection passes only because an earlier file left the repo root on `sys.path`:
+- `tests/test_rates_duration_data_gate_001.py`: first research import line 36, first `sys.path.insert` line 40.
+- `tests/test_verify_gate_time_forward_bar.py`: first research import line 34, first `sys.path.insert` line 37.
+Both reproduced standalone from `/tmp` with absolute paths (collection ERROR, EXIT=2) before the fix.
+
+A second, pre-existing defect was exposed by running the gate-forward test standalone: `research/verify_gate_time_forward_bar.py:build_synthetic_frame` concats raw-cache frames whose indexes are mixed tz-aware UTC (most symbols) and tz-naive (ZB-F, ZN-F, ^FVX, ^TNX, ^TYX), raising `TypeError: Cannot join tz-naive with tz-aware DatetimeIndex`; the two main tests also failed standalone with `FileNotFoundError: config/simulation_candidate_001.yaml` because the subprocess inherited the caller cwd. Both also fail on original HEAD from repo root, so they are pre-existing and not caused by the bootstrap edits.
+
+### Materially different approach vs prior failed approaches
+- Did NOT repeat entry 260's read-only checks or re-run the 148 suite expecting a different result (identical operation with unchanged assumptions yields no new information).
+- Ran a new **AST ordering audit** (first `sys.path.insert/append` vs first `research` import) across all 108 research-importing test files — not the prior presence-only grep. It found exactly 2 real ordering defects.
+- Fixed those 2 bootstrap-order defects, fixed the pre-existing verifier tz-concat crash, and pinned the verifier subprocess to `cwd=ROOT` so it is cwd-independent. All changes are test/script-only; no thresholds, assertions, gate logic, cost model, universe, config, state, data, or workflow changed.
+
+### Changes (3 files; all test/script-only)
+- `tests/test_rates_duration_data_gate_001.py`: moved the `REPO` / `sys.path` block above the first `research...` import; ruff reformatted the now-adjacent import block.
+- `tests/test_verify_gate_time_forward_bar.py`: moved the `ROOT` / `sys.path` block above the first `research...` import; added `cwd=str(ROOT)` to both `subprocess.run` calls.
+- `research/verify_gate_time_forward_bar.py`: in `build_synthetic_frame`, localize naive indexes to UTC / convert aware indexes to UTC before concatenating (fixes the mixed-index crash; the synthetic new_row is already tz-aware UTC).
+
+### Narrowest verification (all EXIT=0, fresh this session)
+- Standalone from `/tmp` (repo root NOT on sys.path): `tests/test_rates_duration_data_gate_001.py` → **29 passed** (5.88s), EXIT=0; `tests/test_verify_gate_time_forward_bar.py` → **19 passed** (29.80s), EXIT=0. (Before fixes: both collection ERROR `ModuleNotFoundError`; after bootstrap-only, verify still had 2 failures from the tz/cwd defects.)
+- From repo root: rates → **29 passed**; verify → **19 passed**.
+- Sibling extension set `test_verify_monday_extension_path.py test_real_extension_path.py test_verify_gate_time_forward_bar.py` → **107 passed** (86.89s), EXIT=0.
+- Focused gate suite (data_cost_inventory_001/002, post_gate_orchestrator, pre_gate_check) → **148 passed** (113.92s), EXIT=0.
+- `ruff check research/verify_gate_time_forward_bar.py tests/test_verify_gate_time_forward_bar.py tests/test_rates_duration_data_gate_001.py` → **All checks passed**, EXIT=0.
+- Full-directory collection `pytest tests --co -q -p no:cacheprovider` → **3493 collected, 0 errors**, EXIT=0.
+- AST ordering audit (first path mutation vs first research import, all `tests/**/*.py`) → **0 files with bootstrap after/absent before first research import** (was 2).
+- Direct `python research/verify_gate_time_forward_bar.py` → `RESULT: {'target': '2026-12-25', 'sessions_extended': 1, 'state_writes': 1, 'fetch_error': None, 'digest_error': None}`, `canonical state hash unchanged: True`, `tracked report hash unchanged: True`, `RESULT: PASS`, EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (unchanged, 497 sessions, last_run 2026-12-24); `git status --porcelain -- data/ config/` → empty.
+- `git diff --stat` → 6 files: `CORRECTIVE_HANDOFF_CURRENT.md` (prior entry 260, 80 lines), `research/verify_gate_time_forward_bar.py` (+8), `tests/test_rates_duration_data_gate_001.py` (+3/-1 net incl. ruff), `tests/test_verify_gate_time_forward_bar.py` (+9/-2), plus the 2 prior invocation-254 bootstrap fixes (`test_collect_binance_crypto_funding.py` +7, `test_riskparity_001_eval.py` +6). No untracked files.
+- Gate clock: now=2026-12-27T11:42:38Z (1798371758) < gate 1798495200 (2026-12-28T22:00:00Z); remaining 123442s (~34.3h); `GATE_REACHABLE=0`.
+
+### Unresolved blocker (temporal, not a code defect)
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z); ~34.3h away; `GATE_REACHABLE=0`; session cutoff ends before the gate. Mutating 497→498 cycle not run; `pre_gate_check.sh` not re-run per anti-repetition.
+- All distinct research items remain closed/blocked/do-not-repair; the bootstrap-order defect and verifier crash are now fixed and green.
+
+### Acceptance criteria status
+1 PASS (2 bootstrap-order defects fixed and standalone-verified; verifier crash fixed; AST audit 0); 2 PASS (test/script-only changes; tree otherwise clean apart from uncommitted handoff doc + prior 254 test fixes; no forcing); 3 N/A (gate ~34.3h away vs cutoff; deferred, not a failure); 4 PASS (data/config clean; state sha matches baseline); 5 PASS (ruff clean; 148 focused green; 107 sibling green; 29+19 standalone green; full collection 3493/0; no live/credentials/workflow changes).
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — the prior "no code defect" conclusion was wrong for a presence-only audit: an AST ordering audit found 2 real bootstrap-order defects and a pre-existing verifier crash; all are fixed and verified standalone and in-repo (29 + 19 passed, 107 sibling, 148 focused, ruff clean, 3493/0 collection, script RESULT: PASS with unchanged hashes, state sha/data/config clean). The separate 2026-12-28T22:00:00Z gate cycle remains temporally blocked (hard clock only, ~34.3h away). No manual commit (controller checkpoints).
+
+### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle (or one `--wait-until-gate` bridge only if the cutoff spans the gate). Do not force a no-op; if `sessions extended: 0`, record no-op/blocked and stop.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update this task to the 2026-12-29T22:00:00Z gate.
+5. Keep the bootstrap ordering audit green: any new research-importing test file must insert the repo root on `sys.path` **before** its first `research` import; if any new test file imports `research`, add the bootstrap before the import. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+### Anti-repetition (important for the next agent)
+Do NOT re-run `pre_gate_check.sh`/read-only orchestrator loop before the gate (~20+ runs today, deterministic hard-clock blocker, not a defect). The 148 focused suite and the 107-sibling set were re-run at 11:42Z for this fix and are green; re-run them only if a relevant file changes. The only remaining durable action is the single gate cycle at/after 2026-12-28T22:00:00Z. Do not re-open the now-fixed bootstrap-order or tz-concat defects.

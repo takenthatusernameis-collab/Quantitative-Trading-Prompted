@@ -4,8 +4,15 @@ Tests only the pure, deterministic logic (parsing, validation, construction).
 No network, no cache I/O, no data/raw, no state writes.
 """
 
+import sys
+from pathlib import Path
+
 import pandas as pd
 import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 from research.collect_binance_crypto_funding import (
     FUNDING_INTERVAL_HOURS,
