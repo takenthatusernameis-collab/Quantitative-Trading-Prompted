@@ -157,3 +157,39 @@ Same as prior: check for existing bridge (state sha 498 / last_run 2026-12-28 / 
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — the smallest justified correction (revert invalid git-rev reference in research report) was applied and verified: `git status --short` empty, state sha matches baseline. The gate cycle remains temporally blocked (hard clock until 2026-12-28T22:00:00Z), but that blocker is separate from this correction and was not re-run per anti-repetition.
+
+### Corrective invocation 100 (2026-12-27T05:39Z) — BOUNDED TEST EXTENSION; GATE STILL BLOCKED BY HARD CLOCK (~40h)
+
+### Blocker (temporal, separate from this extension; not a code defect)
+Gate epoch 1798495200 (2026-12-28T22:00:00Z); now=2026-12-27T05:39Z; remaining ~40.4h; `GATE_REACHABLE=0`. Session cutoff (~355 min) ends well before the gate; hard clock cannot be advanced in-session. No durable gate-cycle progress possible before then.
+
+### Materially different approach vs prior failed approaches (~20+ runs)
+- Did NOT re-run `pre_gate_check.sh` (anti-repetition; deterministic hard-clock blocker, not a defect).
+- Did NOT re-run the full 148-test focused suite (no new information).
+- Did NOT force mutating extend 497→498 or `--wait-until-gate` (cutoff ends before gate; no-op).
+- Did NOT invent changes merely to create activity.
+- Bounded durable work: thin synthetic test-only extension of a pure-helper test file, verified green.
+
+### Extension applied
+- `tests/test_rates_duration_001_evaluation.py` 12→18 functions: +6 synthetic pure-helper tests vs `research/rates_duration_001_evaluation.py` (untouched) — `_bootstrap_mean` empty→NaN / seed-deterministic, `apply_expense_ratio` non-positive no-op, `_fmt` NaN passthrough + precision pin, `decide` per-gate fired mapping (wf sharpe / CI / fold-or-trade / gross_capture each independently + all-fail Rejected label and all-False gates). Test-only, synthetic/tmp only, no network, no state/data/raw/write.
+
+### Narrowest verification (all EXIT=0)
+- `/tmp/kilo-venv/bin/pytest -q tests/test_rates_duration_001_evaluation.py` → **18 passed EXIT=0** (15.95s).
+- `/tmp/kilo-venv/bin/ruff check tests/test_rates_duration_001_evaluation.py research/rates_duration_001_evaluation.py` → **All checks passed**.
+- `git status --short` → only `M tests/test_rates_duration_001_evaluation.py`; `git status --porcelain -- data/ config/` empty.
+- `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (matches baseline 497 sessions, last_run 2026-12-24).
+- `date -u +%s` < gate 1798495200; remaining ~40.4h; `GATE_REACHABLE=0`.
+
+### Unresolved blocker
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z); delta ~40.4h; `GATE_REACHABLE=0`.
+- Mutating 497→498 gate cycle requires the 2026-12-28 bar finalized at 2026-12-28T22:00:00Z.
+- All distinct research items remain closed, blocked, or explicitly "do not repair."
+
+### Acceptance criteria status
+1 PASS (honest `GATE_REACHABLE=0`; no mutating extend/bridge); 2 PASS (no mutating extend/bridge, tree clean apart from test file); 3 N/A (gate ~40.4h away vs session budget; deferred); 4 PASS (data/config clean; state sha matches baseline); 5 PASS (focused green, ruff clean, no live trading/credentials/workflow changes).
+
+### Next distinct investigation (start at/after 2026-12-28T22:00:00Z)
+Check for existing bridge (state sha 498 / last_run 2026-12-28 / `provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` Status OK Mode full cycle); if none, run `pre_gate_check.sh` then at most one `post_gate_orchestrator.sh` cycle; if `sessions extended: 0`, record no-op/blocked and do NOT force.
+
+### Verdict
+TEST_EXTENSION=PASS (rates_duration_001_evaluation pure-helper coverage extended, verified, 18 passed, ruff clean). GATE_CYCLE=BLOCKED by the hard clock only; no PASS emitted for the gate cycle. The sole blocker is the hard clock gate at 2026-12-28T22:00:00Z (~40h away), beyond this session's cutoff.

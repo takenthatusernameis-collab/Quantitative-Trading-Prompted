@@ -14,6 +14,7 @@ The tests pin the mechanics, not the verdict:
 from __future__ import annotations
 
 import hashlib
+import math
 import sys
 from pathlib import Path
 
@@ -30,6 +31,8 @@ from research.rates_duration_001_evaluation import (
     OUT_EXP,
     OUT_REPORT,
     EvaluationError,
+    _bootstrap_mean,
+    _fmt,
     apply_expense_ratio,
     build_benchmark_weights,
     build_duration_weights,
@@ -217,3 +220,97 @@ def test_the_report_and_experiment_files_exist():
     assert OUT_REPORT.exists()
     assert OUT_EXP.exists()
     assert OUT_REPORT.read_text() == OUT_EXP.read_text()
+
+
+# ----------------------------------------------------------------------
+# Pure helper mechanics
+# ----------------------------------------------------------------------
+def test_bootstrap_mean_empty_returns_nan():
+    empty = np.array([], dtype=float)
+    result = _bootstrap_mean(empty, block=5, draws=100, seed=1)
+    assert all(math.isnan(v) for v in result.values())
+    assert set(result) == {"mean", "ci_low", "ci_high"}
+
+
+def test_bootstrap_mean_seed_deterministic():
+    values = np.arange(200, dtype=float)
+    first = _bootstrap_mean(values, block=10, draws=200, seed=42)
+    second = _bootstrap_mean(values, block=10, draws=200, seed=42)
+    assert first == second
+    other = _bootstrap_mean(values, block=10, draws=200, seed=7)
+    assert other["mean"] != first["mean"] or other["ci_low"] != first["ci_low"]
+
+
+def test_expense_ratio_non_positive_is_no_op():
+    close = _synthetic_panel()
+    for ratio in (0.0, -0.001):
+        adjusted = apply_expense_ratio(close, "TLT", ratio)
+        assert adjusted["TLT"].equals(close["TLT"])
+        assert adjusted["ZN=F"].equals(close["ZN=F"])
+
+
+def test_fmt_passes_nan_through_and_pins_precision():
+    assert _fmt(float("nan")) == "nan"
+    assert _fmt(0.123456789, digits=4) == "0.1235"
+    assert _fmt(-1.5, digits=2) == "-1.50"
+
+
+# ----------------------------------------------------------------------
+# Verdict mechanics: each gate maps to its own fired name
+# ----------------------------------------------------------------------
+def _base_config() -> dict:
+    return {
+        "wf_mean_oos_sharpe_min": 0.9,
+        "positive_fold_rate_min": 0.6,
+        "pooled_oos_trades_min": 100,
+    }
+
+
+def test_decide_each_gate_fires_independently():
+    base_eval = {
+        "mean_test_sharpe": 1.0,
+        "positive_fold_rate": 0.7,
+        "pooled_oos_trades": 150,
+        "excess_ci": {"excludes_zero": True},
+        "gross_capture_per_unit": 0.01,
+        "cost_hurdle_per_unit": 0.0003,
+    }
+    config = _base_config()
+    assert decide(dict(base_eval), config)["label"] == "PASS"
+
+    wf_fail = dict(base_eval)
+    wf_fail["mean_test_sharpe"] = 0.5
+    assert "wf_mean_oos_sharpe" in decide(wf_fail, config)["fired"]
+
+    ci_fail = dict(base_eval)
+    ci_fail["excess_ci"] = {"excludes_zero": False}
+    assert "benchmark_relative_excess_ci" in decide(ci_fail, config)["fired"]
+
+    fold_fail = dict(base_eval)
+    fold_fail["pooled_oos_trades"] = 50
+    assert "fold_or_trade_gate" in decide(fold_fail, config)["fired"]
+
+    capture_fail = dict(base_eval)
+    capture_fail["gross_capture_per_unit"] = 0.0
+    assert "gross_capture" in decide(capture_fail, config)["fired"]
+
+
+def test_decide_rejected_label_and_gates_bool():
+    config = _base_config()
+    eval_fail = {
+        "mean_test_sharpe": 0.1,
+        "positive_fold_rate": 0.1,
+        "pooled_oos_trades": 1,
+        "excess_ci": {"excludes_zero": False},
+        "gross_capture_per_unit": 0.0,
+        "cost_hurdle_per_unit": 0.01,
+    }
+    result = decide(eval_fail, config)
+    assert result["label"] == "Rejected/Failed"
+    assert result["fired"] == [
+        "wf_mean_oos_sharpe",
+        "benchmark_relative_excess_ci",
+        "fold_or_trade_gate",
+        "gross_capture",
+    ]
+    assert all(v is False for v in result["gates"].values())
