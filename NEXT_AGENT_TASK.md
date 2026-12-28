@@ -105,3 +105,24 @@ GATE CYCLE 497→498 remains temporally blocked (now 15:57Z < 22:00Z; the sessio
 
 ### Status at 2026-12-28T15:57Z (invocation 21, worker session 21)
 Criterion 1 MET (gate unreachable; blocker documented, no gate execution). Fresh integrity check at 15:57:57Z: date -u = Mon Dec 28 15:57:57 UTC 2026 (< gate epoch 1798495200, GATE_REACHABLE=0, ~6.0h remain, session cutoff 19:45Z); sha256sum data/processed/paper_trading_state.yaml = 4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 (baseline match, 497 sessions, last_run 2026-12-24); git status --porcelain -- data/ config/ empty (exit 0) and full worktree clean (`git status --porcelain` empty, exit 0); provider_digest_20261228.json and CORRECTIVE_HANDOFF_POSTGATE_20261228.md both absent (exit 2 each); no pre_gate_check/orchestrator process running. No source/test/data/config/state/workflow change since invocation 20's rehearsal. Supervisor review-0006 remains dispositioned `verified`; no new recommendation arrived. Bridge has NOT run the 12-28 gate. Next task unchanged: at/after 22:00Z check artifacts first, then pre_gate_check (or exit-3 observation if starting at/after gate) then at most one post_gate_orchestrator.sh.
+
+### Runbook for the 2026-12-28T22:00Z gate run (2026-12-28T16:00Z, invocation 22)
+
+Copy/paste in order. The orchestrator defaults `GATE_EPOCH` to the 2026-11-12 gate, so the two variables are mandatory for this gate.
+
+1. `date -u` — must be >= 2026-12-28T22:00:00Z for a real cycle, or the run must be able to span it.
+2. `ls provider_digest_20261228.json CORRECTIVE_HANDOFF_POSTGATE_20261228.md 2>&1`
+   - Both present and the handoff says `Status: OK` / `Mode: full cycle (extend included)` / `Gate state: released` → the bridge already ran; verify idempotently and do NOT re-run.
+3. Interpreters: if `/tmp/kilo-venv/bin/python` or `/tmp/kilo-venv/bin/ruff` is missing (fresh container), recreate first:
+   `python3 -m venv /tmp/kilo-venv && /tmp/kilo-venv/bin/python -m pip install --no-cache-dir numpy pandas scipy statsmodels arch yfinance pyarrow pyyaml pytest ruff`
+   The orchestrator preflight fails closed (exit 2) with this command otherwise.
+4. Run started before 22:00Z and can span it:
+   `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh` (expect EXIT=0)
+   then at most one:
+   `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/post_gate_orchestrator.sh`
+5. Run started at/after 22:00Z: skip `pre_gate_check` (or run it only to observe exit 3 "gate released") and run at most one `post_gate_orchestrator.sh` with the same two variables.
+6. Do NOT pass `--force` and do NOT pass `--wait-until-gate` unless the run budget reaches 22:00Z (otherwise it exits 3 by design). Do not pass `--read-only` for the real cycle.
+7. Expected success: `sessions extended: 1`, one state write, last_run 2026-12-28, run_history 498, idempotent re-extend 0/0 with sha unchanged, `provider_digest_20261228.json` session=2026-12-28 (7 assets, schema_version=1), handoff `Status: OK` / `Mode: full cycle (extend included)` / `Gate state: released`, cmds 1-9 all run, 4b/4c/4d regenerations installed, 8c/8d PASS, drift PASS, ruff clean, data/raw clean, 194-test 7-module suite green.
+8. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, then update this task to the 2026-12-29T22:00:00Z gate (epoch 1798581600). Do not modify committed cache/config, do not re-run the upstream fetch, no live trading/credentials/workflow changes.
+
+Status at 2026-12-28T16:00Z (invocation 22): criterion 1 MET (gate unreachable; blocker documented, no gate execution). Fresh 16:00:05Z checks: date -u = Mon Dec 28 16:00:05 UTC 2026 (< gate epoch 1798495200, GATE_REACHABLE=0, ~5.9h remain, session cutoff 19:45Z); state sha 4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 (baseline, 497 sessions, last_run 2026-12-24); git status --porcelain -- data/ config/ empty (exit 0) and full worktree clean (`git status --porcelain` empty); both 12-28 artifacts absent (exit 2 each); no pre_gate_check/orchestrator process running. No source/test/data/config/state/workflow change; no pre_gate_check/orchestrator run before the gate per anti-repetition. Supervisor review-0006 remains dispositioned `verified`; no new recommendation arrived. The runbook above is the durable handoff for the next run; the next task is unchanged: check for an existing bridge first; if absent and >= 22:00Z, run pre_gate_check (or observe exit 3) then at most one post_gate_orchestrator.sh.
