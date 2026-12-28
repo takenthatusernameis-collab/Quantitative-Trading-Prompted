@@ -1,5 +1,39 @@
 # NEXT_AGENT_TASK.md
 
+## 2026-12-28T04:23Z session — CLOSED REAL ZERO-COVERAGE GAP IN run_cycle11 INVENTORY HELPERS (7 NEW TESTS); FOCUSED GREEN; GATE STILL HARD-CLOCK BLOCKED (~17h)
+
+### What changed
+- Test-only: `tests/test_run_cycle11_inventory.py` +7 test functions (+~330 lines). No source/data/config/state/workflow change; `main()` still never invoked.
+- Corrected the prior session's incomplete coverage claim: the 03:35Z entry said the run_cycle11 gap was "closed" and "all five pure helpers" were covered. An independent AST/trace audit showed the 10 tests executed only 5 helpers; `inventory_raw_files` (1/29), `inventory_processed_files` (1/68), `load_cost_model` (1/24), and `build_data_inventory` (1/215) were effectively zero-executed. These inventory functions feed `build_opportunity_shortlist`, so the prior "gap closed" statement was factually incomplete.
+- Added synthetic/offline tests for exactly those four (monkeypatched `RAW_DIR`/`PROCESSED_DIR`/`CONFIG_DIR`/`REPO_ROOT`, tmp parquet/YAML): raw inventory metrics + duplicate dates + non-parquet skipping; processed artifact parsing + per-symbol/decision counts + active positions + missing-dir no-op; cost-model parsing + all defaults when keys absent; data-inventory rendering (sections, cost table, benchmarks, gaps, paper-track-record, and a negative assertion that it is not the candidate shortlist).
+
+### Coverage before -> after (AST/trace)
+- `inventory_raw_files` 1/29 -> 26/29; `inventory_processed_files` 1/68 -> 55/68; `load_cost_model` 1/24 -> 23/24; `build_data_inventory` 1/215 -> 171/215. Remaining uncovered lines are defensive "optional artifact absent" branches, the tz-aware index branch, the missing-`signal` default, and `main()` (intentionally not invoked).
+
+### What was verified (fresh, all EXIT=0)
+- `pytest -q tests/test_run_cycle11_inventory.py -p no:cacheprovider` -> **17 passed in 0.62–1.24s** (was 10; +7 new).
+- `ruff check tests/test_run_cycle11_inventory.py` -> **All checks passed** (after fixing an `approx`/precedence TypeError in the new test).
+- `pytest -q tests/test_candidate_shortlist_934.py -p no:cacheprovider` -> **23 passed in 9.07s**, EXIT=0.
+- Gate-path suite (`test_pre_gate_check`, `test_post_gate_orchestrator`, `test_data_cost_inventory_001/002`) -> **148 passed in 108.45s**, EXIT=0.
+- `git status --short` -> only `M tests/test_run_cycle11_inventory.py` (test-only); `git status --porcelain -- data/ config/` empty; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24).
+- Gate clock: now=2026-12-28T04:23Z (epoch 1798431803) < gate 1798495200 (2026-12-28T22:00:00Z); remaining ~17h; `GATE_REACHABLE=0`. No bridge/orchestrator process; gate artifacts absent. No mutating extend/bridge attempted or forced.
+
+### Verdict
+PREVIOUS_TASK (03:35Z re-verification) remains valid but its "gap closed" coverage claim is corrected: four current run_cycle11 helpers were zero-executed and are now covered. This session's focused verification actually succeeded: 17/17, 23/23, 148/148, ruff clean, only the intended test file modified, state/data/config clean. CORRECTIVE_VERIFICATION=PASS. GATE_CYCLE=BLOCKED by the hard clock only (~17h); no PASS emitted for the gate cycle and no mutating extend/bridge.
+
+### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle. If `sessions extended: 0`, record no-op/blocked and do NOT force.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update this task to the 2026-12-29T22:00:00Z gate.
+5. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+### Anti-repetition (important for the next agent)
+- Do NOT re-run the identical `pre_gate_check.sh`/read-only orchestrator loop before the gate (~20+ prior runs, deterministic hard-clock blocker). The only remaining durable action is the single gate cycle at/after 2026-12-28T22:00:00Z.
+- Do NOT add further synthetic padding: the run_cycle11 helper gap is now closed (17 tests). Historical cycles 3-10 remain orchestration scripts unless a specific uncovered pure helper with no existing coverage is demonstrated. run_cycle13/15 duplicate tested run_cycle19 logic.
+
+---
+
 ## 2026-12-28T03:35Z session — FRESH RE-VERIFICATION OF run_cycle11 DELIVERABLE; GATE HARD-BLOCKED (~18.5h); NO NEW SOURCE/TEST CHANGE
 
 ### What changed

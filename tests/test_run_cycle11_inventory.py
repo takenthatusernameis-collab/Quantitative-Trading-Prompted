@@ -5,11 +5,16 @@ candidate shortlist that guides the next cycle. Its ``main()`` writes two report
 files, but the decision logic is pure and argument-driven:
 
 - ``load_yaml`` / ``git_revision`` — small IO/process wrappers;
+- ``inventory_raw_files`` / ``inventory_processed_files`` — cache inventories
+  (raw parquet metrics and processed-artifact statistics);
+- ``load_cost_model`` — parses the four config YAMLs into the cost/execution dict;
 - ``check_availability`` — derives data-availability flags from inventory records
   (and, when the full CORE_UNIVERSE is present, the common inception from
   ``data/raw`` parquet files);
 - ``candidate_definitions`` — builds the ten curated candidate records from
   synthetic availability/processed/costs dicts;
+- ``build_data_inventory`` — renders the data-inventory markdown from synthetic
+  records;
 - ``build_opportunity_shortlist`` — renders those records into the ranked
   markdown shortlist.
 
@@ -26,6 +31,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
@@ -274,3 +280,342 @@ def test_build_opportunity_shortlist_ranks_and_recommends(monkeypatch) -> None:
         f"{counts['rejected']} rejected (10 total)."
     )
     assert expected_counts in markdown
+
+
+def test_inventory_raw_files_describes_cached_parquet(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(r11, "REPO_ROOT", tmp_path)
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    monkeypatch.setattr(r11, "RAW_DIR", raw)
+    spy_index = pd.date_range("2020-01-01", periods=120, freq="D")
+    pd.DataFrame(
+        {"Close": [100.0 + i for i in range(120)]}, index=spy_index
+    ).to_parquet(raw / "SPY.parquet")
+    pd.DataFrame(
+        {"Open": 100.0, "High": 101.0, "Low": 99.0, "Close": 100.5, "Volume": 10},
+        index=pd.date_range("2021-01-01", periods=10, freq="D"),
+    ).to_parquet(raw / "BTC-USD.parquet")
+    (raw / "notes.txt").write_text("ignored")  # non-parquet files must be skipped
+
+    records = r11.inventory_raw_files()
+    by_symbol = {record["symbol"]: record for record in records}
+    assert set(by_symbol) == {"SPY", "BTC-USD"}
+
+    spy = by_symbol["SPY"]
+    assert spy["rows"] == 120
+    assert spy["columns"] == ["Close"]
+    assert spy["start"] == spy_index.min().strftime("%Y-%m-%d")
+    assert spy["end"] == spy_index.max().strftime("%Y-%m-%d")
+    assert spy["frequency"] == "Daily"
+    assert spy["duplicate_dates"] == 0
+    assert spy["size_bytes"] > 0
+    assert spy["path"] == "raw/SPY.parquet"
+    assert spy["ann_vol"] > 0
+
+    assert by_symbol["BTC-USD"]["rows"] == 10
+    assert by_symbol["BTC-USD"]["columns"] == [
+        "Open", "High", "Low", "Close", "Volume",
+    ]
+
+
+def test_inventory_raw_files_flags_duplicate_dates(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(r11, "REPO_ROOT", tmp_path)
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    monkeypatch.setattr(r11, "RAW_DIR", raw)
+    index = pd.DatetimeIndex(["2020-01-01", "2020-01-02", "2020-01-02"])
+    pd.DataFrame({"Close": [1.0, 2.0, 3.0]}, index=index).to_parquet(
+        raw / "DUP.parquet"
+    )
+
+    records = r11.inventory_raw_files()
+    assert len(records) == 1
+    assert records[0]["rows"] == 3
+    assert records[0]["duplicate_dates"] == 1
+
+
+def test_inventory_processed_files_extracts_artifacts(tmp_path: Path, monkeypatch) -> None:
+    processed = tmp_path / "processed"
+    processed.mkdir()
+    monkeypatch.setattr(r11, "PROCESSED_DIR", processed)
+    pd.DataFrame(
+        {
+            "net_return": [0.001, -0.002, 0.003],
+            "turnover": [0.1, 0.2, 0.3],
+            "exposure": [1.0, 0.5, 1.0],
+        },
+        index=pd.date_range("2020-01-01", periods=3, freq="D"),
+    ).to_parquet(processed / "simulation_candidate_001.parquet")
+    pd.DataFrame(
+        {"side": ["buy", "sell", "buy"], "cost": [1.0, 2.0, 3.0], "symbol": ["SPY", "QQQ", "SPY"]},
+        index=pd.date_range("2020-01-01", periods=3, freq="D"),
+    ).to_parquet(processed / "trades_candidate_001.parquet")
+    pd.DataFrame(
+        {"SPY": [0.5], "QQQ": [0.5]},
+        index=pd.date_range("2020-01-01", periods=1, freq="D"),
+    ).to_parquet(processed / "weights_full_history.parquet")
+    pd.DataFrame(
+        {
+            "date": pd.to_datetime(["2020-01-01", "2020-01-02"]),
+            "decision": ["go", "no-go"],
+        }
+    ).to_parquet(processed / "go_no_go_history.parquet")
+    (processed / "paper_trading_state.yaml").write_text(
+        "last_run_date: 2026-12-24\n"
+        "current_nav: 100000.0\n"
+        "current_positions:\n"
+        "  SPY: 0.5\n"
+        "  QQQ: 0.0\n"
+        "cumulative_returns: [0.01, 0.02, 0.03]\n"
+    )
+    paper = processed / "paper_trading"
+    paper.mkdir()
+    pd.DataFrame(
+        {"net_return": [0.0]},
+        index=pd.date_range("2026-10-09", periods=1, freq="D"),
+    ).to_parquet(paper / "paper_trading_2026-10-09.parquet")
+
+    artifacts = r11.inventory_processed_files()
+    assert set(artifacts) == {
+        "simulation_candidate_001.parquet",
+        "trades_candidate_001.parquet",
+        "weights_full_history.parquet",
+        "go_no_go_history.parquet",
+        "paper_trading_state.yaml",
+        "paper_trading/",
+    }
+
+    sim = artifacts["simulation_candidate_001.parquet"]
+    assert sim["rows"] == 3
+    expected_mean_net_return = (0.001 - 0.002 + 0.003) / 3
+    assert sim["mean_net_return"] == pytest.approx(expected_mean_net_return)
+    assert sim["total_turnover"] == pytest.approx(0.6)
+    assert sim["mean_exposure"] == pytest.approx((1.0 + 0.5 + 1.0) / 3)
+
+    trades = artifacts["trades_candidate_001.parquet"]
+    assert trades["rows"] == 3
+    assert trades["buys"] == 2
+    assert trades["sells"] == 1
+    assert trades["per_symbol"] == {"SPY": 2, "QQQ": 1}
+    assert trades["total_cost"] == pytest.approx(6.0)
+
+    gonogo = artifacts["go_no_go_history.parquet"]
+    assert gonogo["rows"] == 2
+    assert gonogo["start"] == "2020-01-01"
+    assert gonogo["end"] == "2020-01-02"
+    assert gonogo["decisions"] == {"go": 1, "no-go": 1}
+
+    state = artifacts["paper_trading_state.yaml"]
+    assert state["last_run_date"] == "2026-12-24"
+    assert state["track_record_days"] == 3
+    assert state["current_nav"] == pytest.approx(100000.0)
+    assert state["active_positions"] == 1
+
+    paper_art = artifacts["paper_trading/"]
+    assert paper_art["files"] == ["paper_trading_2026-10-09.parquet"]
+    assert paper_art["dates"] == ["2026-10-09"]
+
+
+def test_inventory_processed_files_empty_when_processed_dir_absent(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setattr(r11, "PROCESSED_DIR", tmp_path / "does_not_exist")
+    assert r11.inventory_processed_files() == {}
+
+
+def test_load_cost_model_parses_config_and_defaults(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(r11, "CONFIG_DIR", tmp_path)
+    (tmp_path / "settings.yaml").write_text(
+        "backtest:\n"
+        "  default_commission_bps: 1.5\n"
+        "  default_slippage_bps: 2.5\n"
+        "  default_funding_rate_annual: 0.05\n"
+        "  min_trade_size_usd: 25\n"
+        "evaluation:\n"
+        "  risk_free_rate_annual: 0.03\n"
+    )
+    (tmp_path / "simulation_candidate_001.yaml").write_text(
+        "cost_model:\n"
+        "  commission_bps: 1.0\n"
+        "  slippage_bps: 2.0\n"
+        "  total_round_trip_bps: 4\n"
+        "execution:\n"
+        "  signal_lag_days: 2\n"
+        "  price_field: Open\n"
+        "  rebalance_schedule: weekly\n"
+        "signal:\n"
+        "  rebalance_freq: monthly\n"
+    )
+    (tmp_path / "paper_trading_config.yaml").write_text(
+        "go_no_go:\n"
+        "  min_days: 90\n"
+        "  target_sharpe: 1.2\n"
+    )
+
+    costs = r11.load_cost_model()
+    assert costs["commission_bps"] == 1.5
+    assert costs["slippage_bps"] == 2.5
+    assert costs["round_trip_bps"] == 4.0
+    assert costs["candidate_commission_bps"] == 1.0
+    assert costs["candidate_slippage_bps"] == 2.0
+    assert costs["funding_rate_annual"] == 0.05
+    assert costs["risk_free_rate_annual"] == 0.03
+    assert costs["min_trade_size_usd"] == 25.0
+    assert costs["signal_lag_days"] == 2
+    assert costs["price_field"] == "Open"
+    assert costs["rebalance_schedule"] == "weekly"
+    assert costs["signal_rebalance_freq"] == "monthly"
+    assert costs["go_no_go_min_days"] == 90
+    assert costs["go_no_go_target_sharpe"] == 1.2
+
+
+def test_load_cost_model_defaults_when_keys_absent(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(r11, "CONFIG_DIR", tmp_path)
+    for name in ("settings.yaml", "simulation_candidate_001.yaml", "paper_trading_config.yaml"):
+        (tmp_path / name).write_text("{}\n")
+
+    costs = r11.load_cost_model()
+    assert costs["commission_bps"] == 1.0
+    assert costs["slippage_bps"] == 2.0
+    assert costs["round_trip_bps"] == 3.0
+    assert costs["candidate_commission_bps"] == 1.0
+    assert costs["candidate_slippage_bps"] == 2.0
+    assert costs["funding_rate_annual"] == 0.0
+    assert costs["risk_free_rate_annual"] == 0.02
+    assert costs["min_trade_size_usd"] == 10.0
+    assert costs["signal_lag_days"] == 1
+    assert costs["price_field"] == "Close"
+    assert costs["rebalance_schedule"] == "daily"
+    assert costs["signal_rebalance_freq"] == "monthly"
+    assert costs["go_no_go_min_days"] == 63
+    assert costs["go_no_go_target_sharpe"] == 0.9
+
+
+def test_build_data_inventory_renders_sections(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(r11, "git_revision", lambda: "cafebabe")
+    monkeypatch.setattr(r11, "CONFIG_DIR", tmp_path)
+    (tmp_path / "settings.yaml").write_text(
+        "evaluation:\n  benchmark_symbols: [SPY, QQQ]\n"
+    )
+    raw_records = [
+        {
+            "symbol": "SPY",
+            "rows": 100,
+            "columns": ["Open", "Close"],
+            "start": "1993-01-01",
+            "end": "2026-12-24",
+            "years": 33.9,
+            "frequency": "Daily",
+            "close_completeness": 1.0,
+            "duplicate_dates": 0,
+            "ann_vol": 0.15,
+            "size_bytes": 12345,
+        },
+        {
+            "symbol": "^VIX",
+            "rows": 9876,
+            "columns": ["Close"],
+            "start": "1990-01-01",
+            "end": "2026-12-24",
+            "years": 36.9,
+            "frequency": "Daily",
+            "close_completeness": 1.0,
+            "duplicate_dates": 0,
+            "ann_vol": 0.8,
+            "size_bytes": 9999,
+        },
+    ]
+    processed = {
+        "simulation_candidate_001.parquet": {
+            "rows": 1000,
+            "columns": ["net_return"],
+            "start": "2010-01-01",
+            "end": "2026-12-24",
+            "mean_net_return": 0.0001,
+            "total_turnover": 1234.5,
+            "mean_exposure": 0.7,
+        },
+        "trades_candidate_001.parquet": {
+            "rows": 42,
+            "columns": ["side"],
+            "buys": 21,
+            "sells": 21,
+            "per_symbol": {"SPY": 30},
+            "total_cost": 12.3,
+        },
+        "weights_full_history.parquet": {
+            "rows": 4000,
+            "columns": ["SPY"],
+            "start": "1993-01-01",
+            "end": "2026-12-24",
+        },
+        "go_no_go_history.parquet": {
+            "rows": 100,
+            "columns": ["decision"],
+            "start": "2020-01-01",
+            "end": "2026-12-24",
+            "decisions": {"go": 80, "no-go": 20},
+        },
+        "paper_trading_state.yaml": {
+            "last_run_date": "2026-12-24",
+            "track_record_days": 120,
+            "current_nav": 131554.08,
+            "active_positions": 7,
+        },
+        "paper_trading/": {
+            "files": ["paper_trading_2026-10-09.parquet"],
+            "dates": ["2026-10-09"],
+        },
+    }
+    costs = {
+        "commission_bps": 1.0,
+        "slippage_bps": 2.0,
+        "round_trip_bps": 3.0,
+        "funding_rate_annual": 0.0,
+        "risk_free_rate_annual": 0.02,
+        "min_trade_size_usd": 10.0,
+        "signal_lag_days": 1,
+        "price_field": "Close",
+        "rebalance_schedule": "daily",
+        "signal_rebalance_freq": "monthly",
+        "go_no_go_min_days": 63,
+    }
+    avail = {
+        "symbols": ["SPY", "QQQ", "^VIX"],
+        "n_raw_files": 2,
+        "has_crypto_cached": False,
+        "has_futures_cached": False,
+        "has_forex_cached": False,
+        "has_intraday_cached": False,
+        "has_vix_index": True,
+        "has_vix_futures": False,
+        "has_options_history": False,
+        "has_funding_history": False,
+        "has_basis_series": False,
+        "has_borrow_rates": False,
+        "spy_rows": 100,
+        "spy_start": "1993-01-01",
+        "spy_end": "2026-12-24",
+        "vix_rows": 9876,
+        "vix_start": "1990-01-01",
+        "vix_end": "2026-12-24",
+        "core_universe_common_days": None,
+    }
+
+    md = r11.build_data_inventory(raw_records, processed, costs, avail)
+    assert md.startswith("# Data & Cost Inventory")
+    assert "**Code revision:** cafebabe" in md
+    assert "Longest history: SPY 100 rows (1993-01-01 to 2026-12-24)." in md
+    assert "| Commission | 1.0 bps/trade |" in md
+    assert "| Round-trip (candidate) | 3.0 bps |" in md
+    assert "| Funding rate | 0.0% annualized" in md
+    assert "Core candidate (tsmomentum_spytrend_001)" in md
+    assert "SPY, QQQ" in md  # benchmarks from settings.yaml
+    assert "## Gaps and Limitations" in md
+    assert "Paper track record: 120 days" in md
+    assert "(minimum required for GO: 63 days)" in md
+    assert "Paper-trading track record is only 120 days" in md
+    assert "Daily artifacts: paper_trading_2026-10-09.parquet" in md
+    assert "Per-symbol counts: SPY: 30" in md
+    assert "Decisions: go: 80, no-go: 20" in md
+    assert "C1" not in md  # this is the inventory, not the candidate shortlist
