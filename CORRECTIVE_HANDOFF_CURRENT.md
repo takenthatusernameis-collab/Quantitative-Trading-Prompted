@@ -1854,3 +1854,24 @@ CORRECTIVE_VERIFICATION=BLOCKED — focused verification actually succeeded fres
 
 ### Verdict
 CORRECTIVE_VERIFICATION=BLOCKED — no new code defect and no safe source correction is supported; the proven zero-slice class is fixed/guarded in both mask modules and absent from the newest run_cycle19 path; fresh focused verification is green (35 / 62 / 148 passed, ruff clean, property checks pass), but the corrective goal of durable code/gate progress is not achievable before the hard gate (~21.1h to 2026-12-28T22:00:00Z). No forced mutating extend/bridge. Durable handoff recorded here.
+
+---
+
+## Corrective invocation 2 (2026-12-28T02:50Z) — FIRST TEST COVERAGE FOR run_cycle11 (ZERO-COVERAGE OPPORTUNITY-SHORTLIST BUILDER); FOCUSED GREEN; GATE STILL HARD-CLOCK BLOCKED (~19.2h)
+
+### What changed
+- Added `tests/test_run_cycle11_inventory.py` (+275 lines, 10 test functions) for the previously untested pure helpers of `research/run_cycle11.py` (opportunity inventory / candidate shortlist). Source, data, config, and state untouched; `main()` (the only report-writing part) never invoked.
+- Material correction of supervisor review-0003 (dispositioned `rejected_with_reason`): its cross-reference claimed all pure computational modules were covered and that `run_cycle11` was only a state-mutating orchestrator. Independent audit (`grep -rn "run_cycle11|candidate_definitions|check_availability|build_opportunity_shortlist" tests/` → NONE) falsified that for the pure decision logic: all five helpers have zero test coverage and are pure/argument-driven. Distinct module from every prior extension, not a repeat.
+- Tests use synthetic dicts / `tmp_path` parquet+yaml only; no network, no real `data/`/`config/` reads, no repo writes, no live trading/credentials/workflow changes.
+
+### What was verified (fresh this session, all EXIT=0)
+- `pytest -q tests/test_run_cycle11_inventory.py -p no:cacheprovider` → **10 passed in 0.34–0.55s, EXIT=0** (`load_yaml`, `git_revision`, `check_availability` incl. tmp-parquet core common-days ==5, `candidate_definitions` structure/verdicts/score sums/C1 evidence/no-mutation/default, `build_opportunity_shortlist` rank order/32-35 & 29-35/counts/C3 recommendation).
+- `ruff check tests/test_run_cycle11_inventory.py` → **All checks passed, EXIT=0**.
+- Gate-path suite (`test_pre_gate_check`, `test_post_gate_orchestrator`, `test_data_cost_inventory_001/002`) → **148 passed in 113.63s, EXIT=0**.
+- Adjacent (`test_run_cycle19_helpers`, `test_run_cycle18_mask`, `test_walkforward`) → **52 passed in 1.66s, EXIT=0**.
+- Full suite re-run in background for regression assurance: id `bgp_2ba8b200f001s9WlGU3K3DWpoP`, log `/tmp/full_suite_c11.log` (result recorded when complete; focused verification already green, change additive test-only).
+- `git status --short` → only `?? tests/test_run_cycle11_inventory.py`; `git status --porcelain -- data/ config/` → empty; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24).
+- Gate clock: now≈2026-12-28T02:50Z < gate 1798495200 (2026-12-28T22:00:00Z); remaining ~19.2h; `GATE_REACHABLE=0`; no bridge/orchestrator; gate artifacts absent.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification fresh green (10/10 new, 148/148 gate-path, 52/52 adjacent, ruff clean, only intended new test file present, state/data/config clean). Durable delta: one new offline regression test file. GATE_CYCLE remains BLOCKED by the hard clock only (~19.2h; 355-minute cutoff ends before it); not forced, no mutating extend/bridge. Full-suite regression result recorded in `/tmp/full_suite_c11.log` / next handoff.

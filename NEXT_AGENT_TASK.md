@@ -1,5 +1,38 @@
 # NEXT_AGENT_TASK.md
 
+## 2026-12-28T02:50Z corrective invocation 2 — FIRST TEST COVERAGE FOR run_cycle11 (ZERO-COVERAGE OPPORTUNITY-SHORTLIST BUILDER); FOCUSED GREEN; GATE STILL HARD-CLOCK BLOCKED (~19.2h)
+
+### What changed
+- Added `tests/test_run_cycle11_inventory.py` (+275 lines, 10 test functions) covering the previously untested **pure** helpers of `research/run_cycle11.py` — the opportunity-inventory / candidate-shortlist builder that guides Cycle 12. Source, data, config, and state untouched; `main()` (the only report-writing part) is never invoked.
+- Material correction of the supervisor's rejected recommendation (review-0003, dispositioned `rejected_with_reason`): its cross-reference claimed every pure computational research module was already covered and that `run_cycle11` was only a state-mutating orchestrator. Independent audit showed the opposite for the module's decision logic: `grep -rn "run_cycle11|candidate_definitions|check_availability|build_opportunity_shortlist" tests/` → no references (`NONE`), so all five pure helpers have zero test coverage and are pure/argument-driven. This is a genuinely distinct module from every prior extension (run_cycle19/18/commodity/rates/pairs/etc.), not a repeat.
+- Tests use synthetic dicts and `tmp_path` parquet/yaml only; no network, no real `data/`/`config/` reads, no repo writes, no live trading/credentials/workflow changes.
+
+### What was verified (fresh this session, all EXIT=0)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_run_cycle11_inventory.py -p no:cacheprovider` → **10 passed in 0.34–0.55s, EXIT=0**. Covers: `load_yaml` mapping/empty; `git_revision` hash/empty-stdout/OSError; `check_availability` flags-without-core / all-daily-and-absent / core common-days from tmp parquet (==5); `candidate_definitions` structure, C1–C10 verdicts, score sums (C1=32, C2=25, C3=29), C1 evidence (120-day/63-day, 12,345 comma formatting) and input non-mutation, missing-track-record default (0-day); `build_opportunity_shortlist` rank order (C1<C3<C2), **32/35** and **29/35**, counts line, C3 Cycle-12 recommendation.
+- `/tmp/kilo-venv/bin/python -m ruff check tests/test_run_cycle11_inventory.py` → **All checks passed, EXIT=0** (after removing an unused `yaml` import and applying ruff's import sorting).
+- Gate-path focused suite (`test_pre_gate_check.py`, `test_post_gate_orchestrator.py`, `test_data_cost_inventory_001.py`, `test_data_cost_inventory_002.py`) → **148 passed in 113.63s, EXIT=0** (no cross-impact).
+- Adjacent cycle suites (`test_run_cycle19_helpers.py`, `test_run_cycle18_mask.py`, `test_walkforward.py`) → **52 passed in 1.66s, EXIT=0**.
+- Full suite (`pytest -q`) re-run launched in background as regression assurance: id `bgp_2ba8b200f001s9WlGU3K3DWpoP`, log `/tmp/full_suite_c11.log`. Recorded when complete; focused verification above is already green and the change is additive test-only.
+- `git status --short` → only `?? tests/test_run_cycle11_inventory.py` (new test file); `git status --porcelain -- data/ config/` → empty; `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24).
+- Gate clock: now≈2026-12-28T02:50Z < gate epoch 1798495200 (2026-12-28T22:00:00Z); remaining ~19.2h; `GATE_REACHABLE=0`. No bridge/orchestrator process; gate artifacts absent.
+
+### Why this is durable progress (and not repetition)
+- Prior ~20+ invocations and supervisor review-0003 were either re-verifying the hard clock or extending modules already accepted as covered. This session independently falsified that coverage premise for a real, central module (the market-opportunity shortlist that directly motivates Cycle 12) and added its first regression tests. The change is test-only, synthetic/tmp, non-mutating, and leaves all pre-registrations, promotion gates, committed data/config, and workflow boundaries untouched.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh (10/10 new, 148/148 gate-path, 52/52 adjacent, ruff clean, only the intended new test file present, state/data/config clean). Durable delta: one new offline regression test file. GATE_CYCLE remains BLOCKED by the hard clock only (~19.2h to 2026-12-28T22:00:00Z; the 355-minute cutoff ends well before it); not forced, no mutating extend/bridge. Full-suite regression result recorded in `/tmp/full_suite_c11.log` / next handoff.
+
+### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle. If `sessions extended: 0`, record no-op/blocked and do NOT force.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update this task to the 2026-12-29T22:00:00Z gate.
+5. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+### Anti-repetition (important for the next agent)
+Do NOT re-run the identical `pre_gate_check.sh`/read-only orchestrator loop before the gate (~20+ prior runs, deterministic hard-clock blocker). The next durable action is the single gate cycle at/after 2026-12-28T22:00:00Z. Do not force a redundant test extension: the pure-helper coverage gap for `run_cycle11` is now closed by `tests/test_run_cycle11_inventory.py`; `run_cycle3/4/5/7/8/9/10` remain orchestration/historical scripts unless a specific uncovered pure helper with no existing coverage is demonstrated.
+
+---
 ## 2026-12-28T02:29Z session — GATE STILL HARD-BLOCKED (~19.5h); NO SOURCE/STATE CHANGE; BASELINE GREEN RE-CONFIRMED; NO BOUNDED TEST-EXTENSION CANDIDATE WITHIN CONSTRAINTS
 
 ### What changed
