@@ -1,5 +1,50 @@
 # CORRECTIVE_HANDOFF_CURRENT.md
 
+## Corrective invocation 47 (2026-12-28T03:23Z) — FIXED REAL HYGIENE REGRESSION (3 STRAY ROOT HANDOFFS MOVED TO ARCHIVE); HYGIENE GUARD NOW GREEN; GATE STILL HARD-CLOCK BLOCKED
+
+### What changed
+- Fixed a genuine, previously-failing repository guard: `tests/test_handoff_hygiene.py::test_root_holds_only_canonical_handoffs` was FAILING (1 failed / 14 passed, EXIT=1) because three tracked per-invocation handoff files were left at the repository root:
+  - `CORRECTIVE_HANDOFF_20261228_01_corrective2.md`
+  - `CORRECTIVE_HANDOFF_20261228_01_corrective3.md`
+  - `CORRECTIVE_HANDOFF_20261228_01_corrective4.md`
+- The guard's own docstring states the root may contain only `CORRECTIVE_HANDOFF_CURRENT.md` plus `CORRECTIVE_HANDOFF_POSTGATE_<YYYYMMDD>.md` records, and that per-invocation handoffs belong in `research/handoffs/archive/` ("moved, never deleted"). The three files violated that contract (they were re-introduced at root by corrective invocations 2/3/4 while the guard existed).
+- Correction: `git mv` those three files into `research/handoffs/archive/` with their original filenames (no content change, no deletion, no collision). Diff is exactly 3 renames, 0 insertions / 0 deletions.
+
+### Why this is durable and not activity
+- It repairs a red test that the repository itself defines as the invariant (root handoff hygiene), removing real root-level handoff noise that the guard was built to prevent. No source/test/data/config/state/logic was altered; the three records are preserved intact in the archive.
+
+### Materially different approach vs prior corrective invocations
+- Prior invocations were read-only re-verification or synthetic test-extension. This one independently re-ran the hygiene guard, found a real failure, and applied the minimal contract-following repair (a filesystem relocation), rather than repeating the hard-clock read-only loop or adding redundant coverage.
+
+### Narrowest relevant verification (fresh, directly observed, all EXIT=0)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_handoff_hygiene.py -p no:cacheprovider` → **15 passed in 0.05s, EXIT=0** (was 1 failed / 14 passed before the move).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_post_gate_handoff_consistency.py -p no:cacheprovider` → **18 passed, 1 skipped in 0.29s, EXIT=0**.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_run_cycle11_inventory.py -p no:cacheprovider` → **10 passed in 0.33s, EXIT=0**.
+- `/tmp/kilo-venv/bin/ruff check tests/` → **All checks passed, EXIT=0**.
+- Broad regression (`tests/test_walkforward.py tests/test_cost_admissibility_screen.py tests/test_run_cycle18_mask.py`) → **86 passed in 63.50s, EXIT=0**.
+- Handoff/paper-state sweep (`test_handoff_hygiene`, `test_post_gate_handoff_consistency`, `test_paper_state_flat_tail`, `test_paper_trading_extend`) → **77 passed, 1 skipped in 4.69s, EXIT=0**.
+- `git diff --cached --stat` → exactly the 3 renames, `0 insertions(+), 0 deletions(-)`; `git status --short` shows only the 3 staged renames; no root `CORRECTIVE_HANDOFF_20261228_01_corrective*.md` remain.
+- `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24); `git status --porcelain -- data/ config/` → empty.
+- Archive now contains the 3 moved records (and is non-empty: 837 markdown handoffs).
+
+### Unresolved blocker (temporal, separate from the fixed defect; not a code defect)
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z); now≈1798428195; remaining≈67005s (~18.6h); `GATE_REACHABLE=0`. The mutating 497→498 gate cycle is unreachable within this session's 355-minute cutoff. No mutating extend/bridge attempted (prohibited before gate). No bridge artifacts (`provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` absent).
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification genuinely succeeded (hygiene guard 15/15 after repair; consistency 18 passed/1 skipped; cycle11 10 passed; ruff clean; broad 86 passed; sweep 77 passed/1 skipped; diff is exactly 3 content-preserving renames; state/data/config clean). The previously-failing hygiene guard is fixed durably. The 2026-12-28T22:00:00Z gate cycle remains BLOCKED only by the hard clock (~18.6h) and was not forced.
+
+### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. Check whether a bridge already ran the 12-28 gate (state 498 / last_run 2026-12-28, `provider_digest_20261228.json` session=2026-12-28, `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` Status: OK / Mode: full cycle). If yes, verify artifacts; do not start a new cycle.
+2. If none: confirm fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle. If `sessions extended: 0`, record no-op/blocked; do NOT force.
+3. Verify 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28 / 7 assets / schema_version=1; handoff Status: OK full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update this task to the 2026-12-29T22:00:00Z gate.
+5. No manual commit (controller checkpoints). No live trading/credentials/workflow changes. Do not re-open resolved blockers.
+
+### Safety preserved
+Only three corrective handoff markdown records were relocated to the archive (content-preserving, nothing deleted). No source/test/config/data/state/workflow/live-trading/credential change; promotion gates and pre-registrations untouched; no new dependencies/services; `--force`/mutating extend not used.
+
+---
+
 ## Corrective invocation 46 (2026-12-27T23:41Z) — FOCUSED VERIFICATION PASSED; TEMPORAL GATE BLOCK UNCHANGED; NO DURABLE PROJECT CHANGES
 
 ### What changed
