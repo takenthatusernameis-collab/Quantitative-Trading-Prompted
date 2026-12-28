@@ -1,18 +1,14 @@
 # NEXT_AGENT_TASK.md
 
-## 2026-12-28T00:30Z session — NO CHANGE (READ-ONLY STATE CONFIRMATION); GATE BLOCKED (~21h); NO STATE CHANGE
+## 2026-12-28T00:50Z corrective invocation 7 — NEWEST-CODE AUDIT FOR ZERO-SLICE CLASS; FRESH FOCUSED GREEN; GATE HARD-BLOCKED (~21.1h); NO CODE CHANGE
 
 ### What changed
-- `tests/test_walkforward.py` (+8 synthetic tests vs untouched `src/evaluation/walkforward.py`): edge cases for `generate_walkforward_splits` (short range still yields valid fold; test window clamped at panel end; purge too large → none), `summarize_walkforward` (single fold; non-sharpe columns all-NaN; no input mutation), `evaluate_walkforward` (all folds fail preserves schema/dates), `run_walkforward` (all backtest calls fail preserves schema). Test-only, synthetic/tmp only, no network, no state/data/raw/write. Source module untouched.
-
-### What was verified (fresh, this session)
-- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_walkforward.py -p no:cacheprovider` → **24 passed EXIT=0** (0.38s).
-- `/tmp/kilo-venv/bin/ruff check tests/test_walkforward.py` → **All checks passed** EXIT=0.
-- `git status --short` → ` M tests/test_walkforward.py` only; `git status --porcelain -- data/ config/` empty; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24).
-- Gate clock: now=2026-12-28T00:30:51Z < gate 1798495200 (2026-12-28T22:00:00Z); remaining ~21h; `GATE_REACHABLE=0`. Bridge artifacts absent; no bridge/orchestrator process. Per anti-repetition, `pre_gate_check.sh`/read-only loop NOT re-run (~20+ runs today; deterministic hard-clock blocker).
+- No source/data/config/state/workflow change. Did NOT re-run pre_gate_check.sh/read-only orchestrator loop (~20+ prior runs, deterministic hard-clock blocker) and did NOT force a mutating extend/bridge.
+- Materially different, evidence-supported action: audited the newest research code (`research/run_cycle19.py`, added 23:40Z) for the proven zero-slice/non-positive window class that produced the two prior real bugs. Result: no reachable non-positive window — `run_grid` uses only positive `BASELINE` lookback/skip (226/21) and fixed 63-session windows; `compute_momentum` handles `skip=0`/positive lookback; no reachable caller passes 0/negative to a window slice. Existing guards in `research/cost_admissibility_screen.py` (~481/484) and `research/run_cycle18.py::_compute_mask_detailed` (~146/151) are intact/correct.
+- Fresh focused verification (all EXIT=0): walkforward+cycle19+run_cycle18 **35 passed** (0.92s); cost+run_cycle18 mask **62 passed** (52.58s); broad gate-path **148 passed** (94.61s); ruff clean on the three newest test files; inline property check confirms non-positive windows are exact no-ops in both mask modules and committed-grid positive windows are deterministic/non-empty. Full suite last completed green at 3542 passed / 5 skipped (22:54Z, before the 51 cycle19 tests); a current-HEAD full-suite re-run was launched 00:37Z and was still in flight at handoff (newest tests covered by focused runs).
 
 ### Unresolved blocker (temporal, not a code defect)
-- Gate epoch 1798495200 (2026-12-28T22:00:00Z); delta ~21h; `GATE_REACHABLE=0`. Session cutoff ends before the gate. Mutating 497→498 cycle requires the 2026-12-28 bar finalized at 22:00Z. No durable gate progress possible before then.
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z); now=1798419247 (2026-12-28T00:54Z); remaining ~21.1h; `GATE_REACHABLE=0`. Mutating 497→498 requires the 2026-12-28 bar finalized at 22:00Z. No safe source correction is supported (tree green; no reachable defect with validated inputs). Bridge artifacts absent; no bridge/orchestrator process.
 
 ### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
 1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.

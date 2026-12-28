@@ -1824,3 +1824,33 @@ CORRECTIVE_VERIFICATION=BLOCKED
 
 ### Verdict
 CORRECTIVE_VERIFICATION=BLOCKED — focused verification actually succeeded fresh and directly (86 passed EXIT=0, ruff clean EXIT=0, tree clean, state sha matches baseline, `GATE_REACHABLE=0` honestly confirmed with observed output), but no durable project progress is possible before the 2026-12-28T22:00:00Z gate; blocker is the hard clock only, not a code defect or verification failure. No safe mutating correction is supported in-session. Durable handoff recorded in CORRECTIVE_HANDOFF_CURRENT.md.
+
+---
+
+## Corrective invocation 7 (2026-12-28T00:50Z) — NEWEST-CODE AUDIT FOR THE ZERO-SLICE CLASS; FRESH FOCUSED GREEN; GATE HARD-BLOCKED (~21.1h); NO CODE CHANGE
+
+### What changed
+- No source/data/config/state/workflow change. This invocation did NOT repeat the pre-gate check/read-only orchestrator loop, did NOT force a mutating extend/bridge, and did NOT add synthetic tests merely to create activity.
+- Materially different, evidence-supported action: audited the newest research code for the proven zero-slice/non-positive window class that produced the two prior real bugs. `research/run_cycle19.py` (added 2026-12-27T23:40Z, commit 5ae9967) is the newest unaudited-by-this-class module. Result: no reachable non-positive window. `run_grid` passes only `BASELINE["lookback"]=226` / `["skip"]=21` (positive) and fixed 63-session windows; `compute_momentum` handles `skip=0` and positive lookback; no reachable caller passes 0/negative to a window slice. The existing guards in `research/cost_admissibility_screen.py` (lines ~481/484) and `research/run_cycle18.py` (`_compute_mask_detailed`, ~146/151) are intact and correct.
+- Fresh focused verification (directly observed this session, all EXIT=0):
+  - `pytest -q tests/test_walkforward.py tests/test_run_cycle19_helpers.py tests/test_run_cycle18_mask.py` → **35 passed, 1 warning in 0.92s** (walkforward 24 + cycle19 5 + run_cycle18 6).
+  - `pytest -q tests/test_cost_admissibility_screen.py tests/test_run_cycle18_mask.py` → **62 passed, 4 warnings in 52.58s**.
+  - `pytest -q tests/test_pre_gate_check.py tests/test_post_gate_orchestrator.py tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py` → **148 passed, 1 warning in 94.61s**.
+  - `ruff check tests/test_walkforward.py tests/test_run_cycle19_helpers.py tests/test_run_cycle18_mask.py` → **All checks passed**.
+  - Property check (inline, no file writes): non-positive (`pre_days`/`post_days` in {-3,-1,0,1,2,3}) windows in both mask modules equal the positive-only no-op reference exactly; committed-grid positive windows (1–3 × 1,2,3,5,7,10) are deterministic and non-empty → three PASS lines.
+- Full suite: last completed green was **3542 passed / 5 skipped / 0 failed / EXIT=0 (22:54Z, before the 51 cycle19 tests were added)**. A full-suite re-run on current HEAD was launched at 00:37Z and was still in flight at handoff time; the 51 cycle19 tests and 8 walkforward tests are covered by the focused runs above (cycle19 5 passed, walkforward 24 passed).
+- `git status --porcelain -- data/ config/` → empty; `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (497 sessions, last_run 2026-12-24) unchanged.
+
+### Unresolved blocker (temporal, not a code defect)
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z); now=1798419247 (2026-12-28T00:54Z); remaining ~21.1h; `GATE_REACHABLE=0`. Mutating 497→498 requires the 2026-12-28 bar finalized at 22:00Z. Hard clock cannot be advanced in-session; no safe source correction is supported (full tree green, no reachable defect with validated inputs).
+- Bridge artifacts `provider_digest_20261228.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` absent; no bridge/orchestrator process.
+
+### Next distinct investigation (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed no-op and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle. If `sessions extended: 0`, record no-op/blocked and do NOT force.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update this task to the 2026-12-29T22:00:00Z gate.
+5. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers. Do NOT re-run the identical pre_gate_check/read-only loop before the gate (~20+ prior runs, deterministic hard-clock blocker) and do NOT add synthetic tests merely to create activity.
+
+### Verdict
+CORRECTIVE_VERIFICATION=BLOCKED — no new code defect and no safe source correction is supported; the proven zero-slice class is fixed/guarded in both mask modules and absent from the newest run_cycle19 path; fresh focused verification is green (35 / 62 / 148 passed, ruff clean, property checks pass), but the corrective goal of durable code/gate progress is not achievable before the hard gate (~21.1h to 2026-12-28T22:00:00Z). No forced mutating extend/bridge. Durable handoff recorded here.
