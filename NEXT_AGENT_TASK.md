@@ -7,6 +7,7 @@
 - Runtime-only update: `.kilo-runtime/worker-disposition.json` changed from `rejected_with_reason` (review-0003) to `verified` for review-0003, recording that the recommendation's conditional clean-candidate path was fulfilled by the run_cycle11 extension and that its cross-reference premise ("run_cycle11 is only a state-mutating orchestrator; every pure module is covered") was falsified by grep/inspection. This file is runtime (not committed) and ignored locally.
 - Fresh focused verification (all EXIT=0, observed this session):
   - `pytest -q tests/test_run_cycle11_inventory.py -p no:cacheprovider` → **10 passed in 0.34s**; `ruff check` → **All checks passed**.
+  - Independent re-verification this session (2026-12-28T03:35Z): `pytest -q tests/test_run_cycle11_inventory.py -p no:cacheprovider` → **10 passed in 0.42s**, EXIT=0; `ruff check` → **All checks passed**; `git status --short` empty; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged.
   - Gate-path suite (`test_pre_gate_check`, `test_post_gate_orchestrator`, `test_data_cost_inventory_001/002`) → **148 passed in 114.14s**.
   - Adjacent (`test_run_cycle19_helpers` 22 + `test_run_cycle18_mask` 6 + `test_walkforward` 24) → **52 passed in 1.64s**.
   - `tests/test_candidate_shortlist_934.py` → **23 passed in 8.77s**; `git status` empty afterward (its regeneration is byte-identical to HEAD; the earlier mtime touch did not change content).
