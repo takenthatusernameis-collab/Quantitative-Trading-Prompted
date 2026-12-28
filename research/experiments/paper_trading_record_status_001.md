@@ -1,3 +1,3 @@
 # Paper trading record status experiment
 
-sessions: 497
+sessions: 498
