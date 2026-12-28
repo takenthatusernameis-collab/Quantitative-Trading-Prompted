@@ -1,5 +1,31 @@
 # NEXT_AGENT_TASK.md
 
+## 2026-12-28T08:12Z corrective invocation 337 — NO CODE DEFECT; FOCUSED VERIFICATION GREEN; GATE CYCLE TEMPORALLY BLOCKED (~13.7h); NO STATE CHANGE
+
+### What changed
+- None (no code defect). Previous corrective invocation exited status 1 on an infra/model-signup prompt (`kilo-session-2-recovery-336.log`), not a code defect. Worktree clean; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24); `git status --porcelain -- data/ config/` empty; no gate artifacts (`provider_digest_20261228.json`, `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` absent). No source/data/config/state/workflow change; no mutating extend/bridge; no manual commit.
+
+### Verified (fresh, EXIT=0)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_run_cycle11_inventory.py -p no:cacheprovider` → **19 passed in 0.45s**.
+- `/tmp/kilo-venv/bin/python -m ruff check src/ tests/` → **All checks passed**.
+- Matches last green handoff (19 tests, run_cycle11 coverage 90%, only `main()`/guard untested).
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded. GATE_CYCLE=BLOCKED by hard clock until 2026-12-28T22:00:00Z (~13.7h; cutoff ~12:27Z); no mutating extend/bridge forced.
+
+### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. Check for an existing 12-28 gate bridge (state sha 498 / last_run 2026-12-28 / `provider_digest_20261228.json` session=2026-12-28 / `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` Status OK full cycle). If yes, verify artifacts; do not start a new cycle.
+2. If none: confirm focused green/fail-closed fix; run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle. If `sessions extended: 0`, record no-op/blocked and do NOT force.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update to the 2026-12-29T22:00:00Z gate.
+5. Do not modify committed cache/config; do not re-run upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+### Anti-repetition
+- Do NOT re-run the identical `pre_gate_check.sh`/read-only orchestrator loop before the gate (~20+ prior runs, deterministic hard-clock blocker). The only remaining durable action is the single gate cycle at/after 2026-12-28T22:00:00Z.
+- Do NOT add further synthetic padding: run_cycle11 coverage is 90% with only `main()`/guard untested (intentionally untested); historical cycles 3-10 are orchestration unless a specific uncovered pure helper is demonstrated.
+
+---
+
 ## 2026-12-28T07:25Z corrective invocation 1 — run_cycle11 LAST COVERAGE GAPS CLOSED (19 TESTS / 90%); FOCUSED GREEN; GATE CYCLE STILL TEMPORALLY BLOCKED (~14.6h)
 
 ### What changed
