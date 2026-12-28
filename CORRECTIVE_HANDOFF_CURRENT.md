@@ -2785,3 +2785,28 @@ At/after 2026-12-28T22:00:00Z (and only then): confirm a bridge did NOT already 
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (167 passed EXIT=0, ruff clean EXIT=0, tree clean apart from this handoff append, state sha matches baseline, `GATE_REACHABLE=0` honestly confirmed; verified-success evidence recorded). No gate-cycle PASS is claimed: the 497→498 cycle remains temporally blocked until 2026-12-28T22:00:00Z and was not forced. Next distinct investigation: gate cycle at/after 2026-12-28T22:00:00Z per NEXT_AGENT_TASK.md (check for existing bridge artifacts; if absent run pre_gate_check.sh then at most one post_gate_orchestrator.sh; if `sessions extended: 0`, record no-op/blocked and do NOT force).
+
+---
+
+## Corrective invocation 2 (2026-12-28T17:54Z) — LOCAL FOCUSED VERIFICATION RUN; PREVIOUSLY-FAILED EXTERNAL-BLOCKER DIAGNOSIS CORRECTED; GATE TEMPORALLY BLOCKED; NO SAFE MUTATING CORRECTION BEFORE GATE
+
+### What changed
+- No source/test/data/config/state/workflow change. Worktree has only the pre-existing `M NEXT_AGENT_TASK.md` (status appends from prior invocations; left uncommitted per controller checkpoint convention). State sha and data/config unchanged.
+- Materially different approach vs corrective invocation 43 (recovery-1 log): that invocation concluded "external blocker: OpenRouter daily key limit exceeded" and ran NO local verification, emitting `CORRECTIVE_VERIFICATION=BLOCKED`. This invocation independently runs the full local focused verification suite (which does not require the model provider — pytest and ruff execute locally against `/tmp/kilo-venv`) to produce fresh verified-success evidence. The OpenRouter quota is an external-provider issue that does not block local `pytest`/`ruff`/sha/git verification.
+
+### Narrowest relevant verification (fresh, directly observed, all EXIT=0)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_run_cycle11_inventory.py tests/test_pre_gate_check.py tests/test_post_gate_orchestrator.py tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py -p no:cacheprovider` → **167 passed in 117.17s, EXIT=0** (focused 5-module gate suite).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_verify_forward_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py -p no:cacheprovider` → **194 passed in 91.41s, EXIT=0** (7-module `PYTEST_GATE` suite from `scripts/post_gate_orchestrator.sh`).
+- `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → **All checks passed, EXIT=0**.
+- `date -u` → Mon Dec 28 17:54:55 UTC 2026; gate epoch 1798495200 (2026-12-28T22:00:00Z); seconds to gate 14705 (~4.1h); `GATE_REACHABLE=0`; session cutoff 19:45Z precedes gate.
+- `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (baseline match, 497 sessions, last_run 2026-12-24) unchanged.
+- `git status --porcelain -- data/ config/` → empty (exit 0).
+- `ls provider_digest_20261228.json CORRECTIVE_HANDOFF_POSTGATE_20261228.md` → both absent (bridge has NOT run the 12-28 gate).
+
+### Blocker (separate from verification; not a code defect)
+- Hard clock: gate unreachable until 2026-12-28T22:00:00Z (~4.1h remaining; session cutoff 19:45Z ends first). No mutating extend/bridge can run before the gate. `pre_gate_check.sh` must not be run before the gate window (scope boundary + anti-repetition). No reachable functional defect exists.
+- External: OpenRouter daily API-key limit exceeded ($250.06/$250.00 used; resets 2026-12-29T00:00:00Z). Does not block local pytest/ruff verification; affects only model-provider-dependent Kilo invocations. No in-repo correction available for this.
+- No safe mutating correction is supported in-session; no code change needed because no reachable defect exists.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (167/167 + 194/194 tests EXIT=0, ruff clean EXIT=0, state sha matches baseline, tree clean, `GATE_REACHABLE=0` honestly confirmed, gate artifacts absent as expected). The separate 2026-12-28T22:00:00Z gate cycle 497→498 remains temporally blocked by the hard clock only (~4.1h away; session cutoff ends first) and is documented separately, not as a verification failure. The external OpenRouter quota is documented separately as an infrastructure blocker, not a code defect. Next distinct investigation: gate cycle at/after 2026-12-28T22:00:00Z per NEXT_AGENT_TASK.md (check for existing bridge artifacts first; if absent run pre_gate_check.sh then at most one post_gate_orchestrator.sh).
