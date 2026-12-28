@@ -334,6 +334,30 @@ def test_inventory_raw_files_flags_duplicate_dates(tmp_path: Path, monkeypatch) 
     assert records[0]["duplicate_dates"] == 1
 
 
+def test_inventory_raw_files_converts_tz_aware_index_to_utc(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(r11, "REPO_ROOT", tmp_path)
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    monkeypatch.setattr(r11, "RAW_DIR", raw)
+    # 20:00 America/New_York is 01:00 UTC the next day (EST, UTC-5).
+    index = pd.DatetimeIndex(
+        ["2020-01-01 20:00", "2020-01-02 20:00", "2020-01-03 20:00"],
+        tz="America/New_York",
+    )
+    pd.DataFrame({"Close": [100.0, 101.0, 102.0]}, index=index).to_parquet(
+        raw / "TZ.parquet"
+    )
+
+    records = r11.inventory_raw_files()
+    assert len(records) == 1
+    record = records[0]
+    assert record["rows"] == 3
+    # inventory_raw_files must tz-normalize to UTC before reporting start/end.
+    assert record["start"] == "2020-01-02"
+    assert record["end"] == "2020-01-04"
+    assert record["frequency"] == "Daily"
+
+
 def test_inventory_processed_files_extracts_artifacts(tmp_path: Path, monkeypatch) -> None:
     processed = tmp_path / "processed"
     processed.mkdir()
@@ -491,7 +515,16 @@ def test_load_cost_model_defaults_when_keys_absent(tmp_path: Path, monkeypatch) 
     assert costs["go_no_go_target_sharpe"] == 0.9
 
 
-def test_build_data_inventory_renders_sections(tmp_path: Path, monkeypatch) -> None:
+@pytest.mark.parametrize(
+    "core_days, core_line",
+    [
+        (None, None),
+        (1234, "Core 7-asset candidate universe has 1,234 common trading days"),
+    ],
+)
+def test_build_data_inventory_renders_sections(
+    tmp_path: Path, monkeypatch, core_days, core_line
+) -> None:
     monkeypatch.setattr(r11, "git_revision", lambda: "cafebabe")
     monkeypatch.setattr(r11, "CONFIG_DIR", tmp_path)
     (tmp_path / "settings.yaml").write_text(
@@ -599,7 +632,7 @@ def test_build_data_inventory_renders_sections(tmp_path: Path, monkeypatch) -> N
         "vix_rows": 9876,
         "vix_start": "1990-01-01",
         "vix_end": "2026-12-24",
-        "core_universe_common_days": None,
+        "core_universe_common_days": core_days,
     }
 
     md = r11.build_data_inventory(raw_records, processed, costs, avail)
@@ -618,4 +651,6 @@ def test_build_data_inventory_renders_sections(tmp_path: Path, monkeypatch) -> N
     assert "Daily artifacts: paper_trading_2026-10-09.parquet" in md
     assert "Per-symbol counts: SPY: 30" in md
     assert "Decisions: go: 80, no-go: 20" in md
+    if core_line is not None:
+        assert core_line in md
     assert "C1" not in md  # this is the inventory, not the candidate shortlist

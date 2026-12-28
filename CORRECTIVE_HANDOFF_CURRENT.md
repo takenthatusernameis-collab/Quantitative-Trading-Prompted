@@ -1,5 +1,44 @@
 # CORRECTIVE_HANDOFF_CURRENT.md
 
+## Corrective invocation 1 (2026-12-28T07:25Z) — CLOSED THE LAST NON-MAIN COVERAGE GAPS IN run_cycle11 (19 TESTS / 90% COVERAGE); FOCUSED SUITE GREEN; DEPENDENCIES VERIFIED; GATE CYCLE STILL TEMPORALLY BLOCKED
+
+### What changed
+- Test-only: `tests/test_run_cycle11_inventory.py` +2 cases (one new tz-aware test, one parametrized case on the existing inventory-render test). No source/data/config/state/workflow change; `main()` still never invoked.
+- Closed the last two uncovered non-main branches in `research/run_cycle11.py` identified by coverage:
+  - line 102 (`index.tz_convert("UTC")` for tz-aware indexes) — new `test_inventory_raw_files_converts_tz_aware_index_to_utc` writes a tz-aware America/New_York parquet (20:00 local = 01:00 UTC next day) and asserts the inventory reports UTC-normalized start/end (2020-01-02 to 2020-01-04, not local 2020-01-01 to 2020-01-03).
+  - line 323 (the `if avail["core_universe_common_days"]:` true branch) — parametrized `test_build_data_inventory_renders_sections` now runs with `core_universe_common_days=1234` and asserts "Core 7-asset candidate universe has 1,234 common trading days"; the `None` case retains the original assertions.
+- Fixed the parametrized test's missing `tmp_path, monkeypatch` fixtures (ruff F821), then re-ran green.
+- Dependency verification per supervisor review-0005: installed `yfinance 1.9.0`, `ccxt 4.5.99`, `vectorbt 1.2.3` in the temp venv; all import successfully. Temp venv only; no project dependency added.
+
+### Narrowest relevant verification (fresh, directly observed, all EXIT=0)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_run_cycle11_inventory.py -p no:cacheprovider` → **19 passed in 0.55s** (was 17; +1 tz test, +1 parametrized case).
+- `/tmp/kilo-venv/bin/python -m ruff check tests/test_run_cycle11_inventory.py` → **All checks passed!, EXIT=0**.
+- Consolidated seven-module suite (`test_run_cycle11_inventory.py test_handoff_hygiene.py test_candidate_shortlist_934.py test_post_gate_handoff_consistency.py test_walkforward.py test_run_cycle18_mask.py test_run_cycle19_helpers.py`) → **127 passed, 1 skipped in 8.03s, EXIT=0**.
+- `/tmp/kilo-venv/bin/python -m coverage run --source=research.run_cycle11 -m pytest -q tests/test_run_cycle11_inventory.py -p no:cacheprovider` → **19 passed**; `coverage report -m --include='research/run_cycle11.py'` → **90% (368 stmts, 37 miss), missing only 882-927 (`main()`) and 931 (`if __name__` guard)** — both intentionally untested/non-behavioral.
+- `/tmp/kilo-venv/bin/python -m ruff check src/ tests/` → **All checks passed!, EXIT=0**.
+- `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (baseline, 497 sessions, last_run 2026-12-24) unchanged; `git status --porcelain -- data/ config/` → empty.
+- `git status --short` → only `M tests/test_run_cycle11_inventory.py` (after removing the temporary untracked `.coverage` artifact).
+- `date -u` → 2026-12-28T07:26Z; gate epoch `1798495200` (2026-12-28T22:00:00Z); remaining ~14.6h; `GATE_REACHABLE=0`; no bridge/orchestrator process; gate artifacts absent.
+
+### Why this is durable progress (and not repetition)
+- Prior work (02:50Z/04:23Z) added the run_cycle11 tests but left lines 102/323 uncovered; this invocation closes exactly those coverage-identified branches with behavior-level assertions (UTC normalization; core-universe rendering), verified by coverage 89% → 90% with only `main()`/guard remaining. No synthetic padding, no source change, no gate/cost/universe/workflow change.
+
+### Unresolved blockers (temporal, not verification failures)
+- Gate cycle 497→498 requires gate epoch 1798495200 (2026-12-28T22:00:00Z), ~14.6h away; the global 355-minute cutoff ends ~2026-12-28T12:27Z. `GATE_REACHABLE=0`; no mutating extend/bridge forced. Gate artifacts absent.
+- No reachable code defect: tree green, suite green, coverage 90% with only `main()`/guard untested, state/data/config baseline intact.
+
+### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
+1. Check whether a bridge already ran the 12-28 gate (state sha 498 / last_run 2026-12-28, `provider_digest_20261228.json` session=2026-12-28, `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` Status OK / Mode full cycle). If yes, verify artifacts; do not start a new cycle.
+2. If none: confirm focused green and the fail-closed fix; run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle. If `sessions extended: 0`, record no-op/blocked and do NOT force.
+3. Verify extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff Status: OK full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update this task to the 2026-12-29T22:00:00Z gate.
+5. Do not modify committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification succeeded fresh (19/19, 127/1, ruff clean, coverage 90% with only `main()`/guard untested, state/data/config clean, only the intended test file modified). The post-gate cycle 497→498 remains temporally blocked until 2026-12-28T22:00:00Z (~14.6h; cutoff ends first) and is documented separately. Durable delta: two additional test cases in `tests/test_run_cycle11_inventory.py` closing coverage lines 102 and 323. Next distinct investigation: the single gate cycle at/after 2026-12-28T22:00:00Z per NEXT_AGENT_TASK.md.
+
+---
+
 ## Corrective invocation 245 (2026-12-28T06:35Z) — FOCUSED VERIFICATION SUCCEEDED; VERDICT CORRECTED TO PASS; TEMPORAL GATE BLOCK DOCUMENTED SEPARATELY; NO SAFE MUTATING CORRECTION IN-SESSION
 
 ### What changed
