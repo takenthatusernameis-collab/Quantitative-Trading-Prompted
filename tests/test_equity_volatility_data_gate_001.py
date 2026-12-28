@@ -283,6 +283,48 @@ def test_measure_symbol_counts(tmp_path):
     assert out["missing_prices"] == 0
 
 
+def test_measure_symbol_uses_valid_close_window(tmp_path):
+    import pandas as pd
+    idx = pd.to_datetime(["2020-01-02", "2020-01-03", "2020-01-06", "2020-01-07"])
+    df = pd.DataFrame({"Close": [10.0, 11.0, 12.0, float("nan")]}, index=idx)
+    out = measure_symbol("X", df)
+    assert out["rows"] == 4
+    assert out["close_rows"] == 3
+    assert out["missing_prices"] == 0
+    assert out["trailing_incomplete_rows"] == 1
+    assert out["first"] == "2020-01-02"
+    assert out["last"] == "2020-01-06"
+
+
+def test_measure_symbol_counts_interior_missing_not_trailing():
+    import pandas as pd
+    idx = pd.to_datetime(["2020-01-02", "2020-01-03", "2020-01-06", "2020-01-07"])
+    df = pd.DataFrame(
+        {"Close": [10.0, float("nan"), 12.0, float("nan")]}, index=idx
+    )
+    out = measure_symbol("X", df)
+    assert out["rows"] == 4
+    assert out["close_rows"] == 2
+    assert out["missing_prices"] == 1
+    assert out["trailing_incomplete_rows"] == 1
+    assert out["first"] == "2020-01-02"
+    assert out["last"] == "2020-01-06"
+
+
+def test_panel_measurement_ignores_trailing_nan_close_session():
+    import pandas as pd
+    idx = pd.to_datetime(["2020-01-02", "2020-01-03", "2020-01-06"]).tz_localize("UTC")
+    with_nan_idx = idx.append(pd.DatetimeIndex([pd.Timestamp("2020-01-07", tz="UTC")]))
+    with_nan = pd.DataFrame(
+        {"Close": [1.0, 2.0, 3.0, float("nan")]},
+        index=with_nan_idx,
+    )
+    clean = pd.DataFrame({"Close": [1.0, 2.0, 3.0]}, index=idx)
+    out = panel_measurement({"A": with_nan, "B": clean})
+    assert out["common_end"] == "2020-01-06"
+    assert out["session_count"] == 3
+
+
 def test_session_splits_too_short():
     import pandas as pd
     sessions = pd.DatetimeIndex(pd.to_datetime(["2020-01-02"]))

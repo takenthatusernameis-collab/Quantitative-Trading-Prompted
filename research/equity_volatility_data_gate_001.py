@@ -158,13 +158,22 @@ def measure_symbol(symbol: str, frame: pd.DataFrame) -> dict[str, Any]:
     returns = close.pct_change()
     worst = returns.abs()
     worst_date = worst.idxmax() if len(worst.dropna()) else None
+    if len(close):
+        last_observation = close.index[-1]
+        observed = frame.index <= last_observation
+        missing_prices = int((observed & frame["Close"].isna()).sum())
+        trailing_incomplete_rows = int((~observed).sum())
+    else:
+        missing_prices = int(frame["Close"].isna().sum())
+        trailing_incomplete_rows = 0
     return {
         "symbol": symbol,
         "rows": len(frame),
         "close_rows": len(close),
-        "first": str(frame.index[0].date()),
-        "last": str(frame.index[-1].date()),
-        "missing_prices": int(frame["Close"].isna().sum()),
+        "first": str(close.index[0].date()) if len(close) else str(frame.index[0].date()),
+        "last": str(close.index[-1].date()) if len(close) else str(frame.index[-1].date()),
+        "missing_prices": missing_prices,
+        "trailing_incomplete_rows": trailing_incomplete_rows,
         "dup_timestamps": int(frame.index.duplicated().sum()),
         "non_positive_prices": int((close <= 0).sum()),
         "max_abs_1d_return": float(worst.max()) if worst.notna().any() else float("nan"),
@@ -251,10 +260,16 @@ def panel_measurement(
     frames: dict[str, pd.DataFrame],
 ) -> dict[str, Any]:
     """Measure one panel: common inception/end, folds on both calendars."""
-    common_inception = max(frame.index[0] for frame in frames.values())
-    common_end = min(frame.index[-1] for frame in frames.values())
+    observation_windows = {}
+    for name, frame in frames.items():
+        valid = frame.index[frame["Close"].notna()]
+        observation_windows[name] = valid if len(valid) else frame.index
+    common_inception = max(index[0] for index in observation_windows.values())
+    common_end = min(index[-1] for index in observation_windows.values())
     sessions = sorted(
-        set().union(*[set(f.index[f.index >= common_inception]) for f in frames.values()])
+        set().union(
+            *[set(index[index >= common_inception]) for index in observation_windows.values()]
+        )
     )
     session_index = pd.DatetimeIndex(sessions)
     business_days = pd.bdate_range(common_inception, common_end)
@@ -384,10 +399,13 @@ def run_checks(
         len(counters) == len(SYMBOLS),
         f"{len(counters)}/{len(SYMBOLS)} instruments measured",
     )
+    total_missing = sum(row["missing_prices"] for row in counters)
+    total_trailing = sum(row["trailing_incomplete_rows"] for row in counters)
     check(
         "no_missing_prices",
-        all(row["missing_prices"] == 0 for row in counters),
-        f"total missing prices: {sum(r['missing_prices'] for r in counters)}",
+        total_missing == 0,
+        f"interior missing prices: {total_missing}; "
+        f"trailing incomplete rows without a close: {total_trailing}",
     )
     check(
         "no_duplicate_timestamps",
