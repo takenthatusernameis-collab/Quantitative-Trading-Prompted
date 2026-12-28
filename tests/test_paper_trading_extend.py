@@ -271,6 +271,115 @@ def test_extension_slice_stops_at_target_and_does_not_backfill(tmp_path, monkeyp
     assert len(written["cumulative_dates"]) == 3  # 10-15, 10-16, 10-19
 
 
+def test_gate_gap_20261224_to_20261228_single_write_digest_idempotent(
+    tmp_path, monkeypatch,
+):
+    """Pin the exact pending 497->498 transition across the 2026-12-25/26/27 gap.
+
+    Last processed session is Thursday 2026-12-24; 25-27 are closed (holiday /
+    weekend) and the next session is Monday 2026-12-28. At the gate instant
+    (2026-12-28T22:00Z == 17:00 ET, close+1h slack) the extension must advance
+    exactly one session to 12-28, write once, emit its provider digest, and be a
+    clean no-op on the idempotency re-run (sha unchanged). This is the operation
+    the 2026-12-28 gate cycle performs.
+    """
+    state = {
+        "last_run_date": "2026-12-24",
+        "current_positions": {"SPY": 0.5},
+        "cumulative_returns": [0.001],
+        "cumulative_pnl": [100.0],
+        "cumulative_dates": ["2026-12-24"],
+        "peak_nav": 100000.0,
+        "current_nav": 99900.0,
+        "max_drawdown": -0.001,
+        "drift_flags": {},
+        "run_history": [
+            {"date": "2026-12-24", "nav": 99900.0, "daily_return": 0.001,
+             "daily_pnl": 100.0, "turnover": 0.1, "vol_scale": 1.0,
+             "dd_scale": 1.0, "regime_exposure": 1.0, "n_positions": 3},
+        ],
+        "previous_regime_exposure": 1.0,
+    }
+    state_path = tmp_path / "state.yaml"
+    state_path.write_text(yaml.safe_dump(state, sort_keys=False))
+    before = hashlib.sha256(state_path.read_bytes()).hexdigest()
+    # Provider-style slice: no 12-25/26/27 rows (closed), next session 12-28.
+    frame = _market_frame(["2026-12-24", "2026-12-28"])
+    now = datetime(2026, 12, 28, 22, 0, tzinfo=UTC)
+    calls = _stub_update(monkeypatch, "2026-12-28")
+    cfg = _config(tmp_path)
+
+    result = run_extension(
+        cfg, state_path, now, _stub_fetch(frame), close_hour=16, tz=TZ,
+    )
+    assert result["target"] == "2026-12-28"
+    assert result["sessions_extended"] == 1
+    assert result["state_writes"] == 1
+    assert len(calls) == 1
+    assert pd.Timestamp(calls[0].index.max()).strftime("%Y-%m-%d") == "2026-12-28"
+    written = yaml.safe_load(state_path.read_text())
+    assert written["last_run_date"] == "2026-12-28"
+    assert "2026-12-25" not in written["cumulative_dates"]
+    assert "2026-12-26" not in written["cumulative_dates"]
+    assert "2026-12-27" not in written["cumulative_dates"]
+    digest = tmp_path / "paper_trading" / "provider_digest_20261228.json"
+    assert digest.is_file()
+
+    # Idempotency re-run: no second write, sha unchanged.
+    after = hashlib.sha256(state_path.read_bytes()).hexdigest()
+    result2 = run_extension(
+        cfg, state_path, now, _stub_fetch(frame), close_hour=16, tz=TZ,
+    )
+    assert result2["target"] is None
+    assert result2["sessions_extended"] == 0
+    assert result2["state_writes"] == 0
+    assert hashlib.sha256(state_path.read_bytes()).hexdigest() == after
+    assert before != after  # the first run did write exactly once
+
+
+def test_gate_gap_pre_close_no_write_before_20261228_close(tmp_path, monkeypatch):
+    """Fail-closed: before 2026-12-28 close the pending target must not be written.
+
+    2026-12-28T21:00Z is 16:00 ET, before the 17:00 ET completion slack, so the
+    12-28 session is not complete even though the 12-25 calendar day is long
+    past. The extension must be a no-op with zero writes and no digest.
+    """
+    state = {
+        "last_run_date": "2026-12-24",
+        "current_positions": {"SPY": 0.5},
+        "cumulative_returns": [0.001],
+        "cumulative_pnl": [100.0],
+        "cumulative_dates": ["2026-12-24"],
+        "peak_nav": 100000.0,
+        "current_nav": 99900.0,
+        "max_drawdown": -0.001,
+        "drift_flags": {},
+        "run_history": [
+            {"date": "2026-12-24", "nav": 99900.0, "daily_return": 0.001,
+             "daily_pnl": 100.0, "turnover": 0.1, "vol_scale": 1.0,
+             "dd_scale": 1.0, "regime_exposure": 1.0, "n_positions": 3},
+        ],
+        "previous_regime_exposure": 1.0,
+    }
+    state_path = tmp_path / "state.yaml"
+    state_path.write_text(yaml.safe_dump(state, sort_keys=False))
+    before = hashlib.sha256(state_path.read_bytes()).hexdigest()
+    frame = _market_frame(["2026-12-24", "2026-12-28"])
+    now = datetime(2026, 12, 28, 21, 0, tzinfo=UTC)  # 16:00 ET, not complete
+    calls = _stub_update(monkeypatch, "2026-12-28")
+    cfg = _config(tmp_path)
+
+    result = run_extension(
+        cfg, state_path, now, _stub_fetch(frame), close_hour=16, tz=TZ,
+    )
+    assert result["target"] is None
+    assert result["sessions_extended"] == 0
+    assert result["state_writes"] == 0
+    assert calls == []
+    assert hashlib.sha256(state_path.read_bytes()).hexdigest() == before
+    assert not (tmp_path / "paper_trading" / "provider_digest_20261228.json").exists()
+
+
 def test_extension_aborts_when_update_does_not_reach_target(tmp_path, monkeypatch):
     """A state update that lands on another date must not be written."""
     state_path = _write_state(tmp_path / "state.yaml")
