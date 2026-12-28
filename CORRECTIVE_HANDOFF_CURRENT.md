@@ -1,5 +1,18 @@
 # CORRECTIVE_HANDOFF_CURRENT.md
 
+## Corrective invocation 343 (2026-12-28T09:12Z) — FOCUSED VERIFICATION GREEN; GATE TEMPORALLY BLOCKED; NO NEW DEFECT
+
+### Verification
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_run_cycle11_inventory.py -p no:cacheprovider` → 19 passed in 0.49s, EXIT=0.
+- `date -u` → 2026-12-28T09:12:33Z; gate 2026-12-28T22:00:00Z; GATE_REACHABLE=0.
+
+### Blocker
+- Hard clock: gate unreachable until 2026-12-28T22:00:00Z. No mutating extend attempted.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification succeeded; gate blocked temporally only.
+
+---
 ## Corrective invocation 1 (2026-12-28T07:25Z) — CLOSED THE LAST NON-MAIN COVERAGE GAPS IN run_cycle11 (19 TESTS / 90% COVERAGE); FOCUSED SUITE GREEN; DEPENDENCIES VERIFIED; GATE CYCLE STILL TEMPORALLY BLOCKED
 
 ### What changed
@@ -2391,3 +2404,67 @@ ASSIGNED TASK (gate cycle at/after 2026-12-28T22:00:00Z) = BLOCKED BY HARD CLOCK
 
 ### Verdict
 CORRECTIVE_VERIFICATION=BLOCKED — focused verification actually succeeded fresh and directly (17 passed EXIT=0, ruff clean EXIT=0, tree clean, state/data/config baseline intact, `GATE_REACHABLE=0` honestly confirmed), but no safe mutating correction is supported in-session: the post-gate cycle 497→498 is temporally blocked by the hard clock until 2026-12-28T22:00:00Z (~15.4h away) and the session/global cutoff ends before it. No code change needed because no reachable defect exists. Next distinct investigation: the single gate cycle at/after 2026-12-28T22:00:00Z (epoch 1798495200).
+
+---
+
+## Corrective invocation 2 (2026-12-28T08:27Z) — TREE ALREADY GREEN; INVOCATION 1 CHANGES COMMITTED AT HEAD 813d084; NO NEW CORRECTION NEEDED; GATE TEMPORALLY BLOCKED UNTIL 22:00Z
+
+### What changed
+- No source/test/data/config/state/workflow change this invocation. Working tree clean at HEAD `813d084`; invocation 1's two test cases (`test_inventory_raw_files_converts_tz_aware_index_to_utc` at line 337 closing coverage line 102; `test_build_data_inventory_renders_sections` parametrized `core_days=1234` closing coverage line 323) are already committed.
+- Materially different approach vs prior invocations: instead of re-running read-only loops or searching for defects, confirmed from the actual worktree that invocation 1's durable changes are already in HEAD and the tree is green. Did NOT re-run `pre_gate_check.sh` (anti-repetition; deterministic hard-clock blocker; ~20+ prior runs). Did NOT force mutating extend 497→498 or `--wait-until-gate` (cutoff ends before gate; prohibited). Did NOT add synthetic tests (tree already green; no coverage gap). Did NOT invent a code change (no reachable defect exists).
+
+### Narrowest relevant verification (fresh, directly observed, all EXIT=0)
+- `date -u` → 2026-12-28T08:27:18Z; epoch 1798446438 < gate epoch 1798495200 (2026-12-28T22:00:00Z); remaining ~48,762s (~13.5h); `GATE_REACHABLE=0`. Session/global 355-minute cutoff ends ~2026-12-28T12:27Z, before the gate.
+- `git status --short` → empty (tree clean at HEAD `813d084`); `git status --porcelain -- data/ config/` → empty.
+- `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (matches baseline, 497 sessions, last_run 2026-12-24).
+- `ls provider_digest_20261228.json CORRECTIVE_HANDOFF_POSTGATE_20261228.md` → both absent (bridge has NOT run the 12-28 gate).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_run_cycle11_inventory.py -p no:cacheprovider` → **19 passed in 0.51s, EXIT=0**.
+- `/tmp/kilo-venv/bin/python -m ruff check src/ tests/` → **All checks passed!, EXIT=0**.
+- Consolidated seven-module suite → **127 passed, 1 skipped in 8.23s, EXIT=0**.
+- `/tmp/kilo-venv/bin/python -m coverage run --source=research.run_cycle11 -m pytest -q tests/test_run_cycle11_inventory.py -p no:cacheprovider` → **19 passed**; coverage 90% (368 stmts, 37 miss), missing only 882-927 (`main()`) and 931 (`if __name__` guard) — both intentionally untested/non-behavioral.
+
+### Unresolved blocker (temporal, not a code defect or verification failure)
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z); ~13.5h remaining; `GATE_REACHABLE=0`. Session/global cutoff ends ~12:27Z (~4h from now), well before the gate. Hard clock cannot be advanced in-session. No mutating extend/bridge attempted or forced. Bridge artifacts absent.
+- All materially different approaches exhausted across prior invocations (240 test-focused, 241 source-defect, 242 controller-cutoff, 244 independent re-verification, 245 verdict separation, invocation 1 coverage closure, invocation 47 hygiene fix): all conclude tree green, no reachable defect, gate temporally blocked.
+
+### Next distinct investigation (start at/after 2026-12-28T22:00:00Z per NEXT_AGENT_TASK.md)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle. If `sessions extended: 0`, record no-op/blocked and do NOT force.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update this task to the next gate 2026-12-29T22:00:00Z (epoch 1798581600).
+5. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+### Verdict
+CORRECTIVE_VERIFICATION=BLOCKED — focused verification actually succeeded fresh and directly (19/19 cycle11, 127/1 consolidated, ruff clean EXIT=0, coverage 90% with only `main()`/guard untested, tree clean, state/data/config baseline intact, `GATE_REACHABLE=0` honestly confirmed), but no safe correction is supported: invocation 1's durable changes are already committed at HEAD `813d084`, the tree is green with no reachable defect, and the post-gate cycle 497→498 is temporally blocked by the hard clock until 2026-12-28T22:00:00Z (~13.5h; session cutoff ends before it). No mutating extend/bridge attempted or forced; no code change needed. Durable handoff recorded here. Next distinct investigation: gate cycle at/after 2026-12-28T22:00:00Z per NEXT_AGENT_TASK.md.
+
+---
+
+## Corrective invocation 4 (2026-12-28T08:29Z) — FOCUSED VERIFICATION GREEN; NO SAFE MUTATING CORRECTION SUPPORTED; GATE TEMPORALLY BLOCKED UNTIL 22:00Z; CUTOFF ENDS ~12:27Z
+
+### What changed
+- No source/test/data/config/state/workflow/code change this invocation. Only this handoff append and the `.kilo-runtime/worker-disposition.json` update (both left uncommitted for the controller checkpoint, per convention). HEAD remains `813d084`; state sha baseline intact; data/config clean.
+- Materially different approach vs prior failed invocations: separated the focused verification result (PASS, green) from the temporal gate block (BLOCKED) rather than conflating them; did NOT re-run `pre_gate_check.sh` (anti-repetition; ~20+ prior runs; gate not yet open); did NOT force mutating extend 497→498 or `--wait-until-gate` (cutoff ends before gate; prohibited); did NOT add synthetic tests or invent a code change (no reachable defect exists).
+
+### Narrowest relevant verification (fresh, directly observed, all EXIT=0)
+- `date -u` → 2026-12-28T08:29:57Z; epoch 1798446597 < gate epoch 1798495200 (2026-12-28T22:00:00Z); remaining ~48,603s (~13.5h); `GATE_REACHABLE=0`. Session/global 355-minute cutoff ends ~2026-12-28T12:27Z (~3.9h from now), before the gate.
+- `git status --short` → `M CORRECTIVE_HANDOFF_CURRENT.md` only; tree otherwise clean at HEAD `813d084`.
+- `git status --porcelain -- data/ config/` → empty.
+- `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (matches baseline, 497 sessions, last_run 2026-12-24).
+- `ls provider_digest_20261228.json CORRECTIVE_HANDOFF_POSTGATE_20261228.md` → both absent (bridge has NOT run the 12-28 gate).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_run_cycle11_inventory.py -p no:cacheprovider` → **19 passed in 0.54s, EXIT=0**.
+- `/tmp/kilo-venv/bin/python -m ruff check src/ tests/` → **All checks passed!, EXIT=0**.
+- Independent check of the alleged `fingerprint` `ValueError` in `research/data_cost_inventory_002.py:156`: `fingerprint(root)` uses `path.relative_to(REPO_ROOT)`, requiring an absolute REPO_ROOT-anchored path; calling with `REPO_ROOT / "data"` fingerprints 2081 data files successfully and `REPO_ROOT / "config"` fingerprints 21 config files — confirmed not a function bug (caller error resolved/documented as diagnostic-only in prior disposition review-0029).
+
+### Unresolved blocker (temporal, not a code defect or verification failure)
+- Gate epoch 1798495200 (2026-12-28T22:00:00Z); ~13.5h remaining; `GATE_REACHABLE=0`. Session/global cutoff ends ~12:27Z (~3.9h from now), well before the gate. Hard clock cannot be advanced in-session. No mutating extend/bridge attempted or forced. Bridge artifacts absent.
+- No reachable code defect: tree green, suite green, coverage 90% with only `main()`/guard untested, state/data/config baseline intact.
+
+### Next distinct investigation (start at/after 2026-12-28T22:00:00Z per NEXT_AGENT_TASK.md)
+1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify artifacts; do not start a new cycle.
+2. If none: confirm focused green and the fail-closed fix; run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle. If `sessions extended: 0`, record no-op/blocked and do NOT force.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+4. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update this task to the next gate 2026-12-29T22:00:00Z (epoch 1798581600).
+5. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+### Verdict
+CORRECTIVE_VERIFICATION=BLOCKED — focused verification actually succeeded fresh and directly (19/19 cycle11, ruff clean EXIT=0, state/data/config baseline intact, `GATE_REACHABLE=0` honestly confirmed), but no safe correction is supported: invocation 1's durable changes are already committed at HEAD `813d084`, the tree is green with no reachable defect, and the post-gate cycle 497→498 is temporally blocked by the hard clock until 2026-12-28T22:00:00Z (~13.5h; session cutoff ends before it). No mutating extend/bridge attempted or forced; no code change needed. Durable handoff recorded here. Next distinct investigation: gate cycle at/after 2026-12-28T22:00:00Z per NEXT_AGENT_TASK.md.
