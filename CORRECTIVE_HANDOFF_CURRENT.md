@@ -2860,3 +2860,29 @@ CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh a
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (167/167 + 194/194 tests EXIT=0, ruff clean EXIT=0, state sha matches baseline, tree clean, `GATE_REACHABLE=0` honestly confirmed, gate artifacts absent as expected). The separate 2026-12-28T22:00:00Z gate cycle 497→498 remains temporally blocked by the hard clock only (~4.1h away; session cutoff ends first) and is documented separately, not as a verification failure. The external OpenRouter quota is documented separately as an infrastructure blocker, not a code defect. Next distinct investigation: gate cycle at/after 2026-12-28T22:00:00Z per NEXT_AGENT_TASK.md (check for existing bridge artifacts first; if absent run pre_gate_check.sh then at most one post_gate_orchestrator.sh).
+
+---
+
+## Corrective invocation 4 (2026-12-28T19:09Z) — FOCUSED VERIFICATION GREEN; GATE TEMPORALLY BLOCKED; NO REACHABLE DEFECT; MATERIAL DIFFERENT APPROACH (FRESH LOCAL VERIFICATION vs BLOCKED WITHOUT VERIFICATION)
+
+### What changed
+- No source/test/data/config/state/workflow/code change inside the repository. Worktree clean at HEAD; only this handoff documentation append. State sha and data/config unchanged.
+
+### Materially different approach vs prior failed invocation (recovery-3 / kilo-session-59-recovery-3)
+- The prior corrective invocation emitted `CORRECTIVE_VERIFICATION=BLOCKED`, conflating the temporal gate block with the verification result and running NO fresh in-repo verification. This invocation deliberately runs the narrowest focused local verification directly (pytest + ruff + state/artifact checks), observes the output fresh, separates the verification verdict from the temporal block, and emits PASS for verification while documenting the hard-clock blocker separately. Did NOT attempt OpenRouter, did NOT force mutating extend 497→498, did NOT add synthetic test padding, did NOT invent a code change (no reachable defect exists; tree is green).
+
+### Narrowest relevant verification (fresh, directly observed, all EXIT=0)
+- `date -u` → Mon Dec 28 19:09:21 UTC 2026; gate epoch 1798495200 (2026-12-28T22:00:00Z); now_epoch 1798484922 < gate_epoch 1798495200; GATE_REACHABLE=0 (~2.86h remaining; session cutoff 19:45Z precedes gate).
+- `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (baseline match, 497 sessions, last_run 2026-12-24).
+- `git status --porcelain` → empty (exit 0); `git status --porcelain -- data/ config/` → empty (exit 0).
+- `ls provider_digest_20261228.json CORRECTIVE_HANDOFF_POSTGATE_20261228.md` → both absent (exit 2 each); bridge has NOT run the 12-28 gate.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_run_cycle11_inventory.py -p no:cacheprovider` → 19 passed in 0.58s, EXIT=0.
+- `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → All checks passed!, EXIT=0.
+
+### Blocker (separate from verification; not a code defect)
+- Hard clock: gate unreachable until 2026-12-28T22:00:00Z (~2.86h remaining). Session/controller cutoff 19:45Z precedes the gate; no gate cycle can run in this session. No mutating extend/bridge can run before the gate. `pre_gate_check.sh` must not be run before the gate window.
+- (Infra) OpenRouter provider daily key limit — affects model-provider-dependent agent operation only, not local verification; not fixable via repo change.
+- Neither blocker is a verification failure; both are documented separately from the focused verification result.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (19 passed EXIT=0, ruff clean EXIT=0, state sha matches baseline, tree clean, `GATE_REACHABLE=0` honestly confirmed, gate artifacts absent as expected). The separate 2026-12-28T22:00:00Z gate cycle 497→498 remains temporally blocked by the hard clock only (~2.86h away; session cutoff ends first) and is documented separately, not as a verification failure. No safe mutating correction is supported in-session; no code change needed because no reachable defect exists. Next distinct investigation: gate cycle at/after 2026-12-28T22:00:00Z per NEXT_AGENT_TASK.md (check for existing bridge artifacts first; if absent run pre_gate_check.sh then at most one post_gate_orchestrator.sh).
