@@ -18,7 +18,7 @@ Execute the gate cycle 497→498 once the clock allows: run pre_gate_check.sh, t
 3. State sha remains `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` post-cycle (or documented change with justification).
 4. No uncommitted data/config changes.
 
-Status at 2026-12-28T09:18Z: criterion 1 MET (gate unreachable; blocker documented, no gate execution); criteria 2–4 not yet applicable / pending the 22:00Z cycle.
+Status at 2026-12-28T10:16Z: criterion 1 MET (gate unreachable; blocker documented, no gate execution); criteria 2–4 not yet applicable / pending the 22:00Z cycle. Session 10 re-verified baseline unchanged, clean worktree, no gate artifacts.
 
 ### Validation commands
 ```
