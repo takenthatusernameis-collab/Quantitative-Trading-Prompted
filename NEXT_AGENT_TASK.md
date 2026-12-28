@@ -18,7 +18,7 @@ Execute the gate cycle 497→498 once the clock allows: run pre_gate_check.sh, t
 3. State sha remains `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` post-cycle (or documented change with justification).
 4. No uncommitted data/config changes.
 
-Status at 2026-12-28T11:18Z: criterion 1 MET (gate unreachable; blocker documented, no gate execution); criteria 2–4 not yet applicable / pending the 22:00Z cycle. Re-verified baseline unchanged (sha 4867fdba...), clean worktree, no gate artifacts; ~10.7h (~38549s) remain until 22:00Z. Gate artifacts provider_digest_20261228.json and CORRECTIVE_HANDOFF_POSTGATE_20261228.md both absent — bridge has NOT run the 12-28 gate.
+Status at 2026-12-28T11:19Z: criterion 1 MET (gate unreachable; blocker documented, no gate execution); criteria 2–4 not yet applicable / pending the 22:00Z cycle. Re-verified baseline unchanged (sha 4867fdba...), clean worktree, no gate artifacts; ~10.6h (~38292s) remain until 22:00Z. Gate artifacts provider_digest_20261228.json and CORRECTIVE_HANDOFF_POSTGATE_20261228.md both absent — bridge has NOT run the 12-28 gate. Disposition refreshed at .kilo-runtime/worker-disposition.json as rejected_with_reason (review-0032).
 Separate corrective-3 record: a real defect in the equity volatility data gate was fixed (a trailing 2026-12-25 NaN close was counted as an interior missing price, forcing exit 2; it is now disclosed as a trailing incomplete row while interior holes still fail). Focused file 32/32 and broad gate suite 199/199 pass, ruff clean, and the tool still returns the correct BLOCKED verdict with exit 1. See CORRECTIVE_HANDOFF_CURRENT.md.
 ### Validation commands
 ```
