@@ -1,25 +1,31 @@
 # NEXT_AGENT_TASK.md
 
-## 2026-12-28T01:16Z session — GATE-STATE CONFIRMATION; BRIDGE ABSENT; STATE UNCHANGED; GATE HARD-BLOCKED (~20.8h); NO CODE CHANGE
+## 2026-12-28T01:22Z session — BOUNDED TEST EXTENSION (run_cycle19 pure helpers); GATE HARD-BLOCKED (~20.8h); NO SOURCE/STATE CHANGE
 
 ### What changed
-- No source/data/config/test/state/workflow change. Working tree clean at HEAD == origin/main.
-- Did NOT re-run `pre_gate_check.sh`/read-only orchestrator loop (~20+ prior runs, deterministic hard-clock blocker per anti-repetition) and did NOT force a mutating extend/bridge.
+- `tests/test_run_cycle19_helpers.py` (+17 functions): +17 synthetic offline pure-helper tests vs untouched `research/run_cycle19.py` — `evaluate_gates` all-pass/gate1-fail/gate2-fail/gate3-fail/gate4-fail/nan-mean-sharpe, `_net_returns` basic/zero-turnover/cost-applied, `_incumbent_overlay` basic, `_build_trade_log` empty/basic, `_wf_table` basic, `_grid_table` basic, `_grid_heatmap` basic, `_tail_metrics` single-value/constant. Test-only, synthetic/tmp only, no network, no state/data/raw/write. Source module untouched.
 
-### What was confirmed (this session)
-- Bridge artifacts for the 12-28 gate absent: `provider_digest_20261228.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` both do not exist; no bridge/orchestrator process running.
-- `sha256sum data/processed/paper_trading_state.yaml` -> `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (unchanged; 497 sessions, last_run 2026-12-24); `git status --porcelain -- data/ config/` empty.
-- Gate clock: now=2026-12-28T01:16:56Z; gate epoch 1798495200 (2026-12-28T22:00:00Z); remaining ~20.8h; `GATE_REACHABLE=0`; unreachable in-session. No gate-cycle progress possible before the gate.
+### What was verified (this session)
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_run_cycle19_helpers.py -p no:cacheprovider` → **22 passed EXIT=0** (1.59s) (5 original + 17 new).
+- `/tmp/kilo-venv/bin/ruff check tests/test_run_cycle19_helpers.py` → **All checks passed** EXIT=0.
+- `git status --short` = only `M tests/test_run_cycle19_helpers.py`; `git status --porcelain -- data/ config/` empty; state sha `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` unchanged (497 sessions, last_run 2026-12-24).
+- Gate clock: now=2026-12-28T01:22Z; gate epoch 1798495200 (2026-12-28T22:00:00Z); remaining ~20.8h; `GATE_REACHABLE=0`; unreachable in-session. Per anti-repetition, `pre_gate_check.sh`/read-only orchestrator loop NOT re-run (~20+ prior runs, deterministic hard-clock blocker). No gate artifacts, no bridge/orchestrator process.
+
+### Acceptance criteria status
+1 PASS (honest `GATE_REACHABLE=0`, no mutating extend/bridge); 2 PASS (no mutating extend/bridge, tree clean apart from test file); 3 N/A (gate ~20.8h away vs session budget; deferred, not a failure); 4 PASS (data/config clean; state sha matches baseline); 5 PASS (focused green 22 passed, ruff clean, no live trading/credentials/workflow changes).
 
 ### Verdict
-GATE_CYCLE=BLOCKED by the hard clock only (~20.8h > session budget); no durable progress possible before 2026-12-28T22:00:00Z. Tree green; no reachable defect; no source correction supported.
+TEST_EXTENSION=PASS (run_cycle19 pure-helper coverage extended, verified). GATE_CYCLE=BLOCKED by the hard clock only; no PASS emitted for the gate cycle. No durable project progress is possible before 2026-12-28T22:00:00Z. All distinct research items remain closed/blocked/do-not-repair.
 
 ### Next task (start at/after 2026-12-28T22:00:00Z; unchanged)
 1. First check whether a bridge already ran the 12-28 gate: state sha 498 with last_run 2026-12-28, `provider_digest_20261228.json` (session=2026-12-28), and `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` with `Status: OK` / `Mode: full cycle`. If yes, verify its artifacts; do not start a new cycle.
-2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle. If `sessions extended: 0`, record no-op/blocked and do NOT force.
-3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op intact.
+2. If none: confirm the fail-closed fix and focused green; run `GATE_EPOCH=1798495200 STATE_SHA256=<current sha> bash scripts/pre_gate_check.sh`; then at most one background full `bash scripts/post_gate_orchestrator.sh` cycle. If `sessions extended: 0`, record no-op/blocked and do NOT force.
+3. Verify: extend 497→498 / one state write / last_run 2026-12-28 / run_history 498; idempotent re-extend 0/0 sha unchanged; digest session=2026-12-28, 7 assets, schema_version=1; handoff `Status: OK` full cycle; drift/coverage/reconciliation PASS; ruff clean; data/raw clean; focused green; fail-closed no-op behavior intact.
 4. After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and update this task to the 2026-12-29T22:00:00Z gate.
 5. Do not modify the committed cache/config; do not re-run the upstream fetch; no live trading/credentials/workflow changes; no manual commit (controller checkpoints). Do not re-open resolved blockers.
+
+### Anti-repetition (important for the next agent)
+Do NOT re-run the identical `pre_gate_check.sh`/read-only orchestrator loop before the gate; it has been run ~20+ times today with no durable change (deterministic hard-clock blocker, not a defect). The only remaining durable action is the single gate cycle at/after 2026-12-28T22:00:00Z. Do not re-open resolved blockers.
 
 ---
 
