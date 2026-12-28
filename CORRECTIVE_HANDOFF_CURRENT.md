@@ -1,5 +1,30 @@
 # CORRECTIVE_HANDOFF_CURRENT.md
 
+## Corrective invocation 270 (2026-12-28T18:51Z) — FOCUSED VERIFICATION GREEN; GATE TEMPORALLY BLOCKED; NO REACHABLE DEFECT; MATERIALLY DIFFERENT APPROACH (LOCAL-ONLY, NO MODEL PROVIDER)
+
+### What changed
+- No source/test/data/config/state/workflow/code change inside the repository. Worktree clean at HEAD; only this handoff documentation append. State sha and data/config unchanged.
+
+### Materially different approach vs prior failed invocation (269 / recovery-269)
+- The prior invocation exited status 1 on an OpenRouter model-provider prompt ("Sign up for free to continue and explore 500 other models") — an infra/provider quota blocker requiring external model access. This invocation deliberately avoids all model-provider-dependent operations and runs only local, provider-free verification (tests + lint + state checks), which is the only action available before the gate. Did NOT attempt OpenRouter, did NOT force mutating extend 497→498, did NOT add synthetic test padding, did NOT invent a code change (no reachable defect exists; tree is green).
+
+### Narrowest relevant verification (fresh, directly observed, all EXIT=0)
+- `date -u` → Mon Dec 28 18:51:38 UTC 2026; gate epoch 1798495200 (2026-12-28T22:00:00Z); GATE_REACHABLE=0 (~3.1h remaining; session cutoff 19:45Z precedes gate).
+- `sha256sum data/processed/paper_trading_state.yaml` → 4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601 (baseline match, 497 sessions, last_run 2026-12-24).
+- `git status --porcelain -- data/ config/` → empty (exit 0); full worktree clean (`git status --porcelain` empty apart from this handoff append).
+- `ls provider_digest_20261228.json CORRECTIVE_HANDOFF_POSTGATE_20261228.md` → both absent (exit 2 each); bridge has NOT run the 12-28 gate.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_run_cycle11_inventory.py -p no:cacheprovider` → 19 passed in 0.71s, EXIT=0.
+- `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → All checks passed, EXIT=0.
+
+### Blocker
+- Hard clock: gate unreachable until 2026-12-28T22:00:00Z (~3.1h remaining). Session/controller cutoff 19:45Z precedes the gate; no gate cycle can run in this session. No mutating extend/bridge can run before the gate. `pre_gate_check.sh` must not be run before the gate window.
+- (Infra) OpenRouter provider daily key limit — affects model-provider-dependent agent operation only, not local verification; not fixable via repo change.
+- Neither blocker is a verification failure; both are documented separately from the focused verification result.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (19 passed EXIT=0, ruff clean EXIT=0, tree clean, state/data/config baseline intact, GATE_REACHABLE=0 honestly confirmed, gate artifacts absent as expected). The separate 2026-12-28T22:00:00Z gate cycle remains temporally blocked by the hard clock and is documented separately, not as a verification failure. No safe mutating correction is supported in-session; no code change needed because no reachable defect exists. Next distinct investigation: gate cycle at/after 2026-12-28T22:00:00Z per NEXT_AGENT_TASK.md.
+
+---
 ## Corrective invocation 307 (2026-12-28T14:52Z) — FOCUSED VERIFICATION GREEN; GATE TEMPORALLY BLOCKED; NO NEW DEFECT; VERDICT SEPARATED FROM TEMPORAL BLOCK
 
 ### What changed
