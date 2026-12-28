@@ -2600,3 +2600,30 @@ CORRECTIVE_VERIFICATION=BLOCKED — focused verification actually succeeded fres
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — the focused and broad gate suites pass (32/32 and 199/199), ruff is clean, the tool still returns the correct BLOCKED verdict with exit 1 and now discloses the trailing incomplete row instead of failing on it, and data/config/state baselines are intact. The 22:00Z gate cycle remains temporally blocked and was not forced; no safe mutating correction exists before the clock.
+
+---
+
+## Corrective invocation 4 (2026-12-28T11:26Z) — REVIEW-0032 RESOLVED (STALE TASK FILE + FINGERPRINT DIAGNOSTIC-ONLY); GATE 2026-12-28T22:00Z STILL HARD-CLOCK BLOCKED; NO STATE CHANGE
+
+### What changed
+- No repository source/data/config/state change. Appended this durable handoff entry and refreshed the out-of-repo `.kilo-runtime/worker-disposition.json` for supervisor recommendation 0032.
+- Resolved review-0032's two substantive items:
+  1. Its premise that NEXT_AGENT_TASK.md was stale is outdated: the 09:17Z rewrite already replaced it with the single narrow gate task (cycle 497→498), including context, objective, acceptance criteria, validation commands, and scope. The 11:23Z status line is current. No further task-file rewrite was made, because that would be timestamp churn which `scripts/pre_gate_check.sh` explicitly exists to prevent.
+  2. The fingerprint utility concern is documented diagnostic-only (the supervisor's explicit alternative). Fresh reproduction in `/tmp/kilo-venv`: `fingerprint(Path('/tmp'))` raises `ValueError: '/tmp/audit_uncovered.py' is not in the subpath of <REPO_ROOT>`; `fingerprint(str(REPO_ROOT))` raises `AttributeError: 'str' object has no attribute 'exists'`. All four in-repo call sites pass `REPO_ROOT`-anchored `Path` objects and the 09:28Z run returned `FINGERPRINT_OK` (`data_entries: 0`). No caller uses a str or external root, so this is a diagnostic-API robustness gap, not a gate/data-integrity defect. No source change was made, per the current task scope (source changes only on a gate-revealed defect; none exists).
+
+### Exact verification (fresh, directly observed)
+- `date -u` → 2026-12-28T11:26:24Z; gate epoch 1798495200 (2026-12-28T22:00:00Z); remaining 38071s (~10.6h); `GATE_REACHABLE=0`.
+- `ls provider_digest_20261228.json CORRECTIVE_HANDOFF_POSTGATE_20261228.md` → both absent (bridge has NOT run the 12-28 gate).
+- `sha256sum data/processed/paper_trading_state.yaml` → `4867fdba500c5f215c6f83d9b765ea5a1718b6da2d445307b0551e0b138c1601` (baseline, 497 sessions, last_run 2026-12-24), unchanged.
+- `git status --porcelain -- data/ config/` → empty; `git status --porcelain` → only the two documentation edits (this handoff and the NEXT_AGENT_TASK disposition clarification) before the controller checkpoint.
+- Fresh fingerprint reproduction (above) → exact ValueError/AttributeError captured; the in-repo `fingerprint(REPO_ROOT/'data')` path remains green (`FINGERPRINT_OK`, `data_entries: 0`, 09:28Z full-suite run).
+
+### Blocker
+- Hard clock: gate unreachable until 2026-12-28T22:00:00Z (~10.6h remaining; the session cutoff ends first). Per the task and anti-repetition, `pre_gate_check.sh` was NOT re-run and no mutating extend/bridge was launched or forced. No reachable functional defect exists (tree green, ruff clean, 199/199 broad gate suite green per the 11:20 corrective-3 record).
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS (diagnostic/administrative) — review-0032 fully addressed: the task file is already the single narrow gate task (the recommendation is stale), the disposition is refreshed with a non-empty verification, and the fingerprint utility is documented diagnostic-only with fresh reproduction. The 22:00Z gate cycle remains temporally blocked and was not forced. No source/data/config/state change.
+
+### Next distinct investigation
+1. At/after 2026-12-28T22:00:00Z: check for a bridge-run 12-28 cycle (state sha 498 / last_run 2026-12-28 / digest / postgate handoff `Status: OK`); if absent, run pre_gate then at most one background orchestrator cycle, then verify 498, idempotent re-extend 0/0, digest schema, drift/coverage/reconciliation, ruff, data/raw clean.
+2. Do not re-open the resolved trailing-2026-12-25-NaN defect or repeat read-only pre-gate verification before the gate.
