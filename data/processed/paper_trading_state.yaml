@@ -1,12 +1,12 @@
-last_run_date: '2026-12-28'
+last_run_date: '2026-12-29'
 current_positions:
-  SPY: 0.14239389817307013
-  QQQ: 0.14239389817307013
-  IWM: 0.14239389817307013
+  SPY: 0.0
+  QQQ: 0.0
+  IWM: 0.0
   TLT: 0.0
   GLD: 0.0
   EFA: 0.0
-  EEM: 0.14239389817307013
+  EEM: 0.0
 cumulative_returns:
 - 0.0019462434871237997
 - 0.006936972864723232
@@ -506,6 +506,7 @@ cumulative_returns:
 - 0.0
 - 0.002777923924172828
 - -0.0020785576310336077
+- -0.00017087267780768414
 cumulative_pnl:
 - 194.62434871237997
 - 695.0473902981554
@@ -1005,6 +1006,7 @@ cumulative_pnl:
 - 0.0
 - 364.43486463781767
 - -273.44274496800426
+- -22.43227469715662
 cumulative_dates:
 - '2025-01-02'
 - '2025-01-03'
@@ -1504,19 +1506,28 @@ cumulative_dates:
 - '2026-12-23'
 - '2026-12-24'
 - '2026-12-28'
+- '2026-12-29'
 peak_nav: 139120.07235486925
-current_nav: 131280.6411473458
+current_nav: 131258.20887264865
 max_drawdown: -0.06562469374042057
 drift_flags:
-  low_rolling_sharpe:
-    value: -1.485533503005747
+  high_turnover:
+    value: 0.5695755926922805
     threshold: 0.5
-    date: '2026-12-28'
-    persistence_days: 42
+    date: '2026-12-29'
+  regime_flip:
+    from: 1.0
+    to: 0.0
+    date: '2026-12-29'
+  low_rolling_sharpe:
+    value: -1.5803548022433118
+    threshold: 0.5
+    date: '2026-12-29'
+    persistence_days: 43
   regime_persistence_low:
-    value: 2
+    value: 1
     threshold: 5
-    date: '2026-12-28'
+    date: '2026-12-29'
 run_history:
 - date: '2025-01-02'
   nav: 100194.62434871239
@@ -6000,13 +6011,22 @@ run_history:
   dd_scale: 1.0
   regime_exposure: 1.0
   n_positions: 4
-previous_regime_exposure: 1.0
-rolling_sharpe_63d: -1.485533503005747
-rolling_max_dd_63d: -0.06046649651374003
-regime_persistence_days: 2
+- date: '2026-12-29'
+  nav: 131258.20887264865
+  daily_return: -0.00017087267780768414
+  daily_pnl: -22.43227469715662
+  turnover: 0.5695755926922805
+  vol_scale: 0.5703414504935375
+  dd_scale: 1.0
+  regime_exposure: 0.0
+  n_positions: 0
+previous_regime_exposure: 0.0
+rolling_sharpe_63d: -1.5803548022433118
+rolling_max_dd_63d: -0.06046649651373992
+regime_persistence_days: 1
 vol_scale_min: 0.43731674589035896
 vol_scale_max: 1.0
 dd_scale_min: 1.0
 dd_scale_max: 1.0
-turnover_median: 0.001325533221423203
+turnover_median: 0.0013769287729697988
 turnover_p95: 0.5

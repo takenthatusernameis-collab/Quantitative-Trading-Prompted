@@ -1,0 +1,50 @@
+{
+  "previous_session": "2026-12-28",
+  "prices": {
+    "EEM": {
+      "close": 56.72999954223633,
+      "previous_close": 56.77000045776367
+    },
+    "EFA": {
+      "close": 99.9000015258789,
+      "previous_close": 100.20999908447266
+    },
+    "GLD": {
+      "close": 324.239990234375,
+      "previous_close": 329.0199890136719
+    },
+    "IWM": {
+      "close": 266.5799865722656,
+      "previous_close": 267.2099914550781
+    },
+    "QQQ": {
+      "close": 674.719970703125,
+      "previous_close": 678.6699829101562
+    },
+    "SPY": {
+      "close": 736.27001953125,
+      "previous_close": 738.5800170898438
+    },
+    "TLT": {
+      "close": 79.44999694824219,
+      "previous_close": 79.66999816894531
+    }
+  },
+  "schema_version": 1,
+  "session": "2026-12-29",
+  "slice": {
+    "columns": 35,
+    "first_session": "1993-01-29",
+    "rows": 8537,
+    "sha256": "e8f0999fc3898a42c1cd915684e3413da51476b4481d083837388642cca04242"
+  },
+  "universe": [
+    "SPY",
+    "QQQ",
+    "IWM",
+    "TLT",
+    "GLD",
+    "EFA",
+    "EEM"
+  ]
+}
