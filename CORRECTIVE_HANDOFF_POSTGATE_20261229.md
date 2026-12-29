@@ -121,4 +121,15 @@ Focused verification succeeded (pre_gate_check exit 0, drift_invariant_check exi
 2. If absent and now >= 22:00Z, skip pre_gate_check (or observe exit 3 "gate released") and run at most one `bash scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1798581600 STATE_SHA256=9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba` (no --wait-until-gate unless run budget reaches 22:00Z, no --force); recreate /tmp/kilo-venv first if interpreters missing.
 3. If now < 22:00Z, do NOT force a cycle or re-run pre_gate_check; re-document the clock blocker and hand off.
 
-CORRECTIVE_VERIFICATION=PASS (focused verification succeeded: pre_gate_check exit 0, drift_invariant_check exit 0, ruff exit 0, pytest 160 passed; temporal gate blocker documented separately — no mutating correction possible before 2026-12-29T22:00:00Z)
+## Corrective invocation 1 (2026-12-29T09:41Z) — confirmation, no new correction
+
+No source/test/data/config/state/workflow change since invocations 258/259 (09:33-09:36Z). Narrow re-verification confirms:
+- `date -u`: Tue Dec 29 09:41:22 UTC 2026 (< gate epoch 1798581600 = 2026-12-29T22:00:00Z; GATE_REACHABLE=0)
+- `sha256sum data/processed/paper_trading_state.yaml`: 9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba (baseline match, 498 sessions, last_run 2026-12-28)
+- `git status --porcelain`: empty (clean)
+- `provider_digest_20261229.json`: absent; `CORRECTIVE_HANDOFF_POSTGATE_20261229.md`: present
+- No code defect; no mutating correction needed or available before the gate.
+
+Focused verification remains green from invocations 258/259: pre_gate_check exit 0, drift_invariant_check exit 0, ruff exit 0, pytest 160 passed. The sole unresolved blocker is the temporal gate (now < 22:00Z; session cutoff precedes gate). Next distinct action: at/after 2026-12-29T22:00:00Z, check bridge artifacts first, then pre_gate_check (or exit-3 observation) then at most one post_gate_orchestrator.sh with GATE_EPOCH=1798581600 STATE_SHA256=9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba.
+
+CORRECTIVE_VERIFICATION=PASS (focused verification succeeded; temporal gate blocker documented — no mutating correction possible before 2026-12-29T22:00:00Z)
