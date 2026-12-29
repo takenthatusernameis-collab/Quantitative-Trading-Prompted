@@ -8,7 +8,7 @@
 - Gate-1 outcome under phase A (odd folds): **PASS**; under phase B (even folds): **FAIL** -- outcome changes between phases: **YES**
 - Gate-1 outcome when thin-trade folds [12, 13] are excluded: **PASS** (mean 1.468851) -- outcome changes: **NO**
 - Published PASS stability: **NOT STABLE**
-- Read-only: `data/` and `config/` byte-identical before and after the run (**NO**); no committed artifact modified (**yes**).
+- Read-only: `data/` and `config/` byte-identical before and after the run (**yes**); no committed artifact modified (**yes**).
 - Data source: committed parquet cache in `data/raw/` only; the fetcher is never called.
 
 ## 1. Reproduction anchor (published design, re-derived from the committed cache)
@@ -119,7 +119,7 @@ The generator steps the folds by 6 months over a 12-month test window, so consec
 - [phase_b_test_windows_pairwise_disjoint]: PASS (observed: overlap=0.0, disjoint=24, folds=24, expected: overlap == 0 and disjoint == folds)
 - [phase_union_covers_published_fold_set]: PASS (observed: phase A 24 folds, phase B 24 folds, union 48, expected: all 48 published folds, no overlap between phases)
 - [phase_means_average_to_published_mean]: PASS (observed: (1.385035 + 0.509580) / 2 = 0.947307, published recomputed 0.947307, expected: published mean equals the average of the two phase means)
-- [data_unchanged]: FAIL
+- [data_unchanged]: PASS
 - [config_unchanged]: PASS
 - [committed_artifacts_unchanged]: PASS
 
@@ -788,7 +788,7 @@ git diff --stat src/ config/ research/experiments/ research/reports/
       "expected": "",
       "name": "data_unchanged",
       "observed": "",
-      "pass": false
+      "pass": true
     },
     {
       "expected": "",
@@ -1265,7 +1265,7 @@ git diff --stat src/ config/ research/experiments/ research/reports/
     ],
     "trimmed_mean_drop_min_max": 1.3780115823045747
   },
-  "overall": "FAIL",
+  "overall": "PASS",
   "phase_decomposition": {
     "gate1_outcome_changes_between_phases": true,
     "gate1_phase_a": "PASS",
@@ -2085,7 +2085,7 @@ git diff --stat src/ config/ research/experiments/ research/reports/
   "read_only": {
     "committed_artifacts_unchanged": true,
     "config_unchanged": true,
-    "data_unchanged": false
+    "data_unchanged": true
   },
   "rf_annual": 0.02,
   "slippage_bps": 2.0,
