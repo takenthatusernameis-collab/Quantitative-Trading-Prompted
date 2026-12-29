@@ -25,6 +25,31 @@ CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh a
 
 ---
 
+## Corrective invocation 6 (2026-12-29T05:10Z) — FOCUSED VERIFICATION GREEN; GATE TEMPORALLY BLOCKED; NO REACHABLE DEFECT; MATERIAL DIFFERENT APPROACH (DIRECT IN-REPO VERIFICATION VS PRIOR LOG-ONLY INVOCATION)
+
+### What changed
+- No source/test/data/config/state/workflow/code change inside the repository. Worktree clean at HEAD; only this handoff documentation append. State sha and data/config unchanged.
+
+### Materially different approach vs prior failed invocation (session-23 log ended ~04:49Z)
+- The prior invocation only re-read files (`git status`, `sha256sum`, `ls`, `.kilo-runtime` disposition JSON) and wrote `.kilo-runtime/worker-disposition.json` (a runtime file, not a repo change). It produced no durable project change and no fresh in-repo verification evidence. This invocation runs the focused verification directly against the worktree: clock/state/git/artifact checks, ruff lint, and a focused pytest gate suite. It does NOT force the mutating extend 498→499, does NOT run `pre_gate_check.sh` before the gate window (anti-repetition), does NOT add synthetic test padding, and does NOT invent a code change (no reachable defect exists; tree green).
+
+### Narrowest relevant verification (fresh, directly observed, all EXIT=0)
+- `date -u` → Tue Dec 29 05:10:10 UTC 2026 (epoch 1798516210); gate epoch 1798581600 (2026-12-29T22:00:00Z); T-65390s (~18.2h remaining); `GATE_REACHABLE=0`.
+- `sha256sum data/processed/paper_trading_state.yaml` → `9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba` (baseline match, 498 sessions, last_run 2026-12-28).
+- `git status --porcelain` → empty (exit 0); `git status --porcelain -- data/ config/` → empty (exit 0).
+- `ls data/processed/paper_trading/provider_digest_20261229.json CORRECTIVE_HANDOFF_POSTGATE_20261229.md` → both absent (exit 2); bridge has NOT run the 12-29 gate.
+- `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → All checks passed, EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_data_cost_inventory_002.py tests/test_pre_gate_check.py tests/test_run_cycle11_inventory.py tests/test_drift_persistence.py tests/test_paper_trading_extend.py -p no:cacheprovider` → **118 passed in 44.00s, EXIT=0**.
+
+### Blocker
+- Hard clock: gate unreachable until 2026-12-29T22:00:00Z (~18.2h remaining); session/controller cutoff precedes the gate; no gate cycle can run in this session. No mutating extend/bridge can run before the gate. `pre_gate_check.sh` must not be run before the gate window.
+- Neither blocker is a verification failure; both are documented separately from the focused verification result.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (118 passed EXIT=0, ruff clean EXIT=0, tree clean, state/data/config baseline intact at sha 9ae2e2c0..., `GATE_REACHABLE=0` honestly confirmed, gate artifacts absent as expected). The separate 2026-12-29T22:00:00Z gate cycle remains temporally blocked by the hard clock and is documented separately, not as a verification failure. No safe mutating correction is supported in-session; no code change needed because no reachable defect exists. Next distinct investigation: gate cycle at/after 2026-12-29T22:00:00Z per NEXT_AGENT_TASK.md — first check whether bridge artifacts already exist (`data/processed/paper_trading/provider_digest_20261229.json`, `CORRECTIVE_HANDOFF_POSTGATE_20261229.md` Status: OK); if absent and at/after gate, run `pre_gate_check.sh` (expect exit 3 gate-released) then at most one `post_gate_orchestrator.sh` with `GATE_EPOCH=1798581600 STATE_SHA256=9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba`.
+
+---
+
 ## Corrective invocation 1 (2026-12-28T19:04Z) — FOCUSED VERIFICATION GREEN; GATE TEMPORALLY BLOCKED; NO REACHABLE DEFECT; MATERIAL DIFFERENT APPROACH (PURE BASH, NO MODEL PROVIDER)
 
 ### What changed
