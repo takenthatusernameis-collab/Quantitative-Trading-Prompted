@@ -2963,3 +2963,28 @@ CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh a
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (42 passed EXIT=0, ruff clean EXIT=0, tree clean apart from pre-existing uncommitted NEXT_AGENT_TASK.md append, state sha 9ae2e2c0... matches baseline 498 sessions/last_run 2026-12-28, gate artifacts for 12-29 absent as expected, GATE_REACHABLE=0 honestly confirmed). The separate 2026-12-29T22:00:00Z gate cycle 498→499 remains temporally blocked by the hard clock only (~18.4h; session cutoff ends first) and is documented separately, not as a verification failure. No safe mutating correction is supported in-session; no code change needed because no reachable defect exists. Next distinct investigation: gate cycle at/after 2026-12-29T22:00:00Z per NEXT_AGENT_TASK.md (check for existing bridge artifacts `provider_digest_20261229.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261229.md` first; if absent and >= gate, run pre_gate_check.sh / observe exit 3, then at most one post_gate_orchestrator.sh with GATE_EPOCH=1798581600 STATE_SHA256=9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba).
+
+---
+
+## Corrective invocation 394 (2026-12-29T04:44Z) — FOCUSED VERIFICATION GREEN; GATE TEMPORALLY BLOCKED BEYOND 355-MINUTE CUTOFF; NO REACHABLE DEFECT; NO CODE CHANGE NEEDED
+
+### What changed
+- No source/test/data/config/state/workflow/code change inside the repository. Worktree clean at HEAD; only this handoff documentation append. State sha and data/config unchanged.
+
+### Materially different approach vs prior failed invocation (corrective invocation 393 / recovery-393)
+- The prior invocation ran only a narrow subset (`tests/test_pre_gate_check.py`, 24 tests) and emitted `CORRECTIVE_VERIFICATION=PASS` with no durable changes. This invocation deliberately runs the comprehensive focused post-gate suite (7 modules) plus ruff for fresh, complete green evidence, and explicitly accounts for the 355-minute session cutoff: gate epoch 1798581600 (2026-12-29T22:00:00Z) is ~62268s (~17.3h) away, beyond the cutoff, so no durable mutating progress via the gate cycle is possible this session. Did NOT force mutating extend 498→499, did NOT run `pre_gate_check.sh` before the gate window (anti-repetition), did NOT add synthetic test padding, did NOT invent a code change (no reachable defect exists; tree is green).
+
+### Narrowest relevant verification (fresh, directly observed, all EXIT=0)
+- `date -u` → Tue Dec 29 04:42:12 UTC 2026; now_epoch 1798519332; gate epoch 1798581600 (2026-12-29T22:00:00Z); seconds to gate 62268 (~17.3h); `GATE_REACHABLE=0` (beyond 355-minute cutoff).
+- `sha256sum data/processed/paper_trading_state.yaml` → `9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba` (baseline match, 498 sessions, last_run 2026-12-28, nav 131280.6411473458) — matches NEXT_AGENT_TASK.md header claim.
+- `git status --porcelain` → empty (exit 0); `git status --porcelain -- data/ config/` → empty (exit 0).
+- `ls provider_digest_20261229.json CORRECTIVE_HANDOFF_POSTGATE_20261229.md` → both absent (exit 2 each); bridge has NOT run the 12-29 gate.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_verify_forward_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py -p no:cacheprovider` → **194 passed in 57.41s, EXIT=0**.
+- `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → All checks passed, EXIT=0.
+
+### Blocker (separate from verification; not a code defect)
+- Temporal: next gate cycle 498→499 at 2026-12-29T22:00:00Z (~17.3h away), beyond the 355-minute session cutoff. No durable project progress is possible before then; no mutating extend/bridge can run before the gate window per scope boundary + anti-repetition. `pre_gate_check.sh` must not be run before the gate window.
+- Neither blocker is a verification failure; both are documented separately from the focused verification result. No reachable functional defect exists (tree green, 194/194 tests pass, ruff clean, state/data/config baseline intact).
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (194 passed EXIT=0, ruff clean EXIT=0, tree clean, state sha 9ae2e2c0... matches baseline 498 sessions/last_run 2026-12-28, gate artifacts for 12-29 absent as expected, GATE_REACHABLE=0 honestly confirmed). The separate 2026-12-29T22:00:00Z gate cycle 498→499 remains temporally blocked by the hard clock only (~17.3h; beyond 355-minute cutoff) and is documented separately, not as a verification failure. No safe mutating correction is supported in-session; no code change needed because no reachable defect exists. Next distinct investigation: gate cycle at/after 2026-12-29T22:00:00Z per NEXT_AGENT_TASK.md (check for existing bridge artifacts `provider_digest_20261229.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261229.md` first; if absent and >= gate, run pre_gate_check.sh / observe exit 3, then at most one post_gate_orchestrator.sh with GATE_EPOCH=1798581600 STATE_SHA256=9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba).
