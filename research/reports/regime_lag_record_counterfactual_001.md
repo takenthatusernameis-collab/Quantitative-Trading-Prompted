@@ -1,6 +1,6 @@
 # Paper record under point-in-time regime exposure (record-level counterfactual)
 
-*Generated: 2026-12-25T23:01:05Z*
+*Generated: 2026-12-29T01:23:36Z*
 *Candidate: `tsmomentum_spytrend_001` (incumbent). Nothing is promoted, re-fit or re-ranked.*
 *Reproduction: `/tmp/kilo-venv/bin/python research/regime_lag_record_counterfactual_001.py`*
 
@@ -21,8 +21,8 @@ committed opt-in switch `lag_regime_exposure=True`.
 
 | Quantity | Value |
 | --- | --- |
-| Record sessions | 497 |
-| Record sessions the current cache cannot produce | 31 (2026-11-11 .. 2026-12-24) |
+| Record sessions | 498 |
+| Record sessions the current cache cannot produce | 32 (2026-11-11 .. 2026-12-28) |
 | Common sessions | 466 |
 | Reproducible trailing window | 2025-03-27 .. 2026-11-10 (409 sessions) |
 | Excluded earlier sessions (cache revision) | 57 (2025-01-02 .. 2025-03-26) |
@@ -53,7 +53,7 @@ Sessions whose applied exposure differs between the two paths:
 
 A session can only be gated on its own close if its exposure differs from the
 previous session's exposure. The record has 10 such sessions out of
-497:
+498:
 
 | Session | Exposure at t-1 | Exposure at t |
 | --- | --- | --- |
@@ -104,5 +104,5 @@ each, which is exactly what the window table above prices.
 /tmp/kilo-venv/bin/ruff check research/regime_lag_record_counterfactual_001.py tests/test_regime_lag_record_counterfactual_001.py
 ```
 
-data/ digest before/after: `cf5beb04ade66b4c9c9906c0bdbad3bbd4f5288c2cfe80b371ca7ab0058b8265` (unchanged)
-config/ digest before/after: `a35b43cb9c377bfc7b3e7c7773fb3b8529293a8b7d982fedcdc1f2b2bcebbafb` (unchanged)
+data/ digest before/after: `6d92a3359878c6192c867cd7c3f7796cd5733fcc8b3a37080905720aad0acda2` (unchanged)
+config/ digest before/after: `03b8be2f231f07bf9e44dab0cb31648fa49188fc32c96789582a5c40f17c6453` (unchanged)

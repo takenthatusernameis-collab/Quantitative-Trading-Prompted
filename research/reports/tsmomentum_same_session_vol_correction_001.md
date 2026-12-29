@@ -97,13 +97,13 @@ PSR settings (the repository's own): `n_bootstrap=1000`, `block_size=22`, `seed=
 
 | Gate | Published record | Corrected record | Threshold |
 |---|---|---|---|
-| `track_record_length` | 497.000000 | 466.000000 | >= 126 |
-| `full_period_sharpe` | 1.481739 | 1.410227 | >= 0.9 |
-| `rolling_63d_sharpe` | -1.777098 | -1.621363 | >= 0.9 |
+| `track_record_length` | 498.000000 | 466.000000 | >= 126 |
+| `full_period_sharpe` | 1.469128 | 1.410227 | >= 0.9 |
+| `rolling_63d_sharpe` | -1.485534 | -1.621363 | >= 0.9 |
 | `max_drawdown` | -0.065625 | -0.078141 | >= -0.15 |
 | `rolling_63d_max_dd` | -0.060466 | -0.073811 | >= -0.15 |
 | `regime_flips` | 10.000000 | 10.000000 | >= 1 |
-| `psr` | 0.537365 | 0.495713 | >= 0.95 |
+| `psr` | 0.529838 | 0.495713 | >= 0.95 |
 | **decision** | **NO-GO** | **NO-GO** | failed gates: rolling_63d_sharpe, psr |
 
 The corrected record's gate table is computed by the production code (`src/simulation/evaluation.py::evaluate_go_no_go`) on the corrected return series with the committed configuration; only the return series and the dates are substituted, because the promotion gates consume only the returns, the dates, the run-history turnover and the run-history regime exposure.
@@ -287,9 +287,9 @@ The same-session estimate is a point-in-time error in the live path, so a new li
 
 ## 8. Checks
 
-- [committed_record_loaded]: PASS (observed: 497 sessions (last 2026-12-24), expected: >= 126 sessions)
-- [committed_record_series_are_length_consistent]: PASS (observed: returns 497, dates 497, run_history 497, expected: all equal)
-- [excluded_sessions_are_only_the_post_cache_tail]: PASS (observed: 31 excluded session(s) after cache end 2026-11-10: ['2026-11-11', '2026-11-12', '2026-11-13', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-27', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24'], expected: every excluded date strictly after the cache's last session)
+- [committed_record_loaded]: PASS (observed: 498 sessions (last 2026-12-28), expected: >= 126 sessions)
+- [committed_record_series_are_length_consistent]: PASS (observed: returns 498, dates 498, run_history 498, expected: all equal)
+- [excluded_sessions_are_only_the_post_cache_tail]: PASS (observed: 32 excluded session(s) after cache end 2026-11-10: ['2026-11-11', '2026-11-12', '2026-11-13', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-27', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-28'], expected: every excluded date strictly after the cache's last session)
 - [default_path_reproduces_every_committed_session]: PASS (observed: max |diff| = 5.421e-20 over 466 sessions, expected: <= 1e-12)
 - [default_research_path_is_bit_identical_to_the_pre_change_implementation]: PASS (observed: net max |diff| = 0.000e+00, weights max |diff| = 0.000e+00, expected: 0.0 (bit-identical))
 - [default_simulation_path_is_bit_identical_to_the_pre_change_implementation]: PASS (observed: weights max |diff| = 0.000e+00, vol_scale max |diff| = 0.000e+00, expected: 0.0 (bit-identical))
@@ -559,19 +559,19 @@ git status --porcelain data/ config/
     {
       "expected": ">= 126 sessions",
       "name": "committed_record_loaded",
-      "observed": "497 sessions (last 2026-12-24)",
+      "observed": "498 sessions (last 2026-12-28)",
       "pass": true
     },
     {
       "expected": "all equal",
       "name": "committed_record_series_are_length_consistent",
-      "observed": "returns 497, dates 497, run_history 497",
+      "observed": "returns 498, dates 498, run_history 498",
       "pass": true
     },
     {
       "expected": "every excluded date strictly after the cache's last session",
       "name": "excluded_sessions_are_only_the_post_cache_tail",
-      "observed": "31 excluded session(s) after cache end 2026-11-10: ['2026-11-11', '2026-11-12', '2026-11-13', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-27', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24']",
+      "observed": "32 excluded session(s) after cache end 2026-11-10: ['2026-11-11', '2026-11-12', '2026-11-13', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-27', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-28']",
       "pass": true
     },
     {
@@ -797,15 +797,15 @@ git status --porcelain data/ config/
         "psr"
       ],
       "gates": {
-        "full_period_sharpe": 1.4817394606669951,
+        "full_period_sharpe": 1.469127892841544,
         "max_drawdown": -0.06562469374042079,
-        "psr": 0.537365420088832,
+        "psr": 0.5298382577387124,
         "regime_flips": 10.0,
-        "rolling_63d_max_dd": -0.0604664965137397,
-        "rolling_63d_sharpe": -1.7770979632252577,
-        "track_record_length": 497.0
+        "rolling_63d_max_dd": -0.06046649651374003,
+        "rolling_63d_sharpe": -1.485533503005747,
+        "track_record_length": 498.0
       },
-      "psr_normal": 0.537365420088832
+      "psr_normal": 0.5298382577387124
     },
     "psr_settings": {
       "block_size": 22,

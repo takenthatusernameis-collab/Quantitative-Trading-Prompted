@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -44,9 +45,13 @@ def test_forward_extension_rehearsal_passes_end_to_end() -> None:
     assert "idempotent RESULT" in output, output
     assert "canonical state hash unchanged: True" in output, output
     assert "canonical data/raw unchanged: True" in output
-    # The rehearsal must target the actual next US session (2026-12-28,
-    # skipping the 2026-12-25 Christmas closure), not a market holiday.
-    assert "target: 2026-12-28" in output, output
+    # The rehearsal must target the actual next US session after the committed
+    # state's last_run_date (skipping weekends/holidays), not a market holiday.
+    # Derived from the live state so the expectation tracks the state as it
+    # advances instead of a hard-coded date.
+    _state = yaml.safe_load((ROOT / "data" / "processed" / "paper_trading_state.yaml").read_text())
+    _expected = fwd._next_trading_session(pd.Timestamp(_state["last_run_date"])).date().isoformat()
+    assert f"target: {_expected}" in output, output
 
 
 class TestSha:
