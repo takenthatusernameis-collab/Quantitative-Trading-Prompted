@@ -3208,3 +3208,27 @@ Focused verification actually succeeded fresh and directly (376 passed EXIT=0, r
 
 ### Next distinct investigation (authoritative, unchanged)
 At/after 2026-12-29T22:00:00Z: first check whether a bridge already ran cycle 498->499 (`data/processed/paper_trading/provider_digest_20261229.json` and root `CORRECTIVE_HANDOFF_POSTGATE_20261229.md` with Status: OK / Mode: full cycle (extend included) / Gate state: released). If present -> verify idempotently, do NOT re-run. If absent and now >= gate -> skip pre_gate_check (or observe exit 3 "gate released") then run at most one `bash scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1798581600 STATE_SHA256=9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba` (no `--force`, no `--wait-until-gate` unless the budget reaches the gate; recreate `/tmp/kilo-venv` if interpreters are missing). After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, retarget. If now < gate -> re-document the clock blocker and hand off.
+
+
+## Corrective invocation 181 (2026-12-29T18:18Z) — GATE TEMPORALLY BLOCKED; FRESH PROVIDER-FREE VERIFICATION GREEN; NO REACHABLE DEFECT; NO SAFE MUTATING CORRECTION BEFORE GATE
+
+### What changed
+- No source/test/data/config/state/workflow/code change inside the repository. Only this handoff documentation append. State sha `9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba` and data/config unchanged.
+
+### Materially different approach vs prior invocation 180
+- Invocation 180 exited status 1 after a model signup prompt (diagnostic log at /home/runner/work/_temp/kilo-session-37-recovery-180.log) and produced no fresh verification evidence. This invocation avoids all model-provider-dependent verdict derivation and runs fresh, provider-free verification directly against the worktree: ruff lint, the focused 7-module PYTEST_GATE suite, and clock/state/git/bridge checks.
+
+### Narrowest relevant verification (fresh, directly observed, all EXIT=0)
+- `date -u` → Tue Dec 29 18:18:34 UTC 2026 (epoch 1798568338); gate epoch 1798581600 (2026-12-29T22:00:00Z); GATE_REACHABLE=0 (~3h41m remain). Run cutoff ~19:06Z precedes the gate.
+- `sha256sum data/processed/paper_trading_state.yaml` → `9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba` (baseline match, 498 sessions, last_run 2026-12-28).
+- `git status --porcelain -- data/ config/` → empty (exit 0); full status shows only pre-existing `M NEXT_AGENT_TASK.md` (uncommitted; controller checkpoints own commits).
+- `ls data/processed/paper_trading/provider_digest_20261229.json CORRECTIVE_HANDOFF_POSTGATE_20261229.md` → both absent (exit 2 each); bridge has NOT run the 498→499 gate.
+- `/tmp/kilo-venv/bin/ruff check src/ tests/ scripts` → All checks passed, EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_verify_forward_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py -p no:cacheprovider` → 194 passed in 91.41s, EXIT=0.
+
+### Blocker
+- Hard clock only: gate unreachable until 2026-12-29T22:00:00Z (~3h41m); this run's cutoff (~19:06Z) precedes the gate. No safe mutating correction is supported before the gate. Neither blocker is a verification failure.
+- No reachable functional defect exists: tree green, 194/194 gate tests pass, ruff clean, state/data/config baseline intact.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (194 passed EXIT=0, ruff clean EXIT=0, tree clean, state sha baseline intact, data/config untouched, 12-29 gate artifacts absent as expected, GATE_REACHABLE=0 honestly confirmed). The separate 2026-12-29T22:00:00Z gate cycle 498→499 remains temporally blocked by the hard clock only and is documented separately, not as a verification failure. No safe mutating correction is supported in-session; no code change is needed because no reachable defect exists.
