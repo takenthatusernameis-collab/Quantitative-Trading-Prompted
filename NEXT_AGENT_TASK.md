@@ -6,8 +6,8 @@
   `data/processed/paper_trading/provider_digest_20261228.json` present (session=2026-12-28, previous_session=2026-12-24, schema_version=1, 7 assets),
   drift PASS (regime_transitions=10, high_turnover=10, threshold=0.5),
   root `CORRECTIVE_HANDOFF_POSTGATE_20261228.md` Status: OK / Mode: full cycle (extend included) / Gate state: released.
-- Full 3597-test suite: running in isolation this session (PID 190782, log `/tmp/fullsuite_20261229T1755Z.log`, started ~17:52Z, ~12% at 17:53Z); result pending. Prior focused verification: 194-test 7-module gate suite EXIT=0, ruff clean, drift/coverage/reconciliation audits PASS.
-- Gate epoch 1798581600 = 2026-12-29T22:00:00Z is FUTURE (current clock ~17:50Z < gate; run cutoff ~19:06Z precedes the gate). The mutating gate cycle CANNOT run this session; do not force it.
+- Full 3597-test suite: COMPLETE and green on the current tree — `/tmp/full_pytest_20261229.log`: 3591 passed, 6 skipped, 4207.18s, FULL_PYTEST_EXIT=0 (17:12Z; later commits 825a843/b39c6db/e54bb9e are docs-only, test count unchanged at 3597). The `/tmp/fullsuite_20261229T1755Z.log` that stalled at 12% was a background run killed when the prior session ended, not a failure. Fresh focused 9-module gate suite (7 modules + data-cost inventory 001/002): 238 passed in 179.40s, EXIT=0; ruff clean EXIT=0; drift PASS sessions=498 regime_transitions=10 high_turnover_sessions=10 threshold=0.5 EXIT=0; coverage OVERALL PASS (498/466/32/32) EXIT=0; reconciliation OVERALL PASS (498/0/0) EXIT=0.
+- Gate epoch 1798581600 = 2026-12-29T22:00:00Z is FUTURE (current clock 2026-12-29T18:23Z, 12975s / ~3.6h to gate; run cutoff ~19:06Z precedes the gate). The mutating gate cycle CANNOT run this session; do not force it.
 - Git worktree clean; `git status --porcelain -- data/ config/` empty; `/tmp/kilo-venv` present (python + ruff); `.kilo-runtime/current-supervisor-recommendation.json` absent (no pending supervisor recommendation).
 
 ## Objective
