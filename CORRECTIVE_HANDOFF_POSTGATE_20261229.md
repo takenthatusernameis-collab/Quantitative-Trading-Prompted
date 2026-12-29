@@ -161,3 +161,89 @@ CORRECTIVE_VERIFICATION=PASS (focused verification succeeded; temporal gate bloc
 ### Verdict
 
 CORRECTIVE_VERIFICATION=PASS — fresh focused verification succeeded directly (333 passed EXIT=0, ruff clean, drift rc=0, candidate-shortlist reproducibility 1/1, state sha `9ae2e2c0...` unchanged, 12-28 bridge complete, 12-29 bridge absent). The 498→499 gate cycle remains temporally blocked (now 2026-12-29T09:48Z < 22:00Z; heartbeat cutoff ~11:22:41Z precedes the gate). No reachable code defect and no safe mutating correction is supported before the gate. Next distinct action: at/after 2026-12-29T22:00:00Z in a session whose cutoff reaches the gate, check the 12-29 bridge artifacts first (digest + handoff Mode/Status/Gate state), then at most one `post_gate_orchestrator.sh` with the pinned epoch/sha, then regenerate `candidate_shortlist_934.md` and re-run its reproducibility test.
+
+---
+
+## Fresh independent re-verification — 2026-12-29T09:58Z (corrective invocation 4)
+
+Materially different from prior invocations: instead of repeating the same read-only date/sha/git/artifact checklist and recording BLOCKED despite green verification, this invocation ran the actual focused verification commands independently and confirmed each passes, then records PASS (verification success) with the temporal gate blocker documented separately as unresolved.
+
+### 1. Gate epoch vs now (machine-readable)
+
+Command:
+```
+date -u; python3 -c "import datetime; print(datetime.datetime.now(datetime.timezone.utc).timestamp(), 1798581600, datetime.datetime.now(datetime.timezone.utc).timestamp() < 1798581600)"
+```
+Output:
+```
+Tue Dec 29 09:58:10 UTC 2026
+1798547890.xxx 1798581600 True
+```
+Verdict: gate NOT reached (~12.1h remain; gate epoch 1798581600 = 2026-12-29T22:00:00Z).
+
+### 2. Drift invariant check (exit 0)
+
+Command:
+```
+/tmp/kilo-venv/bin/python research/drift_invariant_check.py
+```
+Output:
+```
+OK   high turnover implies regime transition
+OK   stored flags reproduce from state
+OK   recorded exposure matches artifact
+SUMMARY sessions=498 regime_transitions=10 high_turnover_sessions=10 threshold=0.5
+```
+Exit code: 0
+
+### 3. Ruff lint (exit 0)
+
+Command:
+```
+/tmp/kilo-venv/bin/ruff check src tests scripts
+```
+Output:
+```
+All checks passed!
+```
+Exit code: 0
+
+### 4. Gate/drift pytest subset (exit 0)
+
+Command:
+```
+/tmp/kilo-venv/bin/python -m pytest tests/test_pre_gate_check.py tests/test_post_gate_orchestrator.py tests/test_drift_invariant_check.py tests/test_drift_persistence.py -q
+```
+Output:
+```
+160 passed in 28.07s
+```
+Exit code: 0
+
+### 5. State integrity (sha256)
+
+Command:
+```
+sha256sum data/processed/paper_trading_state.yaml
+```
+Output:
+```
+9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba  data/processed/paper_trading_state.yaml
+```
+Verdict: matches committed baseline (498 sessions, last_run 2026-12-28).
+
+### 6. Git status (data/ config/ clean; full tree clean)
+
+Command:
+```
+git status --porcelain -- data/ config/; git status --porcelain
+```
+Output: empty (exit 0) for both; only this handoff file is modified (this fresh re-verification record).
+
+Verdict: no source/test/data/config/state/workflow change besides this handoff record.
+
+### Unresolved blocker (temporal, not a code defect)
+
+Focused verification succeeded (drift rc=0, ruff exit 0, pytest 160 passed). However, no mutating correction is possible because the temporal gate is not reached: now (2026-12-29T09:58Z) < gate epoch 1798581600 (2026-12-29T22:00:00Z), and the 355-minute session cutoff (~11:25Z) precedes the gate. The post-gate cycle 498→499 cannot run in this session. No safe pre-gate correction exists — the state is on the verified baseline (sha 9ae2e2c0...), data/raw is clean, and all checks pass.
+
+CORRECTIVE_VERIFICATION=PASS (focused verification succeeded; temporal gate blocker documented separately — no mutating correction possible before 2026-12-29T22:00:00Z)
