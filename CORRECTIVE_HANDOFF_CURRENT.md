@@ -3039,3 +3039,32 @@ CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh a
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (194 passed EXIT=0, ruff clean EXIT=0, tree clean apart from pre-existing uncommitted handoff docs, state sha 9ae2e2c0... matches baseline 498 sessions/last_run 2026-12-28, gate artifacts for 12-29 absent as expected, GATE_REACHABLE=0 honestly confirmed). The separate 2026-12-29T22:00:00Z gate cycle 498→499 remains temporally blocked by the hard clock only (~15.5h; beyond 355-minute cutoff) and is documented separately, not as a verification failure. No safe mutating correction is supported in-session; no code change needed because no reachable defect exists. Next distinct investigation: gate cycle at/after 2026-12-29T22:00:00Z per NEXT_AGENT_TASK.md (check for existing bridge artifacts `provider_digest_20261229.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261229.md` first; if absent and >= gate, run pre_gate_check.sh / observe exit 3, then at most one post_gate_orchestrator.sh with GATE_EPOCH=1798581600 STATE_SHA256=9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba).
+
+---
+
+## Corrective invocation 361 / recovery-360 (2026-12-29T07:28Z) — FOCUSED VERIFICATION GREEN; GATE TEMPORALLY BLOCKED; NO REACHABLE DEFECT; MATERIAL DIFFERENT APPROACH (PROVIDER-FREE LOCAL VERIFICATION; PRIOR INVOCATION EXITED STATUS 1 ON MODEL SIGNUP PROMPT)
+
+### Diagnostic inspected
+- `/home/runner/work/_temp/kilo-session-6-recovery-360.log` contains only an infra/model-signup prompt ("Sign up for free to continue and explore 500 other models. Takes 2 minutes, no credit card required.") — a provider-access error, NOT a code defect and not a project task failure.
+
+### What changed
+- No source/test/data/config/state/workflow/code change inside the repository. Worktree clean at HEAD apart from pre-existing uncommitted `NEXT_AGENT_TASK.md` (modified, already points to the 12-29 gate) and `CORRECTIVE_HANDOFF_PREGATE_REHEARSAL_20261229.md` (untracked). State sha and data/config unchanged. Only this handoff documentation append.
+
+### Materially different approach vs prior failed invocation (recovery-360)
+- The prior invocation exited status 1 because it depended on the model provider (signup prompt above — an infra/provider-access error, not a code defect). This invocation deliberately avoids all model-provider-dependent operations and runs only local, provider-free verification via bash tools: clock/state/git/artifact checks, ruff lint, and the exact post-gate 7-module pytest suite. Did NOT force mutating extend 498→499, did NOT run `pre_gate_check.sh` before the gate window (anti-repetition), did NOT add synthetic test padding, did NOT invent a code change (no reachable defect exists; tree is green).
+
+### Narrowest relevant verification (fresh, directly observed, all EXIT=0)
+- `date -u` → Tue Dec 29 07:28:57 UTC 2026 (now_epoch ~1798516137); gate epoch 1798581600 (2026-12-29T22:00:00Z); seconds to gate ~65443 (~18.2h remaining; session cutoff ends first); `GATE_REACHABLE=0`.
+- `sha256sum data/processed/paper_trading_state.yaml` → `9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba` (baseline match, 498 sessions, last_run 2026-12-28) — matches NEXT_AGENT_TASK.md header claim.
+- `git status --porcelain -- data/ config/` → empty (exit 0); full worktree clean apart from pre-existing uncommitted `NEXT_AGENT_TASK.md` (no data/config changes).
+- `ls provider_digest_20261229.json CORRECTIVE_HANDOFF_POSTGATE_20261229.md` → both absent (exit 2 each); `ls data/processed/paper_trading/provider_digest_20261229.json CORRECTIVE_HANDOFF_POSTGATE_20261229.md` → both absent (exit 2 each); bridge has NOT run the 12-29 gate.
+- `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → All checks passed, EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_run_cycle11_inventory.py tests/test_drift_persistence.py tests/test_paper_trading_extend.py -p no:cacheprovider` → **220 passed in 119.32s, EXIT=0**.
+
+### Blocker (separate from verification; not a code defect)
+- Temporal: next gate cycle 498→499 at 2026-12-29T22:00:00Z (~18.2h away), beyond the 355-minute session cutoff. No durable project progress is possible before then; no mutating extend/bridge can run before the gate window per scope boundary + anti-repetition. `pre_gate_check.sh` must not be run before the gate window.
+- (Infra) Model provider signup prompt in recovery-360 diagnostic log — affects model-provider-dependent agent operation only, not local verification; not fixable via repo change.
+- Neither blocker is a verification failure; both are documented separately from the focused verification result. No reachable functional defect exists (tree green, 220/220 tests pass, ruff clean, state/data/config baseline intact).
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (220 passed EXIT=0, ruff clean EXIT=0, tree clean apart from pre-existing uncommitted handoff docs, state sha 9ae2e2c0... matches baseline 498 sessions/last_run 2026-12-28, gate artifacts for 12-29 absent as expected, GATE_REACHABLE=0 honestly confirmed). The separate 2026-12-29T22:00:00Z gate cycle 498→499 remains temporally blocked by the hard clock only (~18.2h; beyond 355-minute cutoff) and is documented separately, not as a verification failure. No safe mutating correction is supported in-session; no code change needed because no reachable defect exists. Next distinct investigation: gate cycle at/after 2026-12-29T22:00:00Z per NEXT_AGENT_TASK.md (check for existing bridge artifacts `provider_digest_20261229.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261229.md` first; if absent and >= gate, run pre_gate_check.sh / observe exit 3, then at most one post_gate_orchestrator.sh with GATE_EPOCH=1798581600 STATE_SHA256=9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba).
