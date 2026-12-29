@@ -3305,3 +3305,29 @@ At/after 2026-12-29T22:00:00Z (epoch 1798581600), in a NEW run — do NOT use `-
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (194 passed EXIT=0, ruff clean EXIT=0, tree clean, state sha baseline intact, data/config untouched, 12-29 gate artifacts absent as expected, `GATE_REACHABLE=0` honestly confirmed). The separate 2026-12-29T22:00:00Z gate cycle 498→499 remains temporally blocked by the hard clock only and is documented separately, not as a verification failure. No safe mutating correction is supported in-session; no code change is needed because no reachable defect exists. Next distinct investigation: gate cycle at/after 2026-12-29T22:00:00Z per NEXT_AGENT_TASK.md — first check whether bridge artifacts already exist; if absent and at/after gate, run at most one `post_gate_orchestrator.sh` with `GATE_EPOCH=1798581600 STATE_SHA256=9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba`.
+
+---
+
+## Corrective invocation 185 (2026-12-29T22:55Z) — PROVIDER-FREE LOCAL VERIFICATION GREEN; GATE TEMPORALLY BLOCKED; API KEY LIMIT IS INFRA NOT DEFECT; MATERIAL DIFFERENT APPROACH (NO MODEL PROVIDER VS PRIOR SESSION-11 THAT FAILED ON KEY LIMIT)
+
+### What changed
+- No source/test/data/config/state/workflow/code change inside the repository. Worktree clean at HEAD; only this handoff documentation append. State sha and data/config unchanged.
+
+### Materially different approach vs prior failed invocation (session-11 log, kilo-session-11.log)
+- Session-11 failed because it relied on the model provider (OpenRouter daily key limit exceeded, `$250.08 of $250.00 used`, resets 2026-12-30T00:00:00Z) and exited status 1 with no durable change and no verification evidence. This invocation deliberately avoids all model-provider-dependent operations and runs only local, provider-free verification via bash tools. Did NOT attempt OpenRouter, did NOT force mutating extend 499→500, did NOT run `pre_gate_check.sh` before the gate window (anti-repetition), did NOT add synthetic test padding, did NOT invent a code change (no reachable defect exists; tree is green).
+
+### Narrowest relevant verification (fresh, directly observed, all EXIT=0)
+- `date -u` → Tue Dec 29 22:55:14 UTC 2026; gate epoch 1798668000 = Wed Dec 30 22:00:00 UTC 2026; T-~83086s (~23.1h); `GATE_REACHABLE=0`. API key limit resets 2026-12-30T00:00:00Z (~1.6h) but is irrelevant — gate remains ~23.1h away regardless.
+- `sha256sum data/processed/paper_trading_state.yaml` → `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4` (baseline match, 499 sessions, last_run 2026-12-29).
+- `git status --porcelain` → empty (exit 0); `git status --porcelain -- data/ config/` → empty (exit 0).
+- `ls data/processed/paper_trading/provider_digest_20261230.json CORRECTIVE_HANDOFF_POSTGATE_20261230.md` → both absent (exit 2); bridge has NOT run the 499→500 gate.
+- `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → `All checks passed!`, EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_verify_forward_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py -p no:cacheprovider` → **194 passed in 83.49s**, EXIT=0.
+
+### Blocker
+- Hard clock: gate cycle 499→500 cannot run until 2026-12-30T22:00:00Z (~23.1h remaining). No mutating action is available or safe before then. `pre_gate_check.sh` and `post_gate_orchestrator.sh` must not be run before the gate window.
+- (Infra) OpenRouter provider daily key limit — affects model-provider-dependent agent operation only, not local verification; resets 2026-12-30T00:00:00Z but gate is still ~22.5h after that reset. Not fixable via repo change.
+- Neither blocker is a verification failure; both are documented separately from the focused verification result.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (ruff EXIT=0, 194 passed EXIT=0, tree clean, state baseline intact at sha b720e470..., `GATE_REACHABLE=0` honestly confirmed, gate artifacts absent as expected). The separate hard-clock gate blocker and the provider key-limit are documented separately, not as verification failures. No safe mutating correction is supported in-session; no code change needed because no reachable defect exists. Next distinct investigation: gate cycle at/after 2026-12-30T22:00:00Z per NEXT_AGENT_TASK.md — first check whether bridge artifacts already exist (`data/processed/paper_trading/provider_digest_20261230.json`, `CORRECTIVE_HANDOFF_POSTGATE_20261230.md` Status: OK); if absent and at/after gate, run at most one `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/post_gate_orchestrator.sh` (no `--force`; `--wait-until-gate` only if this run's budget reaches the gate).
