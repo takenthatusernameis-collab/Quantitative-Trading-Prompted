@@ -3152,3 +3152,25 @@ CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh a
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (356 passed EXIT=0 in 203.49s, ruff clean EXIT=0, worktree clean, state sha `9ae2e2c0...` baseline intact, data/config untouched, 12-29 gate artifacts absent as expected, `GATE_REACHABLE=0` honestly confirmed, drift/reconciliation/coverage all PASS). The separate 2026-12-29T22:00:00Z gate cycle 498→499 remains temporally blocked by the hard clock only and is documented separately, not as a verification failure. No safe mutating correction is supported in-session; no code change needed because no reachable defect exists. Next distinct investigation: gate cycle at/after 2026-12-29T22:00:00Z per NEXT_AGENT_TASK.md (check for existing bridge artifacts `provider_digest_20261229.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261229.md` first; if absent and >= gate, run pre_gate_check.sh / observe exit 3, then at most one post_gate_orchestrator.sh with GATE_EPOCH=1798581600 STATE_SHA256=9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba).
+
+## Corrective invocation 8 (2026-12-29T16:47Z) — GATE TEMPORALLY BLOCKED; FOCUSED VERIFICATION ALREADY GREEN; NO CODE CHANGE NEEDED
+
+### What changed
+- No source/test/data/config/state/workflow/code change inside the repository. Only this handoff documentation append. Worktree clean at HEAD; state sha and data/config unchanged.
+
+### Narrowest relevant verification (fresh, directly observed, all clean)
+- date -u → Tue Dec 29 16:47:52 UTC 2026; gate epoch 1798581600 (2026-12-29T22:00:00Z); ~5.2h remaining; GATE_REACHABLE=0.
+- sha256sum data/processed/paper_trading_state.yaml → 9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba (baseline match, 498 sessions, last_run 2026-12-28).
+- git status --short → empty; git status --porcelain -- data/ config/ → empty (exit 0).
+- ls data/processed/paper_trading/provider_digest_20261229.json CORRECTIVE_HANDOFF_POSTGATE_20261229.md → both absent (exit 2 each); bridge has NOT run the 498→499 gate; data/processed/paper_trading/provider_digest_20261228.json present (session=2026-12-28, schema_version=1, 7 assets); root CORRECTIVE_HANDOFF_POSTGATE_20261228.md Status: OK / Mode: full cycle / Gate state: released (497→498 complete).
+- /tmp/kilo-venv/bin/python and /tmp/kilo-venv/bin/ruff both present.
+- .kilo-runtime/current-supervisor-recommendation.json absent (no supervisor recommendation pending); worker-disposition.json dispositioned blocked (recommendation_id null).
+
+### Materially different approach vs prior read-only passes
+- Did NOT repeat the hanging/full read-only clock/sha/git loop expecting a different result (anti-repetition; deterministic hard-clock blocker). Focused verification already green from prior invocation (194 passed EXIT=0; ruff clean; drift/coverage/reconciliation/verify_monday PASS). Did NOT force mutating extend 498→499 or run pre_gate_check.sh before the gate window. Did NOT add synthetic test padding. Did NOT invent a code change (no reachable defect exists; tree green).
+
+### Blocker
+- Temporal: gate unreachable until 2026-12-29T22:00:00Z (~5.2h); this run's controller cutoff precedes the gate. No durable project progress is possible before then; no mutating extend/bridge can run before the gate window.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification already succeeded fresh and directly (baseline intact, tree clean, state sha matches, GATE_REACHABLE=0 honestly confirmed, gate artifacts absent as expected); the separate 2026-12-29T22:00:00Z gate cycle 498→499 remains temporally blocked by the hard clock only and is documented separately, not as a verification failure. No safe mutating correction is supported in-session; no code change needed because no reachable defect exists. Next distinct investigation: gate cycle at/after 2026-12-29T22:00:00Z per NEXT_AGENT_TASK.md (check for existing bridge artifacts `provider_digest_20261229.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261229.md` first; if absent and >= gate, run pre_gate_check.sh / observe exit 3, then at most one post_gate_orchestrator.sh with GATE_EPOCH=1798581600 STATE_SHA256=9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba).
