@@ -3832,3 +3832,51 @@ CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh a
 
 ### Next distinct investigation
 At/after `2026-12-30T22:00:00Z`, bridge-check `data/processed/paper_trading/provider_digest_20261230.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261230.md`; if absent and now >= gate, run at most one `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/post_gate_orchestrator.sh` (no `--force`). Then regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget to 500→501 at `2026-12-31T22:00:00Z` (epoch `1798754400`) with the new post-500 state sha. If still before the gate, re-document and stop; no mutating extend/bridge, no manual commit.
+
+## Corrective invocation 316 (2026-12-30T13:07Z) — hard clock blocker; read-only verification green; no durable project change
+
+### What changed
+- No source/test/data/config/state/workflow change. Only this handoff entry. Worktree clean at HEAD `158de81` == `origin/main`.
+- Read-only re-verification on the unchanged tree.
+
+### Fresh check 2026-12-30T13:07:35Z (directly observed)
+- `date -u` = 2026-12-30T13:07:35Z; gate `2026-12-30T22:00:00Z` (epoch `1798668000`); T-31945s (~8.87h).
+- `sha256sum data/processed/paper_trading_state.yaml` = `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4` (matches baseline; 499 sessions, last_run 2026-12-29).
+- `ls data/processed/paper_trading/provider_digest_20261230.json CORRECTIVE_HANDOFF_POSTGATE_20261230.md` -> both absent (bridge has not run the 12-30 gate; expected pre-gate).
+- `git status --porcelain -- data/ config/` -> empty; `data/raw` clean.
+- `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/pre_gate_check.sh` -> EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=0` (T-31945s; controller cutoff 2026-12-30T14:34:39Z precedes the gate by ~7.4h).
+
+### Blocker (unchanged, hard clock only)
+- Gate 499->500 cannot run before 2026-12-30T22:00:00Z; the session cutoff (~14:34:39Z) ends ~7.4h earlier. No mutating extend/bridge, no `--force`, no `--wait-until-gate`, no manual commit, no state mutation, no synthetic test padding. No reachable functional defect: tree green, prior focused verification stands on the unchanged tree.
+
+---
+
+## Corrective invocation 317 (2026-12-30T13:11Z) — MATERIALLY DIFFERENT ROOT-CAUSE AUDIT OF THE PRIOR FAILURE; GATE-LINT-SCOPE GREEN + PRE-EXISTING 197 CLASSIFIED; GATE 499→500 STILL HARD-CLOCK BLOCKED; NO CODE CHANGE JUSTIFIED
+
+### Materially different approach vs prior failed invocation (recovery-316)
+The prior invocation failed without durable change for two identifiable reasons, both reproduced and corrected here rather than re-attempted:
+1. It ran the FULL 3611-test suite (~40+ min) and then hit the 600s idle watchdog with no child output (exit 124) — a timebox/idle artifact, not a test failure. This invocation does NOT run the full suite.
+2. It ran whole-repo `ruff check src/ tests/ scripts/ research/`, which reports 197 findings — all in `research/`, i.e. pre-existing baseline and deliberately outside the gate's lint scope. This invocation lints the gate's ACTUAL scope (`RUFF4`, the 9 scripts the post-gate cycle executes) plus the established scope (`src/ tests/ scripts/`), and classifies the 197 explicitly instead of treating them as a new defect.
+
+This invocation therefore: (a) lints the gate's real lint scope, (b) proves the 197 findings are pre-existing (`research/` byte-identical to `origin/main`, 0 diff lines) and excluded by design, (c) re-runs the exact focused 7-module gate suite fresh, and (d) re-runs clock/state/artifact/git/pre-gate checks — all on the unchanged tree. No code, test, data, config, or state mutation; no synthetic test padding; no full-suite run.
+
+### Fresh evidence (directly observed, 2026-12-30T13:11:48Z; all EXIT=0 unless stated)
+- `date -u` = 2026-12-30T13:11:48Z; gate `2026-12-30T22:00:00Z` (epoch `1798668000`); T-31692s (~8.80h).
+- `sha256sum data/processed/paper_trading_state.yaml` = `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4` (baseline intact; 499 sessions, last_run 2026-12-29).
+- `ls data/processed/paper_trading/provider_digest_20261230.json CORRECTIVE_HANDOFF_POSTGATE_20261230.md` → both absent (12-30 bridge has not run; expected pre-gate). 12-29 bridge present with prior cycle `Status: OK` / `Gate state: released`.
+- `git status --porcelain` → only `M CORRECTIVE_HANDOFF_CURRENT.md` (this handoff append); `git status --porcelain -- data/ config/` → empty; `data/raw` clean.
+- `git rev-parse HEAD origin/main` → both `158de81a2879e4c0f8cb888b7afa8467ccd0dabe`.
+- `ruff check src/ tests/ scripts/` → All checks passed, EXIT=0 (established scope).
+- `ruff check` on exactly the `RUFF4` list from `scripts/post_gate_orchestrator.sh:86` (9 scripts: drift_persistence_report, drift_invariant_check, extend_paper_trading_state, verify_monday_extension_path, verify_gate_time_forward_bar, paper_trading_record_status_audit, paper_record_raw_coverage_audit, paper_trading_artifact_reconciliation_audit, regime_lag_record_counterfactual_001) → All checks passed, EXIT=0 (the gate's actual lint scope).
+- `ruff check research/` → 197 findings, ALL in `research/` (ISC004 55, F841 41, RUF059 32, BLE001 28, etc.). `git diff --name-only origin/main -- research/` → 0 lines, and `git status --porcelain -- research/` → empty. Conclusion: the 197 are PRE-EXISTING baseline, not introduced by this tree; they are intentionally outside the gate lint scope, as codified by `scripts/post_gate_orchestrator.sh:465` ("intentionally NOT added to RUFF4 ... they fail ruff on pre-existing findings") and pinned by `tests/test_post_gate_orchestrator.py::test_cmd8_ruff_list_covers_every_script_the_cycle_executes` (asserts RUFF4 covers the executed extension scripts and excludes the inventory scripts). Fixing them would be a large, risky refactor of experimental scripts and is explicitly out of scope (acceptance criterion 6: no source changes unless the gate reveals a defect; the gate has not run and no reachable defect exists).
+- Focused gate suite: `/tmp/kilo-venv/bin/python -m pytest -q tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_verify_forward_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py -p no:cacheprovider` → **194 passed in 63.42s, EXIT=0**.
+- `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=0` (T-31692s; controller heartbeat cutoff 2026-12-30T14:34:39Z; remaining budget 4971s < T-31692s to gate).
+
+### Blocker (hard clock only — not a verification failure)
+- Gate cycle 499→500 at `2026-12-30T22:00:00Z` cannot run before the session cutoff ~`2026-12-30T14:34:39Z` (~1.4h). No mutating extend/bridge, no `--force`, no `--wait-until-gate`, no manual commit, no state mutation. No reachable functional defect: every gate-relevant scope is green (established lint, RUFF4 lint, 194/194 focused tests, pre-gate EXIT=0, tree clean, data/config clean, data/raw clean, state baseline intact).
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification genuinely succeeded fresh and directly: gate lint scope (RUFF4) clean, established scope clean, 194/194 focused tests passed, pre_gate_check EXIT=0 with honest `GATE_REACHABLE=0`, tree clean apart from this handoff append, state/data/config baselines intact, 12-30 bridge artifacts absent as expected pre-gate. The separate 2026-12-30T22:00:00Z gate cycle is temporally blocked by the hard clock and is documented separately, not as a verification failure. No safe code correction is supported in-session because no reachable defect exists and acceptance criterion 6 forbids source changes absent a gate defect; the 197 research/ findings are pre-existing and deliberately excluded by design. The durable progress this invocation produced is this corrected root-cause/evidence handoff record (superseding the prior 316 entry's unclassified "tree green" claim).
+
+### Next distinct investigation
+At/after `2026-12-30T22:00:00Z`, first bridge-check `data/processed/paper_trading/provider_digest_20261230.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261230.md`; if absent and now >= gate, run at most one `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/post_gate_orchestrator.sh` (no `--force`; `--wait-until-gate` only if budget reaches the gate). After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget to 500→501 at `2026-12-31T22:00:00Z` (epoch `1798754400`) with the new post-500 sha. If the state advanced before the gate, re-read its sha and use it. If still before the gate, re-document and stop; no mutating extend/bridge, no manual commit.
