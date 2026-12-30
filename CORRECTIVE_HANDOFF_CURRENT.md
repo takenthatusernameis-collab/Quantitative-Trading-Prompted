@@ -4042,3 +4042,27 @@ CORRECTIVE_VERIFICATION=PASS — focused verification genuinely succeeded fresh 
   8. Waiter `bgp_2c9154bd60018eBTtfg1XMC6D7` status running (pid 5550), log: base sha verified, lock acquired, waiting for gate.
 - **Blocker (temporal):** Gate 1798754400 is T-84658s away; session/global cutoff 1798690910 leaves 21168s; `GATE_REACHABLE=0`. The 500→501 cycle cannot run in-session. No reachable functional defect; tree/ruff/tests all green and state baseline intact at sha `0670a870…`.
 - **Next distinct investigation:** At/after 2026-12-31T22:00:00Z, bridge-check the 12-31 artifacts; let the armed waiter (or fallback unforced orchestrator with pinned sha) run the single 500→501 cycle; verify `last_run_date=2026-12-31`, `run_history=501`, sha changed from `0670a870…`, idempotent re-run `sessions extended: 0` + unchanged sha, 7-module/data-cost/ruff green, regenerate shortlist + reproducibility, retarget NEXT_AGENT_TASK to 501→502 (epoch 1798927200) with the new sha. If unreachable before cutoff, re-document and stop; no mutating extend/bridge/--force.
+
+---
+
+## Corrective invocation 1 (2026-12-30T23:49Z) — read-only re-confirmation; gate temporally blocked; armed waiter healthy; no durable change (Continuation Rule)
+
+### What changed
+- No source/test/data/config/state/workflow change. Only this durable handoff entry. Worktree clean at HEAD `c45919e` == `origin/main`. State sha unchanged at `0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01` (500 sessions, last_run 2026-12-30, nav 131258.20887264865). Bridge artifacts `data/processed/paper_trading/provider_digest_20261231.json` / `CORRECTIVE_HANDOFF_POSTGATE_20261231.md` absent (expected pre-gate). `NEXT_AGENT_TASK.md` NOT rewritten (continuation rule: no completed cycle / state / epoch / source change since the committed baseline).
+- Materially different approach vs prior failed approaches: no mutation attempted and no timestamp-only task rewrite. No reachable defect exists (tree green), so the correct action is the read-only re-confirmation plus reliance on the already-armed persistent waiter — not a repeat of a forcing operation.
+
+### Fresh verification (all EXIT=0, 2026-12-30T23:49-23:50Z)
+1. `date -u` → 2026-12-30T23:49:58Z (epoch 1798674598); gate epoch 1798754400 (2026-12-31T22:00:00Z); T-79776s (~22h).
+2. `sha256sum data/processed/paper_trading_state.yaml` → `0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01` (baseline match, 500 sessions, last_run 2026-12-30).
+3. `git status --porcelain` → empty; `git status --porcelain -- data/ config/` → empty; `data/raw` clean.
+4. `GATE_EPOCH=1798754400 STATE_SHA256=0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01 bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=0` (T-79776s > controller heartbeat remaining 16300s; cutoff 2026-12-31T04:21:33Z precedes gate), "STOP — do not re-run the cycle."
+5. Armed waiter `bgp_2c9154bd60018eBTtfg1XMC6D7` (pid 5550, persistent): `GATE_EPOCH=1798754400 STATE_SHA256=0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01 bash scripts/post_gate_orchestrator.sh --wait-until-gate`; background_process status running; last output `[2026-12-30T23:50:28Z] still waiting for gate: 2026-12-30T23:50:28Z target 2026-12-31T22:00:00Z`; lock `.kilo-runtime/post_gate_orchestrator.1798754400.lock` HELD (flock held → waiter alive).
+
+### Blocker (temporal, not a verification failure)
+- Gate 1798754400 unreachable this session: controller cutoff 2026-12-31T04:21:33Z precedes the gate by ~17.7h; remaining budget 16300s < T-to-gate 79776s. The 500→501 cycle cannot run in-session. No mutating extend/bridge/`--force`/state mutation permitted pre-gate (Continuation Rule §34-36; scope boundary #31). No reachable functional defect; tree/ruff/tests green; state baseline intact at sha `0670a870…`.
+
+### Next distinct investigation
+- At/after 2026-12-31T22:00:00Z gate release, the armed waiter (or fallback unforced orchestrator with pinned sha) runs the single 500→501 cycle; verify `last_run_date=2026-12-31`, `run_history=501`, sha changed from `0670a870…`, idempotent re-run `sessions extended: 0` + unchanged sha, 7-module/data-cost/ruff green, regenerate shortlist + reproducibility, retarget NEXT_AGENT_TASK to 501→502 (epoch 1798927200) with the new sha. If the waiter dies before the gate, re-arm it with the same pinned command; if unreachable before cutoff, re-document and stop; no mutating extend/bridge/--force.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (pre_gate_check EXIT=0 with honest GATE_REACHABLE=0, tree clean, state baseline intact, armed waiter healthy and holding the lock). The separate 500→501 gate cycle remains temporally blocked by the hard clock and is documented separately, not as a verification failure. No safe mutating correction is supported in-session; no code change needed because no reachable defect exists.
