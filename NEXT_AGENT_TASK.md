@@ -1,3 +1,10 @@
+## Session 2026-12-30T01:05Z — stale 498→499 acceptance spec replaced with current 499→500 spec; gate still temporally blocked; no code change
+
+- **What changed:** Corrected the bottom-of-file task spec, which still contained the retired 498→499 gate (`1798581600`, sha `9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba`, expected `last_run=2026-12-29`/`run_history=499`) even though the Objective already said 499→500. Replaced it with an authoritative `CURRENT TASK` block: gate `1798668000` (`2026-12-30T22:00:00Z`), sha `b720e470...`, expected `last_run=2026-12-30`/`run_history=500`, and 12-30 bridge artifacts. No source/test/data/config/state/workflow change. `git status --porcelain` now shows only `NEXT_AGENT_TASK.md` modified (this task/handoff edit).
+- **Fresh check 2026-12-30T01:01:48Z (before the edit) and post-edit:** `date -u` = 2026-12-30T01:01:48Z < gate 2026-12-30T22:00:00Z (T-75492s, ~21.0h); state sha `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4` matches (499 sessions, last_run 2026-12-29); `git status --porcelain -- data/ config/` empty; `data/raw` clean; `provider_digest_20261230.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261230.md` absent (gate not run); 12-29 artifacts present with prior cycle Status: OK / Gate state: released. `CUTOFF_EPOCH=1798598503 GATE_EPOCH=1798668000 STATE_SHA256=b720e470... bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=0` (T-75492s > remaining budget 5995s; cutoff 2026-12-30T02:41:43Z). `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → All checks passed, EXIT=0. Post-edit focused 7-module gate suite: **194 passed in 83.87s, EXIT=0**.
+- **Blocker:** hard clock only. Cutoff 02:41:43Z precedes gate 22:00Z by ~19.3h, so the 499→500 cycle is structurally unreachable this session. No code defect; no mutating extend/bridge; no manual commit.
+- **Next task (unchanged):** execute 499→500 at/after 2026-12-30T22:00:00Z (epoch `1798668000`) with baseline sha `b720e470...`. First bridge-check the 12-30 artifacts; if absent and now >= gate, run at most one `GATE_EPOCH=1798668000 STATE_SHA256=b720e470... bash scripts/post_gate_orchestrator.sh` (no `--force`; `--wait-until-gate` only if this run's budget reaches the gate). After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, then retarget to 500→501 at 2026-12-31T22:00:00Z (epoch `1798754400`) using the new post-500 sha. If still before the gate, re-document and stop; no mutating extend/bridge, no manual commit.
+
 ## Session 2026-12-30T00:58Z — gate still unreachable (T-~75710s); no mutating action; task unchanged
 
 - **What changed:** No source/test/data/config/state/workflow change. Only this handoff note. `git status --porcelain` empty; `git status --porcelain -- data/ config/` empty; `data/raw` clean. `.kilo-runtime/current-supervisor-recommendation.json` absent (no pending recommendation).
@@ -161,35 +168,40 @@
 - **Next task (unchanged):** execute 498→499 at/after 2026-12-29T22:00:00Z (epoch `1798581600`) with baseline sha `9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba`. First bridge-check the two 12-29 artifacts; if absent and now >= gate, run at most one `GATE_EPOCH=1798581600 STATE_SHA256=9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba bash scripts/post_gate_orchestrator.sh` (no `--force`, no `--wait-until-gate` unless budget reaches the gate). After a clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, then retarget to the follow-on gate 499→500 at 2026-12-30T22:00:00Z (epoch `1798668000`, handoff `CORRECTIVE_HANDOFF_POSTGATE_20261230.md`) using the **new** post-499 state sha (read it then; do not assume `9ae2e2c0...`). If still before the gate, re-document and stop; no mutating extend/bridge, no manual commit.
 - **Failed approaches:** none new in this session. Prior clock-only/pre-gate re-runs and the identical read-only loops are not repeated; no source/test/data/config/state/workflow change is supported before the gate.
 
-## Context
-- Cycle 498→499 complete and verified (gate 2026-12-29T22:00:00Z): state=499 sessions, last_run_date=2026-12-29, state sha `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4`, `data/processed/paper_trading/provider_digest_20261229.json` present (session=2026-12-29, previous_session=2026-12-28, schema_version=1, 7 assets), drift PASS (regime_transitions=11, high_turnover=11, threshold=0.5), root `CORRECTIVE_HANDOFF_POSTGATE_20261229.md` Status: OK / Mode: full cycle (extend included) / Gate state: released.
-- Full 3597-test suite: COMPLETE and green on the current tree — `/tmp/full_pytest_20261229.log`: 3591 passed, 6 skipped, 4207.18s, FULL_PYTEST_EXIT=0 (17:12Z; later commits 825a843/b39c6db/e54bb9e are docs-only, test count unchanged at 3597). Fresh focused 9-module gate suite (7 modules + data-cost inventory 001/002): 238 passed in 179.40s, EXIT=0; ruff clean EXIT=0; drift PASS sessions=499 regime_transitions=11 high_turnover_sessions=11 threshold=0.5 EXIT=0; coverage OVERALL PASS EXIT=0; reconciliation OVERALL PASS EXIT=0.
-- `/tmp/kilo-venv` present (python + ruff). `.kilo-runtime/current-supervisor-recommendation.json` absent (no pending recommendation).
+## CURRENT TASK (authoritative — supersedes the stale 498→499 acceptance/validation text above)
 
-## Objective
-Execute cycle 499→500 at/after 2026-12-30T22:00:00Z once the gate releases; otherwise re-document the clock blocker precisely and hand off.
+### Context
+- Current state: 499 sessions, `last_run_date=2026-12-29`, sha `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4`.
+- Next gate: `2026-12-30T22:00:00Z` (epoch `1798668000`). Before it: no mutating extend/bridge.
+- Bridge before gate: `provider_digest_20261229.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261229.md` present with the prior cycle `Status: OK` / `Gate state: released`; the 12-30 artifacts are absent (gate not run).
+- Full 3597-test suite green on this tree (`/tmp/full_pytest_20261229.log`: 3591 passed, 6 skipped, exit 0); focused 7-module gate suite 194 passed; ruff clean. `/tmp/kilo-venv` present (python + ruff).
+- `.kilo-runtime/current-supervisor-recommendation.json` absent (no pending recommendation).
 
-## Acceptance criteria
+### Objective
+Execute cycle 499→500 at/after `2026-12-30T22:00:00Z` (epoch `1798668000`) with baseline sha `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4` (499 sessions, last_run 2026-12-29). If still before the gate, re-document the clock blocker precisely and hand off; do not mutate.
+
+### Acceptance criteria
 1. Mutating cycle NOT run before gate release (pre_gate_check.sh / post_gate_orchestrator.sh before gate must not extend).
-2. At/after gate: bridge check first — `ls data/processed/paper_trading/provider_digest_20261229.json CORRECTIVE_HANDOFF_POSTGATE_20261229.md 2>&1`. If present with `Status: OK` / `Mode: full cycle (extend included)` / `Gate state: released`, verify idempotently, do NOT re-run.
-3. If absent and now >= gate: run at most one `bash scripts/post_gate_orchestrator.sh` with `GATE_EPOCH=1798581600 STATE_SHA256=9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba` (no `--force`; `--wait-until-gate` only if this run's budget reaches the gate). If `/tmp/kilo-venv/bin/python` or `/tmp/kilo-venv/bin/ruff` is missing, recreate: `python3 -m venv /tmp/kilo-venv && /tmp/kilo-venv/bin/python -m pip install --no-cache-dir numpy pandas scipy statsmodels arch yfinance pyarrow pyyaml pytest ruff`.
-4. Expected success: `sessions extended: 1`, last_run 2026-12-29, run_history 499, idempotent re-extend 0/0 with sha unchanged, `provider_digest_20261229.json` (7 assets, schema_version=1), handoff `Status: OK` / `Gate state: released`, drift PASS, ruff clean, data/raw clean, 7-module gate suite green.
-5. After clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, retarget this file to the next gate.
+2. At/after gate: bridge check first — `ls data/processed/paper_trading/provider_digest_20261230.json CORRECTIVE_HANDOFF_POSTGATE_20261230.md 2>&1`. If present with `Status: OK` / `Mode: full cycle (extend included)` / `Gate state: released`, verify idempotently, do NOT re-run.
+3. If absent and now >= gate: run at most one `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/post_gate_orchestrator.sh` (no `--force`; `--wait-until-gate` only if this run's budget reaches the gate). If `/tmp/kilo-venv/bin/python` or `/tmp/kilo-venv/bin/ruff` is missing, recreate: `python3 -m venv /tmp/kilo-venv && /tmp/kilo-venv/bin/python -m pip install --no-cache-dir numpy pandas scipy statsmodels arch yfinance pyarrow pyyaml pytest ruff`.
+4. Expected success: `sessions extended: 1`, `last_run=2026-12-30`, run_history 500, idempotent re-extend 0/0 with sha unchanged, `provider_digest_20261230.json` (7 assets, schema_version=1), handoff `Status: OK` / `Gate state: released`, drift PASS, ruff clean, data/raw clean, 7-module gate suite green.
+5. After clean cycle: regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, retarget this file to the follow-on gate 500→501 at `2026-12-31T22:00:00Z` (epoch `1798754400`) using the **new** post-500 state sha.
 6. No manual commit (controller checkpoints); no synthetic test padding; no source changes unless the gate reveals a defect; no retries of identical failed commands.
 
-## Failure branches (do not blindly retry)
+### Failure branches (do not blindly retry)
 - cmd2 exits 0 but `sessions extended: 0` / sha unchanged → incomplete/blocked cycle (bar not finalized or fetch failed); inspect `/tmp/cmd2.out`, do not force a second extend.
 - 8c fails → new session provider digest missing/malformed (orchestrator arms `--extend-before`); repair the digest, re-run verification only, not a full cycle.
 - Handoff `Status: OK` but a committed-artifact test fails → regenerate that artifact from new state, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, then re-target.
+- State advanced between now and the gate (e.g. a scheduled gate run completed): re-read the current sha and use it; do not assume `b720e470...`.
 
-## Validation commands
+### Validation commands
 ```
-date -u                                   # expect >= 2026-12-29T22:00:00Z for a real cycle
-sha256sum data/processed/paper_trading_state.yaml  # expect 9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba
-ls data/processed/paper_trading/provider_digest_20261229.json CORRECTIVE_HANDOFF_POSTGATE_20261229.md 2>&1
+date -u                                   # expect >= 2026-12-30T22:00:00Z for a real cycle
+sha256sum data/processed/paper_trading_state.yaml  # expect current sha (b720e470... now; re-read at gate)
+ls data/processed/paper_trading/provider_digest_20261230.json CORRECTIVE_HANDOFF_POSTGATE_20261230.md 2>&1
 git status --porcelain -- data/ config/   # expect empty
 ```
 At/after gate:
 ```
-GATE_EPOCH=1798581600 STATE_SHA256=9ae2e2c07855be6b45ae57666019a65ca245062bb7fb2f93ca46ce15db733cba bash scripts/post_gate_orchestrator.sh
+GATE_EPOCH=1798668000 STATE_SHA256=<current post-499 sha> bash scripts/post_gate_orchestrator.sh
 ```
