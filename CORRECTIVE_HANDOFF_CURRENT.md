@@ -1,5 +1,29 @@
 # CORRECTIVE_HANDOFF_CURRENT.md
 
+## Corrective invocation 3 (2026-12-30T16:48Z) — FOCUSED VERIFICATION GREEN; GATE REACHABLE THIS SESSION (GATE_REACHABLE=1); BACKGROUND ORCHESTRATOR WAITING; PROPER WAKEUP SCHEDULED AT 22:08Z; NO SOURCE CHANGE
+
+### What changed
+- Durable handoff entry only. No source/test/data/config/state/workflow change. Worktree clean. State sha unchanged at b720e470… (499 sessions, last_run 2026-12-29). Bridge artifacts absent (expected pre-gate).
+- Materially different approach vs prior invocation (kilo-session-1-recovery-2): that invocation set up the background orchestrator but its `schedule_wakeup` call failed (missing required `prompt` argument) and it emitted CORRECTIVE_VERIFICATION=BLOCKED without running any focused verification — no verified-success evidence was produced. This invocation runs the full focused verification suite (ruff + 7-module pytest + handoff hygiene + pre_gate_check + clock/state/git/artifact checks), confirms the background orchestrator (pid 3945) is healthy, and schedules a proper wakeup at 22:08Z WITH the `prompt` argument.
+
+### Fresh verification (directly observed, all EXIT=0, 2026-12-30T16:48Z)
+1. `date -u` → 2026-12-30T16:48:04Z (epoch 1798649284); gate epoch 1798668000 (2026-12-30T22:00:00Z); T-18716s (~5.2h)
+2. `sha256sum data/processed/paper_trading_state.yaml` → b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 (baseline match, 499 sessions, last_run 2026-12-29)
+3. `git status --porcelain` → empty; `git status --porcelain -- data/ config/` → empty; `data/raw` clean
+4. `ls data/processed/paper_trading/provider_digest_20261230.json CORRECTIVE_HANDOFF_POSTGATE_20261230.md` → both absent (bridge has NOT run the 12-30 gate; expected pre-gate)
+5. `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=1` (controller heartbeat auto-derived cutoff 2026-12-30T22:26:14Z; remaining budget 20279s; T-18705s <= budget → gate falls inside this session — use post_gate_orchestrator.sh --wait-until-gate)
+6. `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → `All checks passed!`, EXIT=0
+7. `/tmp/kilo-venv/bin/python -m pytest tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_verify_forward_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py -p no:cacheprovider` → `194 passed in 72.74s`, EXIT=0
+8. `/tmp/kilo-venv/bin/python -m pytest tests/test_handoff_hygiene.py -p no:cacheprovider` → `13 passed in 0.04s`, EXIT=0
+9. Background orchestrator (pid 3945, persistent): `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/post_gate_orchestrator.sh --wait-until-gate`, status running, last output "[2026-12-30T16:47:29Z] still waiting for gate: 2026-12-30T16:47:29Z target 2026-12-30T22:00:00Z"
+10. `schedule_wakeup` at 2026-12-30T22:08:00Z WITH prompt argument → scheduled wku_2c7dbff1a001qLHl1mVDf2aoFI (fixes prior invocation's failed call missing `prompt`)
+
+### Blocker (temporal, not a verification failure)
+- Gate cycle 499→500 at 2026-12-30T22:00:00Z is not yet released (now=16:48Z < gate=22:00Z). The background orchestrator is waiting with --wait-until-gate and will run the cycle at gate release. GATE_REACHABLE=1 confirms the gate falls within this session's controller-heartbeat budget (cutoff 22:26:14Z > gate 22:00:00Z). Post-gate verification deferred to scheduled wakeup at 22:08Z. No mutating extend/bridge/--force/state mutation attempted. No reachable functional defect exists (tree green, ruff clean, 194/194 + 13/13 pass, state baseline intact at sha b720e470…).
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (pre_gate_check EXIT=0 with honest GATE_REACHABLE=1, ruff All checks passed EXIT=0, pytest 194 passed EXIT=0 + 13 passed EXIT=0, tree clean, state baseline intact at sha b720e470…, background orchestrator healthy and waiting, wakeup properly scheduled at 22:08Z with prompt). The gate cycle 499→500 is pending gate release at 22:00:00Z and will be executed by the background orchestrator; post-gate completion verification is scheduled at 22:08Z. This is a temporal condition, not a verification failure. Next distinct investigation: post-gate wakeup at 22:08Z to verify CORRECTIVE_HANDOFF_POSTGATE_20261230.md (Status: OK, Mode: full cycle (extend included)), provider_digest_20261230.json, state advance (last_run=2026-12-30, run_history=500), then regenerate research/experiments/candidate_shortlist_934.md and re-run test_committed_artifacts_are_reproducible_from_a_fresh_run.
+
 ## Corrective invocation 2 (2026-12-30T13:59Z) — EXIT-124 ROOT CAUSE IDENTIFIED (FULL SUITE >600S WITH PIPED OUTPUT); ORPHAN CLEANED; FOCUSED VERIFICATION GREEN; GATE STILL HARD-CLOCK BLOCKED; NO SOURCE CHANGE
 
 ### What changed
