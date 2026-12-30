@@ -18,6 +18,7 @@ The tests pin that arrangement:
 
 from __future__ import annotations
 
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
@@ -114,3 +115,73 @@ def test_the_verdict_is_unchanged_by_the_erratum(payload):
     assert "no_post_2010_excess" not in payload["fired"]
     assert "gross_capture_below_cost_hurdle" not in payload["fired"]
     assert "expense_ratio_band" not in payload["fired"]
+
+
+def test_sha256_file_empty(tmp_path):
+    p = tmp_path / "empty.bin"
+    p.write_bytes(b"")
+    assert err.sha256_file(p) == hashlib.sha256(b"").hexdigest()
+
+
+def test_sha256_file_known_content(tmp_path):
+    p = tmp_path / "known.bin"
+    content = b"commoditytrend erratum 001 test vector"
+    p.write_bytes(content)
+    assert err.sha256_file(p) == hashlib.sha256(content).hexdigest()
+
+
+def test_sha256_file_multichunk(tmp_path):
+    p = tmp_path / "big.bin"
+    chunk = b"x" * (1 << 20)
+    data = chunk + chunk + b"tail"
+    p.write_bytes(data)
+    assert err.sha256_file(p) == hashlib.sha256(data).hexdigest()
+
+
+def test_sha256_file_directory_fail_closed(tmp_path):
+    d = tmp_path / "adir"
+    d.mkdir()
+    with pytest.raises(IsADirectoryError):
+        err.sha256_file(d)
+
+
+def test_load_close_returns_expected_frame():
+    close = err.load_close()
+    assert list(close.columns) == ["DBC", "BNO", "UNG", "GLD"]
+    assert len(close) > 0
+    assert close.index.tz is not None
+
+
+def test_oos_mask_has_true_values():
+    close = err.load_close()
+    mask, splits = err.oos_mask(close)
+    assert mask.shape == (len(close),)
+    assert bool(mask.any()), "OOS mask should cover at least some sessions"
+    assert len(splits) > 0
+
+
+def test_main_runs_and_emits_sections(capsys):
+    rc = err.main(None)
+    assert rc == 0
+    captured = capsys.readouterr()
+    for section in (
+        "OVERALL:",
+        "VERDICT|",
+        "FROZEN_CONDITIONS_FIRED_CORRECTED|",
+        "DATA_GATE|",
+        "WF|",
+        "EXCESS_OOS|",
+        "CAPTURE_OOS|",
+        "TURNOVER_OOS|",
+        "PER_ASSET_OOS|",
+        "BAND|",
+        "FROZEN_ARTIFACTS_UNCHANGED|",
+    ):
+        assert section in captured.out, section
+
+
+def test_frozen_artifacts_unchanged_missing_file(monkeypatch):
+    monkeypatch.setattr(err, "FROZEN_ARTIFACTS", ["research/does_not_exist.md"])
+    unchanged, problems = err.frozen_artifacts_unchanged()
+    assert unchanged is False
+    assert any("missing" in p for p in problems)
