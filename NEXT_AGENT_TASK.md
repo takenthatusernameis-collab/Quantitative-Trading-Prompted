@@ -1,3 +1,9 @@
+## Session continuation 2026-12-30T03:02Z — gate still unreachable (T-~68280s); no mutating action; task unchanged
+
+- **Fresh check 2026-12-30T03:02:00Z:** `date -u` = 2026-12-30T03:02:00Z < gate 2026-12-30T22:00:00Z (T-~68280s, ~18.97h); state sha `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4` matches (499 sessions, last_run 2026-12-29); bridge artifacts `provider_digest_20261230.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261230.md` absent (gate not yet run); `git status --porcelain -- data/ config/` empty; `data/raw` clean.
+- **Blocker:** hard clock only. No code defect. Mutating cycle cannot run before 2026-12-30T22:00:00Z.
+- **Next task (unchanged):** execute 499→500 at/after 2026-12-30T22:00:00Z (epoch `1798668000`) with baseline sha `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4`. First bridge-check `data/processed/paper_trading/provider_digest_20261230.json` and root `CORRECTIVE_HANDOFF_POSTGATE_20261230.md`; if absent and now >= gate, run at most one `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/post_gate_orchestrator.sh` (no `--force`; `--wait-until-gate` only if this run's budget reaches the gate). If still before the gate, re-document and stop; no mutating extend/bridge, no manual commit.
+
 ## Continuation rule (all pre-gate sessions)
 - If the gate is not released AND `data/processed/paper_trading_state.yaml`'s sha, the gate epoch, and the source/test/data/config tree are unchanged from the committed baseline, do NOT rewrite this file and do NOT create bridge artifacts. Re-run `scripts/pre_gate_check.sh` (read-only) or rely on the latest recorded verdict, then stop.
 - Update this file only when one of these changes: the state sha, the gate epoch, a source/test/data/config edit, or a completed cycle. Timestamp-only edits produce commits with no project progress and are prohibited.
