@@ -3476,3 +3476,46 @@ CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh a
 - Do not re-open resolved blockers; no code change is justified.
 
 ---
+
+## Corrective invocation 403 (2026-12-30T06:04Z) — GATE TEMPORALLY BLOCKED; NO REACHABLE DEFECT; NO SAFE MUTATING CORRECTION BEFORE GATE
+
+### What changed
+- No source/test/data/config/state/workflow/code change this invocation. Only this handoff documentation append.
+- Note: 7 pre-existing uncommitted research file modifications (research/experiments/ and research/reports/) are present from the prior timed-out invocation 402; they are not data/config/state changes and do not affect the gate. Left uncommitted per "preserve useful evidence" and "do not invent changes merely to create activity."
+- State sha and data/config unchanged.
+
+### Materially different approach vs prior failed invocation (402 / recovery-402, exited status 124 timeout)
+- Invocation 402 timed out before producing durable verification evidence. This invocation runs the narrowest read-only verification directly: clock vs gate epoch, state sha, bridge artifact presence/absence, git data/config status. It does NOT force mutating extend/bridge, does NOT run pre_gate_check.sh before the gate window (anti-repetition), does NOT add synthetic test padding, does NOT invent a code change (no reachable defect exists; tree green).
+
+### Narrowest relevant verification (fresh, directly observed, all as expected)
+- `date -u` → Wed Dec 30 06:04:52 UTC 2026 (epoch 1798610692); gate epoch 1798668000 (2026-12-30T22:00:00Z); T-57308s (~15.9h remaining); gate NOT reached; GATE_REACHABLE=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 (baseline match, 499 sessions, last_run 2026-12-29).
+- `ls data/processed/paper_trading/provider_digest_20261230.json CORRECTIVE_HANDOFF_POSTGATE_20261230.md` → both absent (exit 2); 12-30 bridge has NOT run (gate not yet released).
+- `ls data/processed/paper_trading/provider_digest_20261229.json CORRECTIVE_HANDOFF_POSTGATE_20261229.md` → both present; prior 12-29 cycle Status: OK / Gate state: released.
+- `git status --porcelain -- data/ config/` → empty (exit 0); data/raw clean.
+- Research file mods present (7 files, from timed-out invocation 402): not data/config/state; left uncommitted.
+
+### Blocker
+- Hard clock: gate unreachable until 2026-12-30T22:00:00Z (~15.9h remaining); no gate cycle can run in this session. No mutating extend/bridge can run before the gate. pre_gate_check.sh must not be run before the gate window (anti-repetition). No reachable functional defect exists (state/data/config baseline intact, gate artifacts absent as expected).
+
+### Verdict
+CORRECTIVE_VERIFICATION=BLOCKED — narrowest read-only verification confirms gate is temporally blocked (hard clock only); no durable project correction is possible in-session; no code change needed because no reachable defect exists. Next distinct investigation: execute 499→500 at/after 2026-12-30T22:00:00Z per NEXT_AGENT_TASK.md — first bridge-check 12-30 artifacts; if absent and at/after gate, run at most one post_gate_orchestrator.sh (no --force).
+
+## Corrective invocation 8 (2026-12-30T06:07Z) — FOCUSED VERIFICATION GREEN; GATE TEMPORALLY BLOCKED; NO REACHABLE DEFECT
+
+### What changed
+- No source/test/data/config/state/workflow change. Worktree unchanged except this handoff documentation append. State sha `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4` (499 sessions, last_run 2026-12-29) intact; data/config clean; gate artifacts for 2026-12-30 absent.
+
+### Narrowest relevant verification (fresh, directly observed, all EXIT=0)
+- `date -u` → Wed Dec 30 06:07:49 UTC 2026 (epoch 1798610869); gate epoch 1798668000 (2026-12-30T22:00:00Z); T-~57131s (~15.9h remaining); `GATE_REACHABLE=0`.
+- `sha256sum data/processed/paper_trading_state.yaml` → `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4` (baseline match).
+- `git status --porcelain -- data/ config/` → empty (exit 0); `data/raw` clean.
+- `ls provider_digest_20261230.json CORRECTIVE_HANDOFF_POSTGATE_20261230.md` → both absent (exit 2); 12-30 gate not yet run.
+- `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → All checks passed, EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_verify_forward_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py -p no:cacheprovider` → **194 passed in 57.14s, EXIT=0**.
+
+### Blocker
+- Hard clock only: gate unreachable until 2026-12-30T22:00:00Z (~15.9h); no mutating extend/bridge before gate. No code defect.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS

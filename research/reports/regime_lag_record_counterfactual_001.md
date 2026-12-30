@@ -1,6 +1,6 @@
 # Paper record under point-in-time regime exposure (record-level counterfactual)
 
-*Generated: 2026-12-29T01:23:36Z*
+*Generated: 2026-12-30T05:48:05Z*
 *Candidate: `tsmomentum_spytrend_001` (incumbent). Nothing is promoted, re-fit or re-ranked.*
 *Reproduction: `/tmp/kilo-venv/bin/python research/regime_lag_record_counterfactual_001.py`*
 
@@ -21,8 +21,8 @@ committed opt-in switch `lag_regime_exposure=True`.
 
 | Quantity | Value |
 | --- | --- |
-| Record sessions | 498 |
-| Record sessions the current cache cannot produce | 32 (2026-11-11 .. 2026-12-28) |
+| Record sessions | 499 |
+| Record sessions the current cache cannot produce | 33 (2026-11-11 .. 2026-12-29) |
 | Common sessions | 466 |
 | Reproducible trailing window | 2025-03-27 .. 2026-11-10 (409 sessions) |
 | Excluded earlier sessions (cache revision) | 57 (2025-01-02 .. 2025-03-26) |
@@ -52,8 +52,8 @@ Sessions whose applied exposure differs between the two paths:
 ## 4. Exposure-flip census (record only, cache-independent)
 
 A session can only be gated on its own close if its exposure differs from the
-previous session's exposure. The record has 10 such sessions out of
-498:
+previous session's exposure. The record has 11 such sessions out of
+499:
 
 | Session | Exposure at t-1 | Exposure at t |
 | --- | --- | --- |
@@ -67,8 +67,9 @@ previous session's exposure. The record has 10 such sessions out of
 | 2026-12-01 | 0 | 1 |
 | 2026-12-04 | 1 | 0 |
 | 2026-12-24 | 0 | 1 |
+| 2026-12-29 | 1 | 0 |
 
-All 77 zero-exposure record sessions are entered and
+All 78 zero-exposure record sessions are entered and
 exited on these sessions, so every one of them was decided with same-session
 information. The point-in-time record would have moved one session later on
 each, which is exactly what the window table above prices.
@@ -104,5 +105,5 @@ each, which is exactly what the window table above prices.
 /tmp/kilo-venv/bin/ruff check research/regime_lag_record_counterfactual_001.py tests/test_regime_lag_record_counterfactual_001.py
 ```
 
-data/ digest before/after: `6d92a3359878c6192c867cd7c3f7796cd5733fcc8b3a37080905720aad0acda2` (unchanged)
+data/ digest before/after: `62b72103734bcce60c23462549b19be2dc1e1b7c0bbaf517c2b409ab1983c698` (unchanged)
 config/ digest before/after: `03b8be2f231f07bf9e44dab0cb31648fa49188fc32c96789582a5c40f17c6453` (unchanged)
