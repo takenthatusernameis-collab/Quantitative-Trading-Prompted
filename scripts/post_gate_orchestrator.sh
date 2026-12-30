@@ -206,6 +206,25 @@ if [[ -n "${STATE_SHA256:-}" ]]; then
   fi
   log "state base sha verified: $actual_state_sha"
 fi
+
+# --- Single-runner lock (duplicate-waiter race) --------------------------------
+# The gate is a one-shot resource and the mutating extend (cmd2) is the first
+# write. If more than one orchestrator is waiting for the same gate (retried or
+# restarted bridges), all of them can wake at the same instant, all read the
+# pre-extension state, and all pass the same-date guard before cmd2 appends a
+# duplicate 2026-12-30 session. Take an exclusive, non-blocking lock keyed by
+# GATE_EPOCH before the clock gate and hold it for the whole run (the fd closes
+# on exit, so a dead runner releases it). A second runner for the same gate
+# exits 4 immediately instead of queueing behind or racing the first.
+LOCK_FILE="${POST_GATE_LOCK_FILE:-.kilo-runtime/post_gate_orchestrator.${GATE_EPOCH}.lock}"
+mkdir -p "$(dirname "$LOCK_FILE")" || { log "FATAL: cannot create lock directory for $LOCK_FILE"; exit 2; }
+exec 9>>"$LOCK_FILE" || { log "FATAL: cannot open lock file $LOCK_FILE"; exit 2; }
+if ! flock -n 9; then
+  log "FATAL: another post-gate orchestrator already holds $LOCK_FILE for gate $GATE_HUMAN; refusing to run concurrently (duplicate-waiter guard)"
+  exit 4
+fi
+log "single-runner lock acquired: $LOCK_FILE"
+
 if (( ! FORCE )); then
   if (( now_epoch < GATE_EPOCH )); then
     if (( WAIT_UNTIL_GATE )); then
