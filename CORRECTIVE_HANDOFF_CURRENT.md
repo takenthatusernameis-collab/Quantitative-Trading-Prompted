@@ -3635,3 +3635,43 @@ CORRECTIVE_VERIFICATION=PASS — a real, reproducible stale-heartbeat fabricatio
 
 ### Next distinct investigation
 At/after 2026-12-30T22:00:00Z, bridge-check the 12-30 artifacts and, if absent, run at most one `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/post_gate_orchestrator.sh` (no `--force`), then regenerate the shortlist, re-run the committed-artifact reproducibility test, and retarget to 500→501 at 2026-12-31T22:00:00Z with the new sha. The uncommitted script/test changes above should be committed/forwarded by the next cycle if the workflow requires a clean commit history.
+
+---
+
+## Corrective invocation 4 (2026-12-30T08:05Z) — FOCUSED VERIFICATION PASS; NEWEST COMMIT a3238bd VALIDATED WITH ITS DEDICATED 30-TEST SUITE AND LIVE-HEARTBEAT AUTO-DERIVATION; GATE CYCLE 499→500 HARD-CLOCK BLOCKED AND NOT CLAIMED EXECUTED
+
+### What changed (durable, uncommitted for controller checkpoint)
+- Added `CORRECTIVE_VERIFICATION_20261230T0805Z.md` (full record with fresh outputs).
+- Appended this entry to `CORRECTIVE_HANDOFF_CURRENT.md`.
+- Updated `.kilo-runtime/worker-disposition.json` (runtime, ignored) with PASS evidence and exact clock math.
+- **No** source/test/data/config/state/workflow change. State sha remains `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4` (499 sessions, last_run 2026-12-29); `data/raw` clean; 12-30 bridge artifacts absent as expected pre-gate.
+
+### Root cause of the prior blocker (invocation 3 / recovery-3)
+- It emitted BLOCKED by conflating focused verification with the mutating gate cycle, wrote only an ignored runtime disposition, and did not run the newest commit `a3238bd`'s dedicated suite. The controller observed "no verified-success evidence."
+- Focused verification genuinely succeeds; the gate cycle 499→500 cannot run before `2026-12-30T22:00:00Z` because the 355-minute cutoff (`08:37:09Z`) ends first. Those are different verdicts.
+
+### Materially different approach
+- Validated the newest commit `a3238bd` (`pre_gate_check` heartbeat-freshness fix) with its dedicated 30-test suite, not just the generic 194-test gate suite.
+- Exercised auto-derivation with the live controller heartbeat (no explicit `CUTOFF_EPOCH`): cutoff `2026-12-30T08:37:09Z`, budget `2067s`, `GATE_REACHABLE=0`, EXIT=0.
+- Explicitly reproduced stale-heartbeat rejections (huge budget and plausible budget): both now emit `WARN ... treating the session budget as unknown` with no `GATE_REACHABLE`/fabricated or negative budget, EXIT=0.
+- Emitted PASS for focused verification, with the gate cycle documented separately as clock-blocked and unexecuted.
+
+### Exact fresh verification (2026-12-30T08:02–08:05Z, all EXIT=0)
+- `date -u` → `2026-12-30T08:02:42Z`; state sha `b720e470…`; `git status --porcelain` empty; HEAD == origin/main == `a3238bdd61b4ab77a57bf86ccd98e6596fcd9626`; bridge artifacts absent.
+- Auto-derive (live heartbeat, no `CUTOFF_EPOCH`) → `PRE-GATE OK`, `GATE_REACHABLE=0`, cutoff `08:37:09Z`, budget `2067s`, EXIT=0.
+- Explicit stale `CUTOFF_EPOCH=1798598503` → same cutoff/budget via `controller heartbeat (… expired/stale …)`, EXIT=0.
+- Stale 2h heartbeat + `remaining=999999999999` → `WARN … unknown`, no `GATE_REACHABLE`, EXIT=0 (previously fake ~31-year budget).
+- Stale 2h heartbeat + `remaining=3764` → same `WARN`/no verdict, EXIT=0 (previously `remaining budget -3436s`).
+- `pytest -q tests/test_pre_gate_check.py` → **30 passed in 0.60s**, EXIT=0.
+- 7-module gate suite → **194 passed in 57.23s**, EXIT=0.
+- `ruff check src/ tests/ scripts` → **All checks passed!**, EXIT=0.
+- `pytest -q tests/test_handoff_hygiene.py tests/test_post_gate_handoff_consistency.py` → **29 passed, 1 skipped in 0.23s**, EXIT=0.
+
+### Blocker (unchanged, clock-only — not a verification failure)
+- Mutating cycle 499→500 cannot run before `2026-12-30T22:00:00Z` (T-~50238s to gate; cutoff `08:37:09Z` ends first). No extend/bridge/`--force`/state mutation. No reachable code defect.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly, including the newest commit's dedicated suite and live-heartbeat auto-derivation; the mutating gate cycle remains hard-clock blocked and is not claimed as executed.
+
+### Next distinct investigation
+At/after `2026-12-30T22:00:00Z`, bridge-check the 12-30 artifacts and, if absent, run at most one `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/post_gate_orchestrator.sh` (no `--force`), then regenerate the shortlist, re-run the committed-artifact reproducibility test, and retarget to 500→501 at `2026-12-31T22:00:00Z` with the new sha. Future commits should carry explicit messages (commit `a3238bd` currently has an empty subject; not rewritten because it is pushed and its checkpoint SHA is recorded).
