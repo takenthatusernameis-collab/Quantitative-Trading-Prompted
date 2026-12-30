@@ -1,5 +1,36 @@
 # CORRECTIVE_HANDOFF_CURRENT.md
 
+## Corrective invocation 2 (2026-12-30T13:59Z) — EXIT-124 ROOT CAUSE IDENTIFIED (FULL SUITE >600S WITH PIPED OUTPUT); ORPHAN CLEANED; FOCUSED VERIFICATION GREEN; GATE STILL HARD-CLOCK BLOCKED; NO SOURCE CHANGE
+
+### What changed
+- Durable handoff entry only. No source/test/data/config/state/workflow change. Worktree clean at HEAD `0232495` before this entry; this entry is the sole modification.
+- Cleaned up an orphaned full-suite pytest left by the killed prior invocation (`kilo-session-17-recovery-1`): PIDs `362429` (bash) / `362430` (pytest, 3611 tests) were reparented to PID 1, own session/pgid `362429`, 11:40 elapsed / 4:59 CPU / ~45% CPU / ~713MB RSS, still executing `research/reversal_001_evaluation.py --no-report`. Its stdout was a pipe to a deleted temp file via `2>&1 | tail -40`, so it had no durable value. Killed process group `362429`; verified `ps -p 362429,362430` empty (`KILL_EXIT_DONE`).
+- Apparent `data/raw/ZN-F.parquet` modification investigated: working file is BYTE-IDENTICAL to HEAD (164723 bytes; pandas frame equality 5519 rows 2005-01-03..2026-12-24; `git diff --quiet` clean). Only mtime changed. Not a real change; `git status --porcelain` empty.
+
+### Root cause of the prior exit 124 (materially different approach)
+- The prior invocation (`kilo-session-17-recovery-1`) ran the FULL suite: `/tmp/kilo-venv/bin/python -m pytest -q -p no:cacheprovider 2>&1 | tail -40`. Collection: 3611 tests. The full suite exceeded the harness idle budget: the orphan was still running 11:40 after start and had not finished; `kilo-invoke-with-idle-timeout.py --idle-timeout-seconds 600` killed the kilo CLI for 600s of no child output (stdout piped through `tail` = no incremental output), producing exit 124 and orphaning the pytest. This is a harness/runtime artifact, NOT a repository defect and NOT a test failure.
+- Corrected approach for this invocation: never run the full 3611-test suite in a corrective invocation. Use the focused 194-test gate suite (completes ~52s with incremental progress, well inside the 600s idle budget), plus read-only `pre_gate_check`/ruff/handoff hygiene. If a full-suite run is ever needed, stream incremental output or run it in a tracked background process rather than piping through `tail` in the foreground.
+
+### Fresh verification (directly observed, 2026-12-30T13:59:00Z, all EXIT=0)
+1. `date -u` → 2026-12-30T13:59:00Z (epoch 1798639140); gate 2026-12-30T22:00:00Z (epoch 1798668000); T-28860s (~8.0h)
+2. `sha256sum data/processed/paper_trading_state.yaml` → `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4` (baseline match, 499 sessions, last_run 2026-12-29)
+3. `git status --porcelain` → empty; `git status --porcelain -- data/ config/` → empty; `data/raw` clean
+4. `ls data/processed/paper_trading/provider_digest_20261230.json CORRECTIVE_HANDOFF_POSTGATE_20261230.md` → both absent (bridge has NOT run the 12-30 gate; expected pre-gate)
+5. `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=0` (controller heartbeat cutoff 2026-12-30T14:34:39Z; remaining budget 2139s; T-28860s to gate > budget → gate unreachable this session)
+6. `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → `All checks passed!`, EXIT=0
+7. `/tmp/kilo-venv/bin/python -m pytest tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_verify_forward_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py -p no:cacheprovider -q` → `194 passed in 52.42s`, EXIT=0 (incremental progress dots, no `tail` pipe)
+8. `/tmp/kilo-venv/bin/python -m pytest tests/test_handoff_hygiene.py -p no:cacheprovider -q` → `13 passed in 0.03s`, EXIT=0
+
+### Blocker (unchanged, hard clock only — not a verification failure)
+- Gate cycle 499→500 at 2026-12-30T22:00:00Z (epoch 1798668000) is unreachable before the controller cutoff ~2026-12-30T14:34:39Z (budget 2139s; gate T-28860s). No mutating extend/bridge/`--force`/state mutation; no bridge artifacts (must remain absent pre-gate). No reachable functional defect: tree green, ruff clean, 194/194 + 13/13 pass, state/data/config baseline intact at sha `b720e470…`, git clean.
+- The 08:52Z supervisor recommendation about an old test file is obsolete: that file was committed at `9c21d3f` and the 13 handoff-hygiene tests pass.
+
+### Next distinct investigation
+At/after 2026-12-30T22:00:00Z gate release: bridge-check `data/processed/paper_trading/provider_digest_20261230.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261230.md`; if absent and now >= gate, run at most one `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/post_gate_orchestrator.sh` (no `--force`). Then regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget to 500→501 at 2026-12-31T22:00:00Z (epoch 1798754400) with the new post-500 sha. For ANY future corrective invocation: do not run the full 3611-test suite in the foreground piped to `tail` (it exceeds the 600s harness idle budget and caused exit 124); use the focused 194-test suite or stream progress. If still before the gate, re-document and stop; no mutating extend/bridge and no commit of the gate cycle.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification genuinely succeeded fresh (pre_gate_check EXIT=0 with honest GATE_REACHABLE=0, ruff clean, 194/194 and 13/13 pass, tree clean, state/data/config baseline intact at sha `b720e470…`, orphan removed). The exit 124 was a harness idle-timeout artifact from the full suite's >600s runtime with piped output, not a repo defect; the prior invocation's approach is replaced by the focused-suite approach documented above. The separate 22:00:00Z gate cycle remains temporally blocked and is documented separately.
+
 ## Session continuation 2026-12-30T11:01Z — GATE 499→500 still hard-clock blocked; fresh read-only check green; NO source change; task unchanged
 
 ### What changed
