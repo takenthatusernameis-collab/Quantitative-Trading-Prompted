@@ -401,6 +401,61 @@ def test_reachability_auto_derive_ignores_stale_heartbeat_plausible_budget(tmp_p
     assert "remaining budget -" not in proc.stderr, proc.stderr
 
 
+def _make_fixed_date_shim(tmp_path: Path, fixed_now: int) -> Path:
+    """Create a `date` shim that pins the script's clock to `fixed_now`.
+
+    The pre-gate script reads the current epoch once via `date -u +%s`. A test for
+    the CUTOFF_EPOCH == now boundary needs a deterministic clock; the shim
+    delegates every other invocation (including `date -d` heartbeat parsing) to
+    the real binary so timestamps still parse normally.
+    """
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    shim = bin_dir / "date"
+    shim.write_text(
+        "#!/usr/bin/env bash\n"
+        'if [[ "${1:-}" == "-u" && "${2:-}" == "+%s" ]]; then\n'
+        f"  echo {fixed_now}\n"
+        "  exit 0\n"
+        "fi\n"
+        "exec /usr/bin/date \"$@\"\n"
+    )
+    shim.chmod(0o755)
+    return bin_dir
+
+
+def test_reachability_cutoff_equal_now_is_unreachable_despite_fresh_heartbeat(
+    tmp_path: Path,
+) -> None:
+    """CUTOFF_EPOCH == now must report unreachable despite a huge fresh heartbeat.
+
+    Commit 97c930a changed the boundary from a strict '>' to '>='. With the old
+    strict comparison, an explicit cutoff equal to the current second was treated
+    as expired/stale and fell back to heartbeat auto-derivation, which could
+    report a false reachable verdict from a huge remaining_seconds. Pin the exact
+    boundary deterministically with a clock shim so the test does not depend on
+    second-granularity timing.
+    """
+    fixed_now = int(time.time())
+    bin_dir = _make_fixed_date_shim(tmp_path, fixed_now)
+    updated = datetime.fromtimestamp(fixed_now - 1, tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    hb_dir = tmp_path / "runner-temp"
+    _write_heartbeat(hb_dir, updated, "999999999999")
+    sha = _sha256(_make_state(tmp_path))
+    proc = _run(
+        tmp_path,
+        FUTURE_GATE,
+        sha,
+        extra_env={
+            "CUTOFF_EPOCH": str(fixed_now),
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+        },
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "GATE_REACHABLE=0" in proc.stderr, proc.stderr
+    assert "absolute CUTOFF_EPOCH" in proc.stderr, proc.stderr
+
+
 def test_reachability_explicit_cutoff_beats_auto_heartbeat(tmp_path: Path) -> None:
     """An explicit CUTOFF_EPOCH takes precedence over the auto-derived heartbeat.
 
