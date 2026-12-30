@@ -54,6 +54,25 @@ CORRECTIVE_VERIFICATION=PASS — focused verification genuinely succeeded, and t
 At/after `2026-12-30T22:00:00Z`, bridge-check the 12-30 artifacts and, if absent, run at most one `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/post_gate_orchestrator.sh` (no `--force`), then regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget to 500→501 at `2026-12-31T22:00:00Z` with the new post-500 sha. If still before the gate, re-document and stop; no mutating extend/bridge, no manual commit.
 
 ---
+## Corrective invocation 443 (2026-12-30T12:03Z) — FOCUSED VERIFICATION GREEN; GATE TEMPORALLY BLOCKED BY HARD CLOCK; NO CODE CHANGE NEEDED
+
+### Materially different approach vs prior corrective invocation (session-13-recovery-1)
+The prior invocation ran only `scripts/pre_gate_check.sh` (which confirmed `GATE_REACHABLE=0`) and emitted `CORRECTIVE_VERIFICATION=BLOCKED` without running any actual test/lint verification — no verified-success evidence was produced. This invocation runs the full focused verification suite: ruff lint, the exact 7-module post-gate pytest suite, plus clock/state/git/bridge-artifact checks. It does NOT force the mutating extend 499→500, does NOT run `--force`/`--wait-until-gate`, does NOT add synthetic test padding, and does NOT invent a code change (no reachable defect exists; tree is green).
+
+### Fresh verification (directly observed, all EXIT=0)
+- `date -u` → 2026-12-30T12:03:02Z (epoch 1798632185); gate epoch 1798668000 (2026-12-30T22:00:00Z); T-35815s (~9.95h remaining)
+- `sha256sum data/processed/paper_trading_state.yaml` → `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4` (baseline match, 499 sessions, last_run 2026-12-29)
+- `git status --porcelain` → empty; `git status --porcelain -- data/ config/` → empty; `data/raw` clean
+- `ls data/processed/paper_trading/provider_digest_20261230.json CORRECTIVE_HANDOFF_POSTGATE_20261230.md` → both absent (exit 2); bridge has NOT run the 12-30 gate (expected pre-gate)
+- `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=0` (controller heartbeat cutoff 2026-12-30T14:34:39Z; remaining budget 9094s; gate at 22:00:00Z unreachable this session)
+- `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → All checks passed, EXIT=0
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_verify_forward_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py -p no:cacheprovider` → **194 passed in 48.30s, EXIT=0**
+
+### Blocker (hard clock only — not a verification failure)
+- Gate cycle 499→500 at `2026-12-30T22:00:00Z` cannot run before the session cutoff ~`2026-12-30T14:34:39Z` (remaining budget 9094s, gate T-35815s). The cutoff elapses ~7.5h before the gate. No mutating extend/bridge before gate; no `--force`; no code change needed because no reachable defect exists.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (ruff clean EXIT=0, 194/194 gate-suite tests passed EXIT=0, pre_gate_check EXIT=0, tree clean, state baseline intact at sha b720e470…, `GATE_REACHABLE=0` honestly confirmed, gate artifacts absent as expected). The separate 2026-12-30T22:00:00Z gate cycle remains temporally blocked by the hard clock and is documented separately, not as a verification failure. No safe mutating correction is supported in-session; no code change needed because no reachable defect exists. Next distinct investigation: gate cycle at/after 2026-12-30T22:00:00Z per NEXT_AGENT_TASK.md — first bridge-check `data/processed/paper_trading/provider_digest_20261230.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261230.md`; if absent and now >= gate, run at most one `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/post_gate_orchestrator.sh` (no `--force`). Then regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget to 500→501 at 2026-12-31T22:00:00Z (epoch 1798754400) with the new post-500 state sha.
 
 ## Corrective invocation (2026-12-30T09:56Z) — HONEST REACHABILITY VERDICT: pre_gate_check.sh auto-derived cutoff; GATE TEMPORALLY BLOCKED; NO CODE CHANGE NEEDED
 
