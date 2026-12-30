@@ -1,5 +1,37 @@
 # CORRECTIVE_HANDOFF_CURRENT.md
 
+## Corrective invocation 442 (2026-12-30T10:43Z) — GAP FOUND: 97c930a boundary fix lacked regression coverage; test added and proven to fail pre-fix; GATE 499→500 still hard-clock blocked
+
+### What changed
+- Added one test to `tests/test_pre_gate_check.py`: `test_reachability_cutoff_equal_now_is_unreachable_despite_fresh_heartbeat`, plus a small `_make_fixed_date_shim` helper. Test-only, tmp_path, no production/data/config/state/workflow change. Commit `91e278c`.
+- The test pins the script clock with a `date` shim (real `date` for everything except `date -u +%s`) to `CUTOFF_EPOCH`, and supplies a fresh heartbeat with `remaining_seconds=999999999999`. This deterministically exercises the exact `CUTOFF_EPOCH == now_epoch` boundary without second-granularity flake.
+
+### Materially different approach vs prior invocations
+- Prior invocations repeatedly re-ran verification and reported "no reachable defect." This one audited coverage of the newest durable change (`97c930a`, `>` → `>=`): ran the existing boundary test against the pre-fix commit `b7a1b1a` and found it PASSES there, because it uses `CUTOFF_EPOCH == far-future gate`, which the old strict `>` also treats as future. The fix had no regression coverage. Added the missing deterministic boundary test.
+
+### Fresh evidence (directly observed, 2026-12-30T10:43Z)
+- New test on HEAD (`91e278c`): 1 passed; 5/5 repeats stable.
+- New test on pre-fix commit `b7a1b1a` (old `>` at script line 212): FAILED with exactly the bug — `GATE_REACHABLE=1 ... explicit CUTOFF_EPOCH=1798627437 was expired/stale; fresh heartbeat cutoff ...; remaining budget 999999999998s`.
+- `pytest -q tests/test_pre_gate_check.py` → **31 passed** in 0.90s, EXIT=0 (was 30).
+- `pytest -q tests/test_pre_gate_check.py tests/test_handoff_hygiene.py` → **44 passed in 0.84s**, EXIT=0.
+- `ruff check src/ tests/ scripts` → All checks passed, EXIT=0.
+- 7-module gate suite at HEAD (after this commit) → **194 passed in 49.92s**, EXIT=0.
+- `git status --porcelain` clean; `HEAD == origin/main == 91e278c`; state sha `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4` (499 sessions, last_run 2026-12-29); `data/raw` clean; 12-30 bridge artifacts absent (pre-gate, expected).
+
+### Root cause / diagnosis of the prior exit 1
+- `/home/runner/work/_temp/kilo-session-6-recovery-441.log` contains only the loop-supervisor hook line plus `Error: Sign up for free to continue and explore 500 other models...` from `kilo-auto/free`. That is a provider authentication/availability wall (infrastructure), not a test/state defect. This invocation had a working backend and made a durable test change.
+
+### Blocker (unchanged, clock-only — not a verification failure)
+- Gate cycle 499→500 at `2026-12-30T22:00:00Z` (epoch `1798668000`) is unreachable before the session cutoff ~`2026-12-30T14:34:39Z` (controller-heartbeat-derived; `pre_gate_check.sh` auto-derived `GATE_REACHABLE=0`, T-40674s to gate > 13953s budget). No extend/bridge/`--force`/state mutation.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification genuinely succeeded, and the newest fix is now pinned by a regression test that provably fails on the pre-fix behavior.
+
+### Next distinct investigation
+At/after `2026-12-30T22:00:00Z`, bridge-check the 12-30 artifacts and, if absent, run at most one `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/post_gate_orchestrator.sh` (no `--force`), then regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget to 500→501 at `2026-12-31T22:00:00Z` with the new post-500 sha. If still before the gate, re-document and stop; no mutating extend/bridge, no manual commit.
+
+---
+
 ## Corrective invocation (2026-12-30T09:56Z) — HONEST REACHABILITY VERDICT: pre_gate_check.sh auto-derived cutoff; GATE TEMPORALLY BLOCKED; NO CODE CHANGE NEEDED
 
 ### What changed
