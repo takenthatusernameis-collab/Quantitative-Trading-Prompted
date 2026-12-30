@@ -372,6 +372,35 @@ def test_reachability_auto_derive_no_heartbeat_emits_no_verdict(tmp_path: Path) 
     assert "GATE_REACHABLE" not in proc.stderr, proc.stderr
 
 
+def test_reachability_auto_derive_ignores_stale_heartbeat_infinite_budget(tmp_path: Path) -> None:
+    """A stale heartbeat with a huge budget must not create a fake reachable verdict.
+
+    A previous session's progress file can still sit in RUNNER_TEMP with a
+    near-infinite remaining_seconds. Auto-derivation must ignore it and report an
+    unknown budget instead of claiming the far-future gate is waitable.
+    """
+    sha = _sha256(_make_state(tmp_path))
+    hb_dir = tmp_path / "runner-temp"
+    _write_heartbeat(hb_dir, _utc_iso_ago(7200), "999999999999")
+    proc = _run(tmp_path, FUTURE_GATE, sha, extra_env={"RUNNER_TEMP": str(hb_dir)})
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "GATE_REACHABLE" not in proc.stderr, proc.stderr
+    assert "WARN" in proc.stderr, proc.stderr
+    assert "remaining budget -" not in proc.stderr, proc.stderr
+
+
+def test_reachability_auto_derive_ignores_stale_heartbeat_plausible_budget(tmp_path: Path) -> None:
+    """A stale heartbeat with a plausible budget must not yield a negative/valid budget."""
+    sha = _sha256(_make_state(tmp_path))
+    hb_dir = tmp_path / "runner-temp"
+    _write_heartbeat(hb_dir, _utc_iso_ago(7200), "3764")
+    proc = _run(tmp_path, FUTURE_GATE, sha, extra_env={"RUNNER_TEMP": str(hb_dir)})
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "GATE_REACHABLE" not in proc.stderr, proc.stderr
+    assert "WARN" in proc.stderr, proc.stderr
+    assert "remaining budget -" not in proc.stderr, proc.stderr
+
+
 def test_reachability_explicit_cutoff_beats_auto_heartbeat(tmp_path: Path) -> None:
     """An explicit CUTOFF_EPOCH takes precedence over the auto-derived heartbeat.
 

@@ -47,12 +47,14 @@
 #   When neither CUTOFF_EPOCH nor SESSION_BUDGET_SECONDS is supplied, the script
 #   auto-derives the absolute cutoff from the controller's own progress heartbeat
 #   ($RUNNER_TEMP/kilo-progress-state-<run>-<attempt>.txt, or the newest matching
-#   file): cutoff = epoch(updated_utc) + remaining_seconds. Both fields are
-#   written from the SAME instant, so the derived cutoff is exact regardless of
-#   heartbeat staleness. This removes the recurring hand-computation of the
-#   cutoff that every pre-gate session previously repeated (and occasionally got
-#   wrong). CONTROLLER_PROGRESS_FILE overrides the heartbeat path. Auto-derivation
-#   is informational only and never changes the exit code.
+#   file): cutoff = epoch(updated_utc) + remaining_seconds. The heartbeat must be
+#   fresh (age <= HEARTBEAT_MAX_AGE_SECONDS, default 900s) with remaining_seconds
+#   > 0 and a cutoff still in the future; a stale heartbeat is ignored so a
+#   previous session's huge/expired budget cannot fabricate a reachable verdict.
+#   This removes the recurring hand-computation of the cutoff that every pre-gate
+#   session previously repeated (and occasionally got wrong).
+#   CONTROLLER_PROGRESS_FILE overrides the heartbeat path. Auto-derivation is
+#   informational only and never changes the exit code.
 #
 # Usage:
 #   GATE_EPOCH=1794866400 \
@@ -170,39 +172,15 @@ echo "  state sha256 matches ($actual_sha); data/raw clean. STOP — do not re-r
 # the caller supplies neither CUTOFF_EPOCH nor SESSION_BUDGET_SECONDS. The
 # controller writes "<key>=<value>" lines including updated_utc and
 # remaining_seconds from the SAME instant, so cutoff = epoch(updated_utc) +
-# remaining_seconds is exact regardless of how stale the heartbeat is (both
-# fields move together). Prints "<cutoff_epoch> <remaining_seconds>" on success
-# and returns non-zero when no usable heartbeat exists. Read-only.
+# remaining_seconds is exact. The heartbeat must be FRESH for a current-session
+# verdict: a stale heartbeat (e.g. a previous session's progress file still in
+# RUNNER_TEMP) can carry a huge or already-expired remaining_seconds and would
+# otherwise fabricate a budget (or a negative one). Prints
+# "<cutoff_epoch> <remaining_seconds>" only when the heartbeat is fresh (age
+# <= HEARTBEAT_MAX_AGE_SECONDS, default 900s), has remaining_seconds > 0, and
+# its cutoff is still in the future; otherwise returns non-zero so the caller
+# reports an unknown budget instead of inventing one. Read-only.
 derive_cutoff_from_heartbeat() {
-  local rt="${RUNNER_TEMP:-}" f="${CONTROLLER_PROGRESS_FILE:-}"
-  local updated remaining updated_epoch
-  if [[ -z "$f" ]]; then
-    [[ -n "$rt" ]] || return 1
-    if [[ -n "${GITHUB_RUN_ID:-}" && -n "${GITHUB_RUN_ATTEMPT:-}" ]]; then
-      f="$rt/kilo-progress-state-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.txt"
-      [[ -f "$f" ]] || f=""
-    fi
-  fi
-  if [[ -z "$f" || ! -f "$f" ]]; then
-    [[ -n "$rt" ]] || return 1
-    f="$(ls -1t "$rt"/kilo-progress-state-*.txt 2>/dev/null | head -n 1 || true)"
-  fi
-  [[ -n "$f" && -f "$f" ]] || return 1
-  updated="$(sed -n 's/^updated_utc=//p' "$f" | head -n 1)"
-  remaining="$(sed -n 's/^remaining_seconds=//p' "$f" | head -n 1)"
-  [[ -n "$updated" && "$remaining" =~ ^[0-9]+$ ]] || return 1
-  updated_epoch="$(date -u -d "$updated" +%s 2>/dev/null || true)"
-  [[ "$updated_epoch" =~ ^[0-9]+$ ]] || return 1
-  printf '%s %s\n' "$(( updated_epoch + remaining ))" "$remaining"
-}
-
-# Return "<cutoff_epoch> <remaining_seconds>" only when the controller heartbeat
-# is fresh enough to represent the current session (updated_utc within
-# HEARTBEAT_MAX_AGE_SECONDS, default 900s) and still has budget. An explicit
-# CUTOFF_EPOCH that is already in the past is stale -- typically a handoff constant
-# reused from a previous session whose deadline has since moved -- so callers must
-# not treat it as a valid deadline; a live heartbeat is the authoritative source.
-derive_fresh_heartbeat_cutoff() {
   local f="${CONTROLLER_PROGRESS_FILE:-}"
   local updated remaining updated_epoch age
   if [[ -z "$f" ]]; then
@@ -240,7 +218,7 @@ if [[ -n "$CUTOFF_EPOCH" ]]; then
     # fresh controller heartbeat; only fall back to the relative budget if one
     # was supplied. If neither is available, report an unknown budget rather
     # than a negative one that would falsely imply a negative remaining budget.
-    if fresh="$(derive_fresh_heartbeat_cutoff)"; then
+    if fresh="$(derive_cutoff_from_heartbeat)"; then
       budget_remaining=$(( ${fresh%% *} - now_epoch ))
       cutoff_human="$(date -u -d "@${fresh%% *}" +%FT%TZ 2>/dev/null || echo "${fresh%% *}")"
       budget_source="controller heartbeat (explicit CUTOFF_EPOCH=$CUTOFF_EPOCH was expired/stale; fresh heartbeat cutoff $cutoff_human)"
@@ -269,6 +247,8 @@ else
     budget_remaining=$(( cutoff_epoch - now_epoch ))
     cutoff_human="$(date -u -d "@$cutoff_epoch" +%FT%TZ 2>/dev/null || echo "$cutoff_epoch")"
     budget_source="controller heartbeat (updated_utc+remaining_seconds=${hb_remaining}s, cutoff $cutoff_human)"
+  else
+    echo "WARN: no fresh controller heartbeat available; treating the session budget as unknown." >&2
   fi
 fi
 if [[ -n "$budget_remaining" ]]; then

@@ -3602,3 +3602,36 @@ CORRECTIVE_VERIFICATION=PASS — a real, reproducible tooling defect (expired-cu
 
 ### Next distinct investigation
 At/after 2026-12-30T22:00:00Z, bridge-check the 12-30 artifacts and, if absent, run at most one `GATE_EPOCH=1798668000 STATE_SHA256=<post-499 sha> bash scripts/post_gate_orchestrator.sh` (no `--force`), then regenerate the shortlist, re-run the committed-artifact reproducibility test, and retarget to 500→501 at 2026-12-31T22:00:00Z with the new sha.
+
+---
+
+## Corrective invocation 1 follow-on (2026-12-30T07:53Z) — REAL DEFECT FIXED: AUTO-DERIVATION NOW REQUIRES A FRESH HEARTBEAT; FOCUSED VERIFICATION GREEN; GATE STILL TEMPORALLY BLOCKED
+
+### What changed (uncommitted worktree changes; no commit/push made)
+- `scripts/pre_gate_check.sh`: the shared heartbeat helper `derive_cutoff_from_heartbeat` now enforces the same freshness contract as the explicit-`CUTOFF_EPOCH` path: `remaining_seconds > 0`, `updated_utc` within `HEARTBEAT_MAX_AGE_SECONDS` (default 900s), and a computed cutoff still in the future. A stale heartbeat returns non-zero, so the auto path prints a WARN and reports an unknown budget instead of fabricating one. The explicit path was switched from the now-removed duplicate `derive_fresh_heartbeat_cutoff` to this single helper, so both paths have one source of truth. The header comments no longer claim staleness-invariant derivation.
+- `tests/test_pre_gate_check.py`: +2 regression tests — stale 2h heartbeat with `remaining_seconds=999999999999` must not produce `GATE_REACHABLE=1` or a ~31-year budget; stale 2h heartbeat with `remaining_seconds=3764` must not produce a negative/valid budget. Both assert exit 0, WARN present, no `GATE_REACHABLE`, no `remaining budget -`.
+- No source/test/data/config/state/workflow change beyond these files. `data/processed/paper_trading_state.yaml` sha remains `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4` (499 sessions, last_run 2026-12-29); `git status --porcelain -- data/ config/` is empty; `data/raw` clean; 12-30 bridge artifacts absent as expected.
+
+### Root cause (reproduced before the fix)
+- The auto path called `derive_cutoff_from_heartbeat` without any age/cutoff validity check, while the explicit path had just gained `derive_fresh_heartbeat_cutoff`. Reproduction before the fix:
+  - stale 2h heartbeat + `remaining_seconds=999999999999`, no `CUTOFF_EPOCH`/`SESSION_BUDGET_SECONDS`: printed `GATE_REACHABLE=1 ... remaining budget 999999992799s ... cutoff 1001798609850` (a fake ~31-year budget / waitable verdict).
+  - stale 2h heartbeat + `remaining_seconds=3764`: printed `remaining budget -3436s` and a negative budget.
+  Both are false current-session verdicts from a previous session's progress file. The fresh helper already rejected these inputs in the explicit path; the auto path was the gap.
+
+### Narrowest relevant verification (fresh, directly observed, all EXIT=0)
+- `bash -n scripts/pre_gate_check.sh` → OK (script executes correctly; the earlier ruff failure was only from passing the `.sh` file to ruff, which parses it as Python — not a shell syntax error).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_pre_gate_check.py` → **30 passed in 0.61s, EXIT=0** (28 pre-existing + 2 new).
+- `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → All checks passed, EXIT=0 (repo scope, not the `.sh` file directly).
+- 7-module gate suite: `pytest -q tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_verify_forward_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py` → **194 passed in 57.13s, EXIT=0**.
+- Post-fix reproduction, stale 2h heartbeat + `remaining_seconds=999999999999`, no explicit cutoff/budget → EXIT=0, `PRE-GATE OK`, `WARN: no fresh controller heartbeat available; treating the session budget as unknown.`, no `GATE_REACHABLE`, no fabricated budget.
+- Post-fix reproduction, stale 2h heartbeat + `remaining_seconds=3764` → EXIT=0, same WARN/no-verdict output (previously `remaining budget -3436s`).
+- Fresh-heartbeat auto paths still pass: `test_reachability_auto_derives_waitable_from_heartbeat` (huge fresh budget → `GATE_REACHABLE=1`) and `test_reachability_auto_derives_unreachable_from_heartbeat` (fresh 1s budget → `GATE_REACHABLE=0`).
+
+### Blocker (unchanged, clock-only)
+- Gate cycle 499→500 still cannot run before `2026-12-30T22:00:00Z` (T-~50800s, ~14.1h); the live 355-minute cutoff (~08:37Z) ends first. No mutating extend/bridge, no `--force`, no state change. This fix is a tooling correctness fix only; it does not execute or pre-empt the gate cycle.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — a real, reproducible stale-heartbeat fabrication defect in the auto-derivation path is fixed with two regression tests and fresh focused verification; the gate cycle itself remains clock-blocked and is not claimed as executed.
+
+### Next distinct investigation
+At/after 2026-12-30T22:00:00Z, bridge-check the 12-30 artifacts and, if absent, run at most one `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/post_gate_orchestrator.sh` (no `--force`), then regenerate the shortlist, re-run the committed-artifact reproducibility test, and retarget to 500→501 at 2026-12-31T22:00:00Z with the new sha. The uncommitted script/test changes above should be committed/forwarded by the next cycle if the workflow requires a clean commit history.
