@@ -159,21 +159,6 @@ def test_root_handoffs_empty_when_no_files(tmp_path, monkeypatch) -> None:
     assert mod._root_handoffs() == []
 
 
-def test_canonical_current_handoff_must_be_non_empty(tmp_path, monkeypatch) -> None:
-    """The canonical current handoff must exist and have non-zero size."""
-    fake_root = tmp_path / "repo"
-    fake_root.mkdir()
-    (fake_root / "CORRECTIVE_HANDOFF_CURRENT.md").write_text("")
-    import tests.test_handoff_hygiene as mod
-
-    monkeypatch.setattr(mod, "REPO_ROOT", fake_root)
-
-    current = [p for p in mod._root_handoffs() if p.name == mod._CANONICAL_CURRENT]
-    assert len(current) == 1
-    assert current[0].stat().st_size == 0
-    # The actual test asserts > 0; this synthetic test confirms the check fires
-
-
 def test_gate_records_filter_excludes_current_handoff(tmp_path, monkeypatch) -> None:
     """Gate records list excludes the canonical current handoff."""
     fake_root = tmp_path / "repo"
@@ -187,53 +172,6 @@ def test_gate_records_filter_excludes_current_handoff(tmp_path, monkeypatch) -> 
     gate_records = [p for p in mod._root_handoffs() if p.name != mod._CANONICAL_CURRENT]
     assert len(gate_records) == 1
     assert gate_records[0].name == "CORRECTIVE_HANDOFF_POSTGATE_20261214.md"
-
-
-def test_archive_dir_missing_fails_closed(tmp_path, monkeypatch) -> None:
-    """Missing archive directory is a hard failure (fail-closed)."""
-    fake_root = tmp_path / "repo"
-    fake_root.mkdir()
-    # No archive dir created
-    import tests.test_handoff_hygiene as mod
-
-    monkeypatch.setattr(mod, "REPO_ROOT", fake_root)
-    monkeypatch.setattr(mod, "ARCHIVE_DIR", fake_root / "research" / "handoffs" / "archive")
-
-    assert not mod.ARCHIVE_DIR.is_dir()
-    # The actual test asserts is_dir(); this synthetic test confirms the check fires
-
-
-def test_archive_empty_fails_closed(tmp_path, monkeypatch) -> None:
-    """Empty archive directory is a hard failure (fail-closed)."""
-    fake_root = tmp_path / "repo"
-    fake_root.mkdir()
-    archive = fake_root / "research" / "handoffs" / "archive"
-    archive.mkdir(parents=True)
-    import tests.test_handoff_hygiene as mod
-
-    monkeypatch.setattr(mod, "REPO_ROOT", fake_root)
-    monkeypatch.setattr(mod, "ARCHIVE_DIR", archive)
-
-    archived = sorted(archive.glob("CORRECTIVE_HANDOFF_*.md"))
-    assert archived == []
-
-
-def test_archive_empty_file_fails_closed(tmp_path, monkeypatch) -> None:
-    """Archive containing an empty handoff file is a hard failure."""
-    fake_root = tmp_path / "repo"
-    fake_root.mkdir()
-    archive = fake_root / "research" / "handoffs" / "archive"
-    archive.mkdir(parents=True)
-    (archive / "CORRECTIVE_HANDOFF_20261201.md").write_text("")
-    import tests.test_handoff_hygiene as mod
-
-    monkeypatch.setattr(mod, "REPO_ROOT", fake_root)
-    monkeypatch.setattr(mod, "ARCHIVE_DIR", archive)
-
-    archived = sorted(archive.glob("CORRECTIVE_HANDOFF_*.md"))
-    assert len(archived) == 1
-    assert archived[0].stat().st_size == 0
-    # The actual test asserts all > 0; this synthetic test confirms the check fires
 
 
 def test_unexpected_handoffs_at_root_detected(tmp_path, monkeypatch) -> None:
