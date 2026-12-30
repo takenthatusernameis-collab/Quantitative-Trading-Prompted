@@ -3573,3 +3573,32 @@ CORRECTIVE_VERIFICATION=PASS
 ---
 
 ## Corrective invocation 9 (2026-12-30T06:12Z) — FOCUSED VERIFICATION GREEN; GATE TEMPORALLY BLOCKED; NO REACHABLE DEFECT; MATERIAL DIFFERENT APPROACH (FULL FOCUSED VERIFICATION VS PRIOR RECOVERY-2 CLOCK-ONLY pre_gate_check.sh)
+
+---
+
+## Corrective invocation 1 (2026-12-30T07:45Z) — REAL DEFECT FIXED: EXPIRED/STALE CUTOFF NOW FALLS BACK TO A FRESH HEARTBEAT; FOCUSED VERIFICATION GREEN; GATE STILL TEMPORALLY BLOCKED
+
+### What changed (durable, committed)
+- `scripts/pre_gate_check.sh`: an explicit `CUTOFF_EPOCH` in the past is no longer treated as a valid deadline. It falls back to a fresh controller heartbeat (`updated_utc` within `HEARTBEAT_MAX_AGE_SECONDS`, default 900s; `remaining_seconds > 0`; computed cutoff still in the future) or `SESSION_BUDGET_SECONDS`; if neither exists it prints a WARN and reports an unknown budget, never a negative remaining budget. Added `HEARTBEAT_MAX_AGE_SECONDS` and `derive_fresh_heartbeat_cutoff`. Future cutoffs retain exact precedence (existing behavior/tests unchanged).
+- `tests/test_pre_gate_check.py`: 4 regression tests — expired cutoff + fresh waitable heartbeat (`GATE_REACHABLE=1`), expired cutoff + fresh 600s heartbeat (~600s budget, no negative), expired cutoff + no heartbeat (WARN, no `GATE_REACHABLE`, exit 0), expired cutoff + 2h-stale heartbeat (ignored, WARN, no invented budget).
+- This handoff append.
+
+### Root cause (evidence from the failed diagnostic)
+- The prior log ran with `CUTOFF_EPOCH=1798598503` = 2026-12-30T02:41:43Z, which is the current session's *start* / a reused previous-session constant, not its deadline. The live heartbeat (`updated_utc=2026-12-30T07:34:25Z`, `remaining_seconds=3764`) gives cutoff `2026-12-30T08:36:29Z`. The old arithmetic printed `remaining budget -17558s` and `GATE_REACHABLE=0` with a negative budget — an absurd input interpretation, not a state/gate problem.
+
+### Narrowest relevant verification (fresh, directly observed, all EXIT=0)
+- `bash -n scripts/pre_gate_check.sh` → OK.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_pre_gate_check.py` → **28 passed in 0.53s, EXIT=0** (24 pre-existing + 4 new).
+- `/tmp/kilo-venv/bin/python -m ruff check tests/test_pre_gate_check.py` → All checks passed, EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_extend_paper_trading_state.py tests/test_live_extension_path.py tests/test_handoff_hygiene.py` → **72 passed, 1 skipped in 7.78s, EXIT=0**.
+- Real stale-input reproduction with the live heartbeat: `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 CUTOFF_EPOCH=1798598503 CONTROLLER_PROGRESS_FILE=/home/runner/work/_temp/kilo-progress-state-52656454717-1.txt bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=0`, source `controller heartbeat (explicit CUTOFF_EPOCH=1798598503 was expired/stale; fresh heartbeat cutoff 2026-12-30T08:37:09Z)`, `remaining budget 3460s` (previously `-17558s`).
+- Same invocation without `CUTOFF_EPOCH` (auto-derivation) → identical verdict: cutoff 08:37:09Z, budget 3460s, `GATE_REACHABLE=0` (T-51631s to gate), EXIT=0.
+
+### Blocker (unchanged, clock-only)
+- Gate cycle 499→500 still cannot run before `2026-12-30T22:00:00Z` (T-51631s, ~14.3h); the live 355-minute cutoff (~08:37Z) ends first. No mutating extend/bridge, no `--force`, no state change. State sha `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4` (499 sessions, last_run 2026-12-29) intact; `data/raw` clean; 12-30 bridge artifacts absent; 12-29 bridge prior cycle `Status: OK`.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — a real, reproducible tooling defect (expired-cutoff handling) is fixed with regression tests and focused verification succeeded; the gate cycle itself remains clock-blocked and is not claimed as executed.
+
+### Next distinct investigation
+At/after 2026-12-30T22:00:00Z, bridge-check the 12-30 artifacts and, if absent, run at most one `GATE_EPOCH=1798668000 STATE_SHA256=<post-499 sha> bash scripts/post_gate_orchestrator.sh` (no `--force`), then regenerate the shortlist, re-run the committed-artifact reproducibility test, and retarget to 500→501 at 2026-12-31T22:00:00Z with the new sha.

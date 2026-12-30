@@ -10,8 +10,10 @@ or touches ``data/raw``.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -318,9 +320,11 @@ def _write_heartbeat(dirpath: Path, updated_utc: str, remaining_seconds: str) ->
 
 
 def _utc_now_iso() -> str:
-    from datetime import UTC, datetime
+    return _utc_iso_ago(0)
 
-    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+def _utc_iso_ago(seconds: int) -> str:
+    return (datetime.now(UTC) - timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def test_reachability_auto_derives_unreachable_from_heartbeat(tmp_path: Path) -> None:
@@ -409,6 +413,93 @@ def test_reachability_auto_derive_uses_explicit_progress_file(tmp_path: Path) ->
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "GATE_REACHABLE=0" in proc.stderr, proc.stderr
     assert "controller heartbeat" in proc.stderr, proc.stderr
+
+
+def test_expired_cutoff_falls_back_to_fresh_heartbeat_waitable(tmp_path: Path) -> None:
+    """An expired explicit CUTOFF_EPOCH must fall back to a live heartbeat.
+
+    A reused handoff constant can be the previous session's start/deadline and
+    already be in the past. Silently treating it as a negative budget is a
+    false verdict; when the controller heartbeat is fresh, its budget must win.
+    """
+    sha = _sha256(_make_state(tmp_path))
+    hb_dir = tmp_path / "runner-temp"
+    _write_heartbeat(hb_dir, _utc_now_iso(), "999999999999")
+    proc = _run(
+        tmp_path,
+        FUTURE_GATE,
+        sha,
+        extra_env={
+            "RUNNER_TEMP": str(hb_dir),
+            "CUTOFF_EPOCH": str(int(time.time()) - 3600),
+        },
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "GATE_REACHABLE=1" in proc.stderr, proc.stderr
+    assert "controller heartbeat" in proc.stderr, proc.stderr
+    assert "expired/stale" in proc.stderr, proc.stderr
+
+
+def test_expired_cutoff_falls_back_to_fresh_heartbeat_unreachable(tmp_path: Path) -> None:
+    """The fallback budget must be the heartbeat's, not a negative stale value."""
+    sha = _sha256(_make_state(tmp_path))
+    hb_dir = tmp_path / "runner-temp"
+    _write_heartbeat(hb_dir, _utc_now_iso(), "600")
+    proc = _run(
+        tmp_path,
+        FUTURE_GATE,
+        sha,
+        extra_env={
+            "RUNNER_TEMP": str(hb_dir),
+            "CUTOFF_EPOCH": str(int(time.time()) - 3600),
+        },
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "GATE_REACHABLE=0" in proc.stderr, proc.stderr
+    assert "controller heartbeat" in proc.stderr, proc.stderr
+    match = re.search(r"remaining budget (\d+)s", proc.stderr)
+    assert match is not None, proc.stderr
+    assert 590 <= int(match.group(1)) <= 600, proc.stderr
+    assert "remaining budget -" not in proc.stderr, proc.stderr
+
+
+def test_expired_cutoff_without_fresh_heartbeat_reports_unknown(tmp_path: Path) -> None:
+    """No fresh heartbeat and an expired cutoff means unknown budget, exit 0.
+
+    The cheap path still applies; the script must not invent a budget or emit a
+    misleading negative one.
+    """
+    sha = _sha256(_make_state(tmp_path))
+    proc = _run(
+        tmp_path,
+        FUTURE_GATE,
+        sha,
+        extra_env={"CUTOFF_EPOCH": str(int(time.time()) - 3600)},
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "expired/stale" in proc.stderr, proc.stderr
+    assert "WARN" in proc.stderr, proc.stderr
+    assert "GATE_REACHABLE" not in proc.stderr, proc.stderr
+
+
+def test_expired_cutoff_ignores_stale_heartbeat(tmp_path: Path) -> None:
+    """An old heartbeat must not be used as a live budget after an expired cutoff."""
+    sha = _sha256(_make_state(tmp_path))
+    hb_dir = tmp_path / "runner-temp"
+    _write_heartbeat(hb_dir, _utc_iso_ago(7200), "999999999999")
+    proc = _run(
+        tmp_path,
+        FUTURE_GATE,
+        sha,
+        extra_env={
+            "RUNNER_TEMP": str(hb_dir),
+            "CUTOFF_EPOCH": str(int(time.time()) - 3600),
+        },
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "expired/stale" in proc.stderr, proc.stderr
+    assert "WARN" in proc.stderr, proc.stderr
+    assert "GATE_REACHABLE" not in proc.stderr, proc.stderr
 
 
 def test_hash_drift_exits_3(tmp_path: Path) -> None:
