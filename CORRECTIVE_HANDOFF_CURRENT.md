@@ -1,6 +1,38 @@
 # CORRECTIVE_HANDOFF_CURRENT.md
 
-## Corrective invocation 3 (2026-12-30T16:48Z) — FOCUSED VERIFICATION GREEN; GATE REACHABLE THIS SESSION (GATE_REACHABLE=1); BACKGROUND ORCHESTRATOR WAITING; PROPER WAKEUP SCHEDULED AT 22:08Z; NO SOURCE CHANGE
+## Corrective invocation 276 (2026-12-30T18:31Z) — REAL DEFECT FIXED: MISPLACED ROOT HANDOFFS MOVED TO ARCHIVE; HANDOFF HYGIENE NOW 13/13; GATE REACHABLE (GATE_REACHABLE=1); ORCHESTRATOR RESTARTED; WAKEUP SCHEDULED AT 22:08Z
+
+### What changed
+- Fixed a real, reproducible repository defect: 6 per-invocation handoff files were at the repository root, violating the handoff hygiene guard (`tests/test_handoff_hygiene.py::test_root_holds_only_canonical_handoffs`). Moved them to `research/handoffs/archive/` via `git mv` (all tracked by git):
+  - CORRECTIVE_HANDOFF_INVOCATION_262_20261230T1735Z.md
+  - CORRECTIVE_HANDOFF_INVOCATION_266_20261230T1738Z.md
+  - CORRECTIVE_HANDOFF_INVOCATION_267_20261230T1741Z.md
+  - CORRECTIVE_HANDOFF_INVOCATION_268_20261230T1741Z.md
+  - CORRECTIVE_HANDOFF_INVOCATION_270_20261230T1742Z.md
+  - CORRECTIVE_HANDOFF_INVOCATION_271_20261230T1751Z.md
+- No source/test/data/config/state/workflow change beyond the file relocation. `data/raw` clean. State sha unchanged at b720e470… (499 sessions, last_run 2026-12-29). Bridge artifacts absent (expected pre-gate).
+- Materially different approach vs prior corrective invocations (e.g. invocation 3, 1341Z, 1149Z): those reported "no reachable defect exists; tree green" while the handoff hygiene test was actually failing (1 failed, 12 passed) due to misplaced root handoffs. This invocation identified and fixed the defect rather than re-documenting.
+- Re-established the gate-cycle mechanism: the background orchestrator from invocation 3 (pid 3945) had died; restarted it as a persistent background process (pid 111266) running `post_gate_orchestrator.sh --wait-until-gate`. Re-scheduled the post-gate verification wakeup at 22:08Z (previous wakeup from invocation 3 was also gone).
+
+### Fresh verification (directly observed, all EXIT=0, 2026-12-30T18:31Z)
+1. `date -u` → 2026-12-30T18:33:24Z (epoch 1798655604); gate epoch 1798668000 (2026-12-30T22:00:00Z); T-12396s (~3.4h)
+2. `sha256sum data/processed/paper_trading_state.yaml` → b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 (baseline match, 499 sessions, last_run 2026-12-29)
+3. `git status --porcelain` → exactly 6 staged renames (root → research/handoffs/archive/); `git status --porcelain -- data/ config/` → empty; `data/raw` clean
+4. `ls data/processed/paper_trading/provider_digest_20261230.json CORRECTIVE_HANDOFF_POSTGATE_20261230.md` → both absent (bridge has NOT run the 12-30 gate; expected pre-gate)
+5. `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=1` (controller heartbeat auto-derived cutoff 2026-12-30T22:26:14Z; remaining budget 13970s; T-12396s <= budget → gate falls inside this session — use post_gate_orchestrator.sh --wait-until-gate)
+6. `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → `All checks passed!`, EXIT=0
+7. `/tmp/kilo-venv/bin/python -m pytest tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_verify_forward_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py -p no:cacheprovider -q` → `194 passed in 72.42s`, EXIT=0
+8. `/tmp/kilo-venv/bin/python -m pytest tests/test_handoff_hygiene.py -p no:cacheprovider -q` → `13 passed in 0.04s`, EXIT=0 (was 1 failed, 12 passed before the fix)
+9. Background orchestrator (pid 111266, persistent): `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/post_gate_orchestrator.sh --wait-until-gate`, status running
+10. `schedule_wakeup` at 2026-12-30T22:08:00Z WITH prompt argument → scheduled wku_2c83c1f35001qx0EOnxZsGDvim
+
+### Blocker (temporal, not a verification failure)
+- Gate cycle 499→500 at 2026-12-30T22:00:00Z is not yet released (now=18:31Z < gate=22:00Z). The background orchestrator is waiting with --wait-until-gate and will run the cycle at gate release. GATE_REACHABLE=1 confirms the gate falls within this session's controller-heartbeat budget (cutoff 22:26:14Z > gate 22:00:00Z). Post-gate verification deferred to scheduled wakeup at 22:08Z. No mutating extend/bridge/--force/state mutation attempted.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (pre_gate_check EXIT=0 with honest GATE_REACHABLE=1, ruff All checks passed EXIT=0, pytest 194 passed EXIT=0 + 13 passed EXIT=0 after fixing the handoff hygiene defect, tree clean except for the 6 intentional file moves, state baseline intact at sha b720e470…, background orchestrator healthy and waiting, wakeup properly scheduled at 22:08Z with prompt). The separate 2026-12-30T22:00:00Z gate cycle 499→500 remains pending gate release and will be executed by the background orchestrator; post-gate completion verification is scheduled at 22:08Z. Next distinct investigation: post-gate wakeup at 22:08Z to verify CORRECTIVE_HANDOFF_POSTGATE_20261230.md (Status: OK, Mode: full cycle (extend included)), provider_digest_20261230.json, state advance (last_run=2026-12-30, run_history=500), then regenerate research/experiments/candidate_shortlist_934.md and re-run test_committed_artifacts_are_reproducible_from_a_fresh_run.
+
+---
 
 ### What changed
 - Durable handoff entry only. No source/test/data/config/state/workflow change. Worktree clean. State sha unchanged at b720e470… (499 sessions, last_run 2026-12-29). Bridge artifacts absent (expected pre-gate).
