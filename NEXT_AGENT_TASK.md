@@ -231,3 +231,9 @@ At/after gate:
 ```
 GATE_EPOCH=1798668000 STATE_SHA256=<current post-499 sha> bash scripts/post_gate_orchestrator.sh
 ```
+
+## Handoff (invocation 3, 2026-12-30T04:20Z)
+- Durable correction committed as `ee7d600` ("Fix tsmomentum generator lint and add report reproducibility test"): wraps the implicit string concatenations in `research/tsmomentum_same_session_vol_correction.py` (ruff ISC004/PLW1510) and adds `tests/test_tsmomentum_report_reproducibility.py`, which regenerates the committed report/experiment into a temp dir and asserts byte-identity with `OVERALL: PASS` and `check=False`. Commit is local and unpushed; no gate/state/config/data change.
+- Post-commit verification: ruff on both files and repo-wide exit 0; focused test `1 passed in 122.11s`; 7-module gate suite `194 passed in 58.13s`; `git status --porcelain` clean before the doc edit; `pre_gate_check.sh` with baseline sha `b720e470...` exits 0 `PRE-GATE OK` / `GATE_REACHABLE=0` (T-63665s; absolute cutoff 2026-12-30T02:41:43Z already passed). One intermediate gate-suite run showed an order-dependent `canonical data/raw unchanged` failure that passed in isolation and on rerun (final green).
+- Durable handoff: `research/handoffs/CORRECTIVE_HANDOFF_INVOCATION_3_20261230T0420Z.md`; worker disposition written for recommendation `...-0039-aa7e61b626e1`.
+- Blocker: hard clock only — 499→500 gate `2026-12-30T22:00:00Z` (epoch `1798668000`) unreachable before the ~02:41:43Z cutoff. No mutating extend/bridge, no `--force`, no manual gate commit. Next task unchanged: at/after the gate, bridge-check the 12-30 artifacts, run at most one `GATE_EPOCH=1798668000 STATE_SHA256=b720e470... bash scripts/post_gate_orchestrator.sh`, regenerate `candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, then retarget to 500→501 at 2026-12-31T22:00:00Z (epoch `1798754400`) with the new post-500 sha.
