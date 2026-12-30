@@ -29,7 +29,7 @@ This report is the long-form evidence behind the search record `research/experim
 
 ## 3. Measured inventory of `data/raw/`
 
-42 files, 2091 files under `data/` in total, 21 under `config/`.
+42 files, 2096 files under `data/` in total, 21 under `config/`.
 
 | File | Kind | Rows | First | Last | Modal spacing | Missing close | Duplicate stamps | Non-positive close | Zero-volume rows | Median $/day |
 |---|---|---|---|---|---|---|---|---|---|---|
