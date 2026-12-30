@@ -1,5 +1,29 @@
 # CORRECTIVE_HANDOFF_CURRENT.md
 
+## Corrective invocation 270 (2026-12-30T07:33Z) — FULL SUITE GREEN (3588 passed, 6 skipped, exit 0); GATE TEMPORALLY BLOCKED; 9 HISTORICAL FAILURES RESOLVED BY dbb5bbc; NO REACHABLE DEFECT; NO CODE CHANGE
+
+### What changed
+- No source/test/data/config/state/workflow/code change. Only this handoff entry (documentation); the worktree was clean at HEAD `dcb8cc0` before it. No commit made by this worker (controller checkpoints).
+- Confirmed the 9 failures recorded in `/tmp/full_pytest_corrective3.log` (04:46Z) are resolved by commit `dbb5bbc` (2026-12-30T06:08:58Z), which regenerated the stale `paper_record_raw_coverage_001`, `paper_trading_artifact_reconciliation_001`, `regime_lag_record_counterfactual_001`, `tsmomentum_fold_regime_attribution_001`, `tsmomentum_rolling63_weakness_diagnosis_001` and `tsmomentum_vol_estimate_consolidation_001` artifacts.
+
+### Fresh verification (directly observed, all EXIT=0)
+- `date -u` -> 2026-12-30T07:32:37Z (epoch 1798624357); gate epoch `1798668000` (2026-12-30T22:00:00Z); T-53643s (~14.9h); `GATE_REACHABLE=0` (pre-gate, no run).
+- `sha256sum data/processed/paper_trading_state.yaml` -> `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4` (499 sessions, last_run 2026-12-29) baseline intact.
+- `git status --porcelain` -> empty before this entry; `git status --porcelain -- data/ config/` -> empty; `data/raw` clean.
+- 12-30 bridge artifacts absent; 12-29 bridge present with prior cycle `Status: OK` / `Gate state: released`.
+- `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` -> All checks passed, EXIT=0.
+- Focused 7-module gate suite -> 194 passed in 56.60s, EXIT=0.
+- Fold/shortlist tests (`test_tsmomentum_fold_regime_attribution.py`, `test_tsmomentum_fold_regime_bootstrap_ci.py`, `test_candidate_shortlist_934.py`) -> 87 passed in 55.78s, EXIT=0.
+- Full suite `/tmp/kilo-venv/bin/python -m pytest -q -p no:cacheprovider` -> **3588 passed, 6 skipped, 6 warnings in 2583.88s (0:43:03), FULL_PYTEST_EXIT=0** (log `/tmp/full_pytest_20261230T0647Z.log`).
+
+### Blocker
+- Hard clock only: gate cycle 499->500 cannot run until 2026-12-30T22:00:00Z (~14.9h); session cutoff precedes it. No mutating extend/bridge before gate; no `--force`. No reachable functional defect and no code change.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — full suite green (3588 passed, 6 skipped, exit 0), focused suites green, ruff clean, tree clean, state baseline intact, gate artifacts absent as expected; the 9 historical full-suite failures are resolved by `dbb5bbc` and do not recur. Next distinct investigation: execute 499->500 at/after 2026-12-30T22:00:00Z — first bridge-check `data/processed/paper_trading/provider_digest_20261230.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261230.md`; if absent and now >= gate, run at most one `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/post_gate_orchestrator.sh` (no `--force`; `--wait-until-gate` only if budget reaches gate). Then regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget to 500->501 at 2026-12-31T22:00:00Z (epoch `1798754400`) with the new post-500 sha.
+
+---
+
 ## Corrective invocation 269 (2026-12-30T06:42Z) — FOCUSED VERIFICATION GREEN; GATE TEMPORALLY BLOCKED; NO REACHABLE DEFECT; MATERIAL DIFFERENT APPROACH (PROVIDER-FREE LOCAL VERIFICATION VS MODEL-PROVIDER-DEPENDENT PRIOR INVOCATION)
 
 ### What changed
