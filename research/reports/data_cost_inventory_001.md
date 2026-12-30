@@ -114,7 +114,7 @@ Measured equity-session lag behind the newest equity bar (2026-12-24): 2024-12-3
 |---|---|---|---|---|---|
 | `data/processed/(top level)` | 18 | 16 | 101638 | 1993-01-29 | 2026-10-09 |
 | `data/processed/crypto` | 2 | 2 | 4928 | 2020-01-02 | 2026-09-30 |
-| `data/processed/paper_trading` | 2024 | 1992 | 4980 | 2025-01-02 | 2026-12-28 |
+| `data/processed/paper_trading` | 2029 | 1996 | 4990 | 2025-01-02 | 2026-12-29 |
 
 The processed tree is a research output, not an independent data source: it is derived from `data/raw/` plus the committed code. It is inventoried here for completeness and is not used as a scored candidate's evidence base.
 
