@@ -1,4 +1,4 @@
-last_run_date: '2026-12-29'
+last_run_date: '2026-12-30'
 current_positions:
   SPY: 0.0
   QQQ: 0.0
@@ -507,6 +507,7 @@ cumulative_returns:
 - 0.002777923924172828
 - -0.0020785576310336077
 - -0.00017087267780768414
+- 0.0
 cumulative_pnl:
 - 194.62434871237997
 - 695.0473902981554
@@ -1007,6 +1008,7 @@ cumulative_pnl:
 - 364.43486463781767
 - -273.44274496800426
 - -22.43227469715662
+- 0.0
 cumulative_dates:
 - '2025-01-02'
 - '2025-01-03'
@@ -1507,27 +1509,20 @@ cumulative_dates:
 - '2026-12-24'
 - '2026-12-28'
 - '2026-12-29'
+- '2026-12-30'
 peak_nav: 139120.07235486925
 current_nav: 131258.20887264865
 max_drawdown: -0.06562469374042057
 drift_flags:
-  high_turnover:
-    value: 0.5695755926922805
-    threshold: 0.5
-    date: '2026-12-29'
-  regime_flip:
-    from: 1.0
-    to: 0.0
-    date: '2026-12-29'
   low_rolling_sharpe:
-    value: -1.5803548022433118
+    value: -1.5015824982021306
     threshold: 0.5
-    date: '2026-12-29'
-    persistence_days: 43
+    date: '2026-12-30'
+    persistence_days: 44
   regime_persistence_low:
-    value: 1
+    value: 2
     threshold: 5
-    date: '2026-12-29'
+    date: '2026-12-30'
 run_history:
 - date: '2025-01-02'
   nav: 100194.62434871239
@@ -6020,13 +6015,22 @@ run_history:
   dd_scale: 1.0
   regime_exposure: 0.0
   n_positions: 0
+- date: '2026-12-30'
+  nav: 131258.20887264865
+  daily_return: 0.0
+  daily_pnl: 0.0
+  turnover: 0.0
+  vol_scale: 0.5704755203073357
+  dd_scale: 1.0
+  regime_exposure: 0.0
+  n_positions: 0
 previous_regime_exposure: 0.0
-rolling_sharpe_63d: -1.5803548022433118
-rolling_max_dd_63d: -0.06046649651373992
-regime_persistence_days: 1
+rolling_sharpe_63d: -1.5015824982021306
+rolling_max_dd_63d: -0.06046649651374003
+regime_persistence_days: 2
 vol_scale_min: 0.43731674589035896
 vol_scale_max: 1.0
 dd_scale_min: 1.0
 dd_scale_max: 1.0
-turnover_median: 0.0013769287729697988
+turnover_median: 0.001325533221423203
 turnover_p95: 0.5
