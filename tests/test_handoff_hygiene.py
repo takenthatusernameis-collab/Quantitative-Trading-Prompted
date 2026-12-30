@@ -210,3 +210,33 @@ def test_multiple_current_handoffs_detected(tmp_path, monkeypatch) -> None:
 
     current = [p for p in mod._root_handoffs() if p.name == mod._CANONICAL_CURRENT]
     assert len(current) == 1  # Glob returns unique paths; this tests the assertion logic
+
+
+def test_root_postgate_regex_structural_only_all_digit_dates():
+    """The gate-record regex is purely structural: any 8 digits match."""
+    import tests.test_handoff_hygiene as mod
+
+    for name in [
+        "CORRECTIVE_HANDOFF_POSTGATE_20260000.md",
+        "CORRECTIVE_HANDOFF_POSTGATE_00000000.md",
+        "CORRECTIVE_HANDOFF_POSTGATE_99999999.md",
+    ]:
+        assert mod._ROOT_POSTGATE_RE.match(name), f"should match (structural): {name}"
+
+
+def test_root_handoffs_lexicographic_current_before_postgate(tmp_path, monkeypatch):
+    """_root_handoffs is lexicographic: CURRENT sorts before any POSTGATE_ record."""
+    import tests.test_handoff_hygiene as mod
+
+    fake_root = tmp_path / "repo"
+    fake_root.mkdir()
+    (fake_root / "CORRECTIVE_HANDOFF_CURRENT.md").write_text("current")
+    (fake_root / "CORRECTIVE_HANDOFF_POSTGATE_20261214.md").write_text("gate")
+    (fake_root / "CORRECTIVE_HANDOFF_AAA.md").write_text("aaa")
+    monkeypatch.setattr(mod, "REPO_ROOT", fake_root)
+
+    names = [p.name for p in mod._root_handoffs()]
+    assert names == sorted(names)
+    assert names.index("CORRECTIVE_HANDOFF_CURRENT.md") < names.index(
+        "CORRECTIVE_HANDOFF_POSTGATE_20261214.md"
+    )
