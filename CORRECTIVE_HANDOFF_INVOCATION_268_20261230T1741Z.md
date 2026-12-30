@@ -1,0 +1,9 @@
+# Corrective Invocation 268 — 2026-12-30T17:41Z
+
+- **Status:** BLOCKED (hard clock; gate not yet released).
+- **Fresh check:** `date -u` = 2026-12-30T17:41:24Z; gate 2026-12-30T22:00:00Z (epoch 1798668000); T-15516s (~4.31h). State sha `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4` matches (499 sessions, last_run 2026-12-29). `data/raw` clean; `data/` and `config/` clean. 12-30 bridge artifacts absent (gate not run); 12-29 bridge present (prior cycle OK).
+- **Pre-gate check:** `CUTOFF_EPOCH=1798668000 GATE_EPOCH=1798668000 STATE_SHA256=b720e470... bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=1` (T-15516s <= cutoff; gate falls inside this session).
+- **Action taken:** None mutating. Persistent orchestrator (`--wait-until-gate`) already running and will execute the 499→500 cycle automatically at gate release. No second concurrent instance, no `--force`, no pre-gate extend/bridge, no manual commit. No timestamp-only edit to NEXT_AGENT_TASK.md (continuation rule prohibits churn while baseline unchanged).
+- **Next task (unchanged):** execute 499→500 at/after 2026-12-30T22:00:00Z (epoch `1798668000`) with baseline sha `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4`. Bridge-check first; if absent and now >= gate, the running orchestrator (or a single `post_gate_orchestrator.sh --wait-until-gate`) runs the cycle. Then regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, retarget to 500→501 at 2026-12-31T22:00:00Z (epoch `1798754400`) using the new post-499 sha.
+EOF
+echo "written"; ls -la CORRECTIVE_HANDOFF_INVOCATION_268_20261230T1741Z.md
