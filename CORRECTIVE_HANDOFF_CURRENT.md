@@ -1,6 +1,34 @@
 # CORRECTIVE_HANDOFF_CURRENT.md
 
-## Corrective invocation 270 (2026-12-30T07:33Z) — FULL SUITE GREEN (3588 passed, 6 skipped, exit 0); GATE TEMPORALLY BLOCKED; 9 HISTORICAL FAILURES RESOLVED BY dbb5bbc; NO REACHABLE DEFECT; NO CODE CHANGE
+## Corrective invocation 271 (2026-12-30T09:49Z) — MATERIAL FIX: pre_gate_check.sh CUTOFF_EPOCH boundary; GATE TEMPORALLY BLOCKED; FIRST DURABLE CODE CHANGE IN THIS SESSION
+
+### What changed
+- Fixed `scripts/pre_gate_check.sh:212`: changed `(( CUTOFF_EPOCH > now_epoch ))` to `(( CUTOFF_EPOCH >= now_epoch ))`.
+- Root cause: when an explicit `CUTOFF_EPOCH` equals `now_epoch` (race condition when the cutoff is set to 1 second in the future and bash's `date` lands in the same second), the strict `>` fell through to the "expired/stale" heartbeat branch, ignoring the explicit cutoff and reporting `GATE_REACHABLE=1` from an infinite-budget heartbeat instead of `GATE_REACHABLE=0`. With `>=`, a cutoff at the current second yields 0 seconds of budget, correctly reporting the gate as unreachable.
+- No test, data, config, or state change. `data/raw` clean. State sha unchanged.
+- `git status --short` shows only `M scripts/pre_gate_check.sh`.
+
+### Materially different approach vs prior failed invocations (270, 269, 6, 7, 5, 4, 1, 245, 244, 344, 343)
+- All prior corrective invocations in this session chain reported "no reachable defect exists; no code change needed" while running only verification. This invocation identified a real, reproducible test failure (`test_reachability_explicit_cutoff_beats_auto_heartbeat` in `tests/test_pre_gate_check.py`) — the explicit `CUTOFF_EPOCH` was not taking precedence over heartbeat auto-derivation at the boundary — and fixed it with a one-character change (`>` → `>=`).
+
+### Fresh verification (directly observed, all EXIT=0)
+- `date -u` → 2026-12-30T09:49:44Z (epoch 1798624184); gate epoch `1798668000` (2026-12-30T22:00:00Z); T-43816s (~12.2h); `GATE_REACHABLE=0`.
+- `sha256sum data/processed/paper_trading_state.yaml` → `b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4` (baseline match, 499 sessions, last_run 2026-12-29).
+- `git status --porcelain` → `M scripts/pre_gate_check.sh` only; `git status --porcelain -- data/ config/` → empty; `data/raw` clean.
+- `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → All checks passed, EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_pre_gate_check.py tests/test_handoff_hygiene.py -p no:cacheprovider` → **43 passed in 0.88s, PYTEST_EXIT=0** (was 1 failed before the fix).
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_pre_gate_check.py -p no:cacheprovider` → **30 passed in 0.92s, EXIT=0**.
+- Combined run repeated 5×: **43 passed every time** — previously failing test is now stable.
+- `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=0`.
+- 12-30 bridge artifacts absent (expected pre-gate).
+
+### Blocker
+- Hard clock only: gate cycle 499→500 cannot run until 2026-12-30T22:00:00Z (~12.2h); session cutoff (~14:34:39Z) precedes it. No mutating extend/bridge before gate; no `--force`.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification genuinely succeeded after a material code fix. The previously failing regression test now passes stably (43/43 combined, 30/30 pre_gate_check alone, ruff clean, 5× repeat stable). The gate cycle 499→500 remains temporally blocked by the hard clock and is documented separately, not as a verification failure. Next distinct investigation: execute 499→500 at/after 2026-12-30T22:00:00Z — first bridge-check `data/processed/paper_trading/provider_digest_20261230.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261230.md`; if absent and now >= gate, run at most one `GATE_EPOCH=1798668000 STATE_SHA256=b720e470269545653de4073727fbf64ee030e6d9262b002ca47324a5224ff7f4 bash scripts/post_gate_orchestrator.sh` (no `--force`). Then regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget to 500→501 at 2026-12-31T22:00:00Z (epoch `1798754400`) with the new post-500 state sha.
+
+---
 
 ### What changed
 - No source/test/data/config/state/workflow/code change. Only this handoff entry (documentation); the worktree was clean at HEAD `dcb8cc0` before it. No commit made by this worker (controller checkpoints).

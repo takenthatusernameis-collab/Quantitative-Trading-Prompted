@@ -209,7 +209,7 @@ derive_cutoff_from_heartbeat() {
 }
 
 if [[ -n "$CUTOFF_EPOCH" ]]; then
-  if (( CUTOFF_EPOCH > now_epoch )); then
+  if (( CUTOFF_EPOCH >= now_epoch )); then
     budget_remaining=$(( CUTOFF_EPOCH - now_epoch ))
     cutoff_human="$(date -u -d "@$CUTOFF_EPOCH" +%FT%TZ 2>/dev/null || echo "$CUTOFF_EPOCH")"
     budget_source="absolute CUTOFF_EPOCH=$CUTOFF_EPOCH ($cutoff_human)"
