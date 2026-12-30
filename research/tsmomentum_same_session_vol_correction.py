@@ -1159,35 +1159,51 @@ def run_correction(
                 "invalidate published evidence for no decision-relevant gain."
             ),
             "re_derivation_plan": [
-                "0. The seven research scripts that still inline the same-session estimate "
-                "(run_cycle5.py, run_cycle13.py, run_cycle15.py, run_cycle15_c4_corrected.py, "
-                "run_cycle18.py, run_cycle19.py, month_end_candidate_reaudit.py) must route "
-                "through the shared src/evaluation/risk.py::realized_vol_scale and accept the "
-                "same default-off switch, so that a future adoption cannot be partial: one "
-                "implementation, not two.",
-                "1. src/simulation/engine.py: keep the switch default-off until the live "
-                "record is restarted, then set lag_vol_estimate: true in the (new) "
-                "simulation config for records started from that point on; never rewrite a "
-                "committed record.",
-                "2. research/experiments/tsmomentum_regime_filter_wf_001.md: publish a "
-                "labelled successor record (new file) with the corrected 48-fold table; do "
-                "not overwrite the published one.",
-                "3. The SMA-window plateau table of the same published record: re-derive on "
-                "the corrected path in the same successor record.",
-                "4. data/processed/paper_trading_state.yaml: keep the committed 453-session "
-                "record as published; if a corrected record is started, publish it as a new "
-                "state file with its own drift flags and gate table.",
-                "5. research/reports/paper_trading_validation_002.md, go_no_go_evaluation_002.md "
-                "and deployment_dossier_001.md: add dated addenda with the corrected gate "
-                "values; do not rewrite the published values.",
-                "6. research/reports/opportunity_shortlist.md and the README cycle log: "
-                "re-state the incumbent's score with the corrected statistics only after "
-                "the successor record exists.",
-                "7. A corrected live record must be started fresh, not appended to the "
-                "committed one: a record that mixes the two paths measures neither. The "
-                "track_record_length gate needs 126 sessions, and the corrected path's own "
-                "2018-2026 backtest reference is 1.335983, so the unchanged PSR reference "
-                "1.4178 is a stricter bar than that record's own backtest.",
+                (
+                    "0. The seven research scripts that still inline the same-session estimate "
+                    "(run_cycle5.py, run_cycle13.py, run_cycle15.py, run_cycle15_c4_corrected.py, "
+                    "run_cycle18.py, run_cycle19.py, month_end_candidate_reaudit.py) must route "
+                    "through the shared src/evaluation/risk.py::realized_vol_scale and accept the "
+                    "same default-off switch, so that a future adoption cannot be partial: one "
+                    "implementation, not two."
+                ),
+                (
+                    "1. src/simulation/engine.py: keep the switch default-off until the live "
+                    "record is restarted, then set lag_vol_estimate: true in the (new) "
+                    "simulation config for records started from that point on; never rewrite a "
+                    "committed record."
+                ),
+                (
+                    "2. research/experiments/tsmomentum_regime_filter_wf_001.md: publish a "
+                    "labelled successor record (new file) with the corrected 48-fold table; do "
+                    "not overwrite the published one."
+                ),
+                (
+                    "3. The SMA-window plateau table of the same published record: re-derive on "
+                    "the corrected path in the same successor record."
+                ),
+                (
+                    "4. data/processed/paper_trading_state.yaml: keep the committed 453-session "
+                    "record as published; if a corrected record is started, publish it as a new "
+                    "state file with its own drift flags and gate table."
+                ),
+                (
+                    "5. research/reports/paper_trading_validation_002.md, go_no_go_evaluation_002.md "
+                    "and deployment_dossier_001.md: add dated addenda with the corrected gate "
+                    "values; do not rewrite the published values."
+                ),
+                (
+                    "6. research/reports/opportunity_shortlist.md and the README cycle log: "
+                    "re-state the incumbent's score with the corrected statistics only after "
+                    "the successor record exists."
+                ),
+                (
+                    "7. A corrected live record must be started fresh, not appended to the "
+                    "committed one: a record that mixes the two paths measures neither. The "
+                    "track_record_length gate needs 126 sessions, and the corrected path's own "
+                    "2018-2026 backtest reference is 1.335983, so the unchanged PSR reference "
+                    "1.4178 is a stricter bar than that record's own backtest."
+                ),
             ],
         },
         "verdict": verdict,
