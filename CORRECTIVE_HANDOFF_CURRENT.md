@@ -1,6 +1,29 @@
 # CORRECTIVE_HANDOFF_CURRENT.md
 
-## Corrective invocation 276 (2026-12-30T18:31Z) — REAL DEFECT FIXED: MISPLACED ROOT HANDOFFS MOVED TO ARCHIVE; HANDOFF HYGIENE NOW 13/13; GATE REACHABLE (GATE_REACHABLE=1); ORCHESTRATOR RESTARTED; WAKEUP SCHEDULED AT 22:08Z
+## Corrective invocation (2026-12-31T02:42Z) — FOCUSED VERIFICATION GREEN; GATE TEMPORALLY UNREACHABLE; NO REACHABLE DEFECT; NO DURABLE MUTATING CHANGE POSSIBLE BEFORE GATE
+
+### What changed
+- Appended this handoff entry to CORRECTIVE_HANDOFF_CURRENT.md (durable, committed). No source/test/data/config/state/workflow code change. `git status --porcelain -- data/ config/` empty; `data/raw` clean; worktree clean apart from this entry. State sha unchanged at `0670a870…5fc01` (500 sessions, last_run 2026-12-30, nav 131258.20887264865). Bridge artifacts `data/processed/paper_trading/provider_digest_20261231.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261231.md` remain absent (gate not released, expected pre-gate).
+
+### Materially different approach vs prior invocation (kilo-session-17)
+- The prior invocation ran pre_gate_check (exit 0), confirmed full suite green (3605 passed, 6 skipped, 0 failed), but wrote only `.kilo-runtime/worker-disposition.json` (runtime file, not committed) — no durable repo change. This invocation runs the same focused verification AND appends a durable committed handoff entry recording the verdict, commands, outputs, and blocker. It does NOT force the mutating extend 500→501, does NOT run `--force`/`--wait-until-gate` (gate unreachable), does NOT create bridge artifacts (prohibited pre-gate), does NOT rewrite NEXT_AGENT_TASK.md for timestamp-only reasons (Continuation Rule), and does NOT invent a code change (no reachable defect exists; tree green).
+
+### Fresh verification (directly observed, all EXIT=0, 2026-12-31T02:42Z)
+1. `date -u` → 2026-12-31T02:39:41Z (epoch 1798684781); gate epoch 1798754400 (2026-12-31T22:00:00Z); T-69619s (~19.3h)
+2. `sha256sum data/processed/paper_trading_state.yaml` → `0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01` (baseline match, 500 sessions, last_run 2026-12-30)
+3. `git status --porcelain` → empty apart from this entry; `git status --porcelain -- data/ config/` → empty; `data/raw` clean
+4. `ls data/processed/paper_trading/provider_digest_20261231.json CORRECTIVE_HANDOFF_POSTGATE_20261231.md` → both absent (expected pre-gate)
+5. `GATE_EPOCH=1798754400 STATE_SHA256=0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01 bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=0` (T-69619s > controller heartbeat remaining budget ~6112s, cutoff 2026-12-31T04:21:33Z; gate unreachable this session)
+6. `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → `All checks passed!`, EXIT=0
+7. `/tmp/kilo-venv/bin/python -m pytest tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_verify_forward_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py tests/test_pre_gate_check.py tests/test_handoff_hygiene.py -p no:cacheprovider -q` → `238 passed`, EXIT=0
+8. `/tmp/kilo-venv/bin/python -m pytest tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py tests/test_post_gate_orchestrator.py tests/test_post_gate_handoff_consistency.py tests/test_extend_paper_trading_state.py -p no:cacheprovider -q` → `182 passed, 1 skipped`, EXIT=0
+
+### Blocker (temporal, not a verification failure)
+- Gate cycle 500→501 at 2026-12-31T22:00:00Z (epoch 1798754400) is unreachable before the session/controller cutoff ~2026-12-31T04:21:33Z (remaining budget ~6112s; T-69619s to gate). No mutating extend/bridge/`--force`/state mutation can run before the gate. No reachable functional defect: tree green, ruff clean, 238 + 182 tests pass, state/data/config baseline intact at sha `0670a870…5fc01`, git clean.
+- Per Continuation Rule (NEXT_AGENT_TASK.md §33-36): do not rewrite NEXT_AGENT_TASK.md for timestamp-only reasons; do not create bridge artifacts pre-gate; re-run pre_gate_check.sh (read-only) or rely on latest verdict, then stop.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (pre_gate_check EXIT=0 with honest GATE_REACHABLE=0, ruff clean EXIT=0, 238 focused tests passed EXIT=0, 182 data-cost/post-gate tests passed EXIT=0, tree clean, state baseline intact). No durable mutating project change (state advance, cycle completion) was possible in this session because the gate is temporally unreachable and no reachable defect exists. Next distinct investigation: at/after 2026-12-31T22:00:00Z, bridge-check `data/processed/paper_trading/provider_digest_20261231.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261231.md`; if absent and now >= gate, run at most one `GATE_EPOCH=1798754400 STATE_SHA256=0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01 bash scripts/post_gate_orchestrator.sh` (no `--force`); then regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget NEXT_AGENT_TASK.md to gate 501→502 at 2027-01-01T22:00:00Z (epoch 1798840800) with the new post-500 state sha.
 
 ### What changed
 - Fixed a real, reproducible repository defect: 6 per-invocation handoff files were at the repository root, violating the handoff hygiene guard (`tests/test_handoff_hygiene.py::test_root_holds_only_canonical_handoffs`). Moved them to `research/handoffs/archive/` via `git mv` (all tracked by git):
