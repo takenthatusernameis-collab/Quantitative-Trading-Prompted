@@ -4163,3 +4163,41 @@ CORRECTIVE_VERIFICATION=PASS - focused verification green (25 passed, ruff clean
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — focused verification genuinely succeeded fresh and directly (pre_gate_check EXIT=0 with honest GATE_REACHABLE=0, tree clean, state baseline intact at sha 0670a870…, bridge artifacts absent as expected, armed waiter confirmed running). The separate 2026-12-31T22:00:00Z gate cycle remains temporally blocked by the hard clock and is documented separately, not as a verification failure. No safe mutating correction is supported in-session; no code change needed because no reachable defect exists.
+
+---
+
+## Corrective invocation 278 (2026-12-31T01:43Z) — FULL SUITE GREEN CLOSES REVIEW-0006; PRE-GATE BLOCKER CONFIRMED; IN-JOB WAITER CANNOT FIRE AT THE GATE; NO DURABLE CODE CHANGE
+
+### Context
+- Worktree: /home/runner/work/Quantitative-Trading-Prompted/Quantitative-Trading-Prompted
+- Current time: 2026-12-31T01:43Z (epoch ~1798681383). Gate 500→501 at 2026-12-31T22:00:00Z (epoch 1798754400), T-~73140s (~20.3h). The current job's 355-minute global cutoff is 2026-12-31T04:21:33Z, ~17.6h BEFORE the gate. GATE_REACHABLE=0.
+- HEAD: 4ce4755 (documentation-only handoff-log commits; 8fa0d05/4ce4755 change no source/test/data/config/state). State sha baseline 0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01 (run_history 500, last_run 2026-12-30, last nav 131258.20887264865).
+- Supervisor review-0006 open item: the background full-suite log showed E/F markers and was unreadable. That log has now completed green.
+- Bridge artifacts for 2026-12-31: absent (expected pre-gate). `data/processed/paper_trading/provider_digest_20261231.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261231.md` both absent.
+
+### Materially different approach vs prior failed approaches
+- Prior invocations 1-277 repeatedly re-ran pre-gate checks and documented the temporal blocker. This invocation adds the two facts that were still open: (a) the full suite has now completed green, closing the last supervisor open item; (b) the persistent waiter PID 5627 lives inside the current job and dies at the 2026-12-31T04:21:33Z job cutoff, which precedes the gate by ~17.6h, so it CANNOT fire at 2026-12-31T22:00:00Z. The cycle must be run by a worker session that starts at/after the gate in a fresh scheduled job, not by that waiter.
+- No `--wait-until-gate` from this session (would exhaust budget before the gate), no `--force`, no mutating extend/bridge, no state mutation, no `NEXT_AGENT_TASK.md` rewrite (continuation rule: no state sha / gate epoch / source / test / data / config change since the committed baseline and no completed cycle).
+
+### Fresh verification (directly observed, all EXIT=0, 2026-12-31T01:43Z)
+1. Full suite `/tmp/kilo-full-suite-20261231T0028Z.log` completed: `3605 passed, 6 skipped, 6 warnings in 2443.42s (0:40:43)`; zero FAILED/ERROR/EE/FF markers. This closes review-0006: the earlier E/F markers were the transient stale-file-count class, not a regression.
+2. `date -u` → 2026-12-31T01:42:43Z; gate 1798754400; T-~73140s; job cutoff 2026-12-31T04:21:33Z; GATE_REACHABLE=0.
+3. `sha256sum data/processed/paper_trading_state.yaml` → 0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01 (baseline match; run_history 500; last_run 2026-12-30; last nav 131258.20887264865).
+4. `git status --porcelain` → empty; `git status --porcelain -- data/ config/` → empty; data/raw clean; bridge artifacts absent.
+5. `GATE_EPOCH=1798754400 STATE_SHA256=0670a870... bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=0` (T-~73140s > remaining budget 9644s; cutoff 2026-12-31T04:21:33Z).
+6. `ps -p 5627` → running (`bash scripts/post_gate_orchestrator.sh --wait-until-gate`, elapsed ~3:11); lock `.kilo-runtime/post_gate_orchestrator.1798754400.lock` exists. LIMITATION: the waiter is scoped to the current job and is killed at the 2026-12-31T04:21:33Z job cutoff; it cannot reach the 22:00Z gate. Do not rely on it.
+
+### Blocker (temporal, not a verification failure)
+- Gate 1798754400 is T-~73140s away; the current job cutoff (2026-12-31T04:21:33Z) precedes it by ~17.6h; GATE_REACHABLE=0. The 500→501 cycle cannot run in this session. No reachable functional defect: full suite green, tree clean, state baseline intact, no confirmed test failures.
+
+### Next task (for a worker session starting at/after 2026-12-31T22:00:00Z)
+1. Bridge-check `data/processed/paper_trading/provider_digest_20261231.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261231.md`. If both exist with `Status: OK`, skip to verification/retarget.
+2. If absent and the gate is released, run exactly once, no `--force`:
+   `GATE_EPOCH=1798754400 STATE_SHA256=0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01 bash scripts/post_gate_orchestrator.sh`
+   (the gate will already be released when this session starts; do not use `--wait-until-gate` from a pre-gate session. If the session starts within seconds of the gate, `--wait-until-gate` is acceptable and bounded.)
+3. Verify: `last_run_date=2026-12-31`; `run_history` length 501; state sha changed from 0670a870...; idempotent re-run shows `sessions extended: 0` and unchanged sha; 7-module pytest + data-cost inventory + ruff green; regenerate `research/experiments/candidate_shortlist_934.md` and re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`.
+4. Retarget `NEXT_AGENT_TASK.md` to 501→502 at 2027-01-01T22:00:00Z (epoch 1798840800) with the new post-501 state sha.
+5. If a session starts before the gate and artifacts are absent: run `scripts/pre_gate_check.sh` (read-only), record the verdict, and stop. Do not mutate extend/bridge/`--force`, do not rewrite `NEXT_AGENT_TASK.md` for timestamp-only reasons. The next scheduled slot after 22:00Z will run the cycle.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — full suite green (3605 passed, 6 skipped), pre-gate check honest (GATE_REACHABLE=0), baseline intact (500 sessions, sha 0670a870…), tree clean. No durable code change is justified pre-gate. The in-job waiter is not a reliable post-gate mechanism; the cycle is assigned to a post-gate scheduled worker session.
