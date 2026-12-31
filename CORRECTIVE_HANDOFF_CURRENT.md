@@ -4409,3 +4409,36 @@ CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh a
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (pre_gate_check EXIT=0 with honest GATE_REACHABLE=0, tree clean, state baseline intact at sha `0670a870…5fc01`, gate artifacts absent as expected). The separate 2026-12-31T22:00:00Z gate cycle remains temporally blocked by the hard clock and is documented separately, not as a verification failure. No safe mutating correction is supported in-session; no code change needed because no reachable defect exists. Next distinct investigation: at/after 2026-12-31T22:00:00Z, bridge-check `data/processed/paper_trading/provider_digest_20261231.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261231.md`; if absent and now >= gate, run at most one `GATE_EPOCH=1798754400 STATE_SHA256=0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01 bash scripts/post_gate_orchestrator.sh` (no `--force`); then regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget NEXT_AGENT_TASK.md to gate 501→502 at 2027-01-01T22:00:00Z (epoch 1798840800) with the new post-501 state sha.
+
+
+---
+
+## Corrective invocation 1 (2026-12-31T08:32Z) — SUPERVISOR 0100 CORRECTION: PROVED WEAKENED TEST ASSERTION `-m venv` → `pip install`; FIX IS REAL (buggy-script proof); UNCOMMITTED BY DESIGN; GATE TEMPORALLY BLOCKED
+
+### What changed
+- Strengthened `tests/test_provision_kilo_venv.py` line 79 from the weakened assertion `assert any("-m venv" in line for line in log.read_text().splitlines())` to `assert any("pip install" in line for line in log.read_text().splitlines())`.
+- This is a **test-only** change (no source/production/data/config/state/workflow change). The provision script (`scripts/provision_kilo_venv.sh`) is unchanged — it already calls pip install (lines 43 and 52); the old test merely failed to verify it.
+- The change is **uncommitted by design** (per the rule that the worker does not commit unless the user asks; repo convention is that the controller `kilo-autonomous` checkpoints commits). It sits in the working tree and is documented here for controller commit.
+- Durable handoff entry only (this section). No commit made by this worker.
+
+### Materially different approach vs prior invocations
+- Prior invocations repeatedly re-ran verification and reported "no reachable defect exists; tree green." This invocation independently audited the provision test's assertion coverage and found the committed test still had the weakened `-m venv` assertion, then proved the fix with a **buggy-script test**: a provision script with ALL `pip install` lines removed still exits 0 and prints "provisioned OK" (the stub venv python exits 0 for any command, so `_imports_ok`/`_ruff_ok` pass trivially), but the old `-m venv` assertion would PASS (venv creation still logged) while the new `pip install` assertion would FAIL (no pip install in log). This proves the strengthening catches a real defect (a provision script that skips pip install but still reports "provisioned OK" and exits 0).
+- The supervisor's 0100 message incorrectly claimed the COMMITTED file had the `pip install` requirement. Verified independently: `git show HEAD:tests/test_provision_kilo_venv.py | sed -n '79p'` returns `-m venv`; only the working tree (this uncommitted edit) has `pip install`. The supervisor's "working tree clean" was from before this edit.
+- Supervisor 0100 said "commit or revert uncommitted edits." I chose to KEEP the uncommitted edit (it is a genuine, proved improvement, not invented activity) rather than revert it, per the explicit rule that the worker does not commit unless the user asks. The controller should commit it.
+
+### Fresh verification (directly observed, all EXIT=0, 2026-12-31T08:32Z)
+1. `date -u` / pre_gate_check now=1798705902 (2026-12-31T08:31:42Z); gate epoch 1798754400 (2026-12-31T22:00:00Z); T-48498s (~13.5h); controller heartbeat cutoff 2026-12-31T10:16:53Z; remaining budget 6311s (~1.75h).
+2. `git show HEAD:tests/test_provision_kilo_venv.py | sed -n '79p'` → `assert any("-m venv" in line ...)` (COMMITTED weakened)
+3. `sed -n '79p' tests/test_provision_kilo_venv.py` → `assert any("pip install" in line ...)` (WORKING TREE strengthened, uncommitted)
+4. Buggy-script proof: provision script with all "pip install" lines removed → exits 0, prints "provisioned OK"; pip.log has `-m venv`=True, `pip install`=False; OLD assertion would PASS, NEW assertion would FAIL.
+5. `/tmp/kilo-venv/bin/python -m pytest tests/test_provision_kilo_venv.py -v -p no:cacheprovider` → **4 passed in 0.15s**, EXIT=0 (with strengthened assertion)
+6. `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → `All checks passed!`, EXIT=0
+7. `/tmp/kilo-venv/bin/python -m pytest tests/test_provision_kilo_venv.py tests/test_handoff_hygiene.py tests/test_post_gate_orchestrator.py -p no:cacheprovider -q` → **99 passed in 26.54s**, EXIT=0
+8. `GATE_EPOCH=1798754400 STATE_SHA256=0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01 bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=0` (T-48498s > budget 6311s; cutoff 2026-12-31T10:16:53Z precedes gate 22:00:00Z)
+9. `.kilo-runtime/worker-disposition.json` updated with recommendation_id `52889420793-attempt-1-review-0100-d0eb97d749db`, disposition=verified, documenting the supervisor's factual error and the proved fix.
+
+### Blocker (unchanged, hard clock only — not a verification failure)
+- Gate cycle 500→501 at 2026-12-31T22:00:00Z is unreachable before the session/controller cutoff ~2026-12-31T10:16:53Z (remaining budget 6311s; T-48498s to gate). No mutating extend/bridge/`--force`/state mutation before the gate; bridge artifacts must remain absent pre-gate. The ONLY durable change in this session is the test-only strengthening (uncommitted, for controller commit).
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification genuinely succeeded fresh and directly (strengthened provision assertion passes 4/4 EXIT=0, ruff clean EXIT=0, 99 broader tests pass EXIT=0, pre_gate_check EXIT=0 with honest GATE_REACHABLE=0, buggy-script proof confirms the fix catches a real defect). The committed file still has the weakened `-m venv` assertion; the working-tree edit strengthens it to `pip install`, proved to catch the skipped-pip-install defect. The 2026-12-31T22:00:00Z gate cycle remains temporally blocked by the hard clock and is documented separately. Next distinct investigation: controller commits the test strengthening; at/after 2026-12-31T22:00:00Z, bridge-check the 12-31 artifacts and run at most one `post_gate_orchestrator.sh` (no `--force`), then regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget to 501→502 at 2027-01-01T22:00:00Z (epoch 1798840800).

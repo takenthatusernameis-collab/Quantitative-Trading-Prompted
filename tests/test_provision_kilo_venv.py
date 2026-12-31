@@ -76,7 +76,7 @@ def test_provisions_when_venv_missing(tmp_path: Path) -> None:
     assert venv.exists() and (venv / "bin" / "python").exists() and (venv / "bin" / "ruff").exists()
     assert "provisioned OK" in proc.stdout
     assert log.exists()
-    assert any("-m venv" in line for line in log.read_text().splitlines())
+    assert any("pip install" in line for line in log.read_text().splitlines())
 
 
 def test_venv_creation_failure_propagates(tmp_path: Path) -> None:
