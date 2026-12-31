@@ -4684,3 +4684,18 @@ CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh a
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (pre_gate_check EXIT=0 with honest GATE_REACHABLE=0, ruff All checks passed EXIT=0, 97 focused tests passed EXIT=0, tree clean, state baseline intact at sha `0670a870…5fc01`). The 500→501 cycle remains temporally unreachable until 22:00Z and is documented separately, not as a verification failure. Next distinct investigation: at/after 2026-12-31T22:00:00Z, bridge-check `data/processed/paper_trading/provider_digest_20261231.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261231.md`; if absent and now >= gate, run at most one `GATE_EPOCH=1798754400 STATE_SHA256=<fresh post-500 sha> bash scripts/post_gate_orchestrator.sh` (no `--force`); then regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget NEXT_AGENT_TASK.md to gate 501→502 at 2027-01-01T22:00:00Z (epoch 1798840800) with the new post-501 state sha.
+
+---
+
+### Corrective invocation (kilo-session-15-recovery) — 2026-12-31T14:59Z
+- Prior corrective invocation produced no durable project change (worktree clean, handoff entry not persisted). This invocation re-runs read-only verification and appends this durable handoff record at the true file end.
+- `date -u` → 2026-12-31T14:59:48Z (epoch 1798729188); gate epoch 1798754400 (2026-12-31T22:00:00Z); T-25212s (~7.0h).
+- `sha256sum data/processed/paper_trading_state.yaml` → 0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01 (baseline match, 500 sessions, last_run 2026-12-30).
+- `git status --porcelain` → empty before this append; `git status --porcelain -- data/ config/` → empty; data/raw clean.
+- Bridge artifacts absent (expected pre-gate).
+- `GATE_EPOCH=1798754400 STATE_SHA256=0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01 bash scripts/pre_gate_check.sh` → EXIT=0, PRE-GATE OK, GATE_REACHABLE=0 (temporal blocker; gate unreachable this session).
+- `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → All checks passed!, EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest tests/test_pre_gate_check.py tests/test_handoff_hygiene.py tests/test_paper_trading_extend.py tests/test_drift_persistence.py -p no:cacheprovider` → 97 passed, EXIT=0.
+- No source/test/data/config/state/workflow changes. Bridge artifacts remain absent (gate not released). NEXT_AGENT_TASK.md unchanged (Continuation Rule).
+- Blocker: temporal only — gate 2026-12-31T22:00:00Z unreachable before cutoff ~2026-12-31T16:12:22Z. No code defect.
+- Verdict: CORRECTIVE_VERIFICATION=PASS
