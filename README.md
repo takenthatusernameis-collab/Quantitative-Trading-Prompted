@@ -7,6 +7,12 @@ for the current bounded task, and `research/` (hypotheses, experiments, reports)
 extends `data/processed/paper_trading_state.yaml` once the 22:00Z gate releases; its
 decision tree and validation commands live in `NEXT_AGENT_TASK.md`.
 
+## Cycle session-21 (2026-12-31T07:24Z, invocation 1) — **PRE-GATE: VERIFICATION ONLY; GATE 2026-12-31T22:00Z UNREACHABLE IN-SESSION; NO STATE CHANGE; NO BRIDGE LAUNCHED**
+
+- **UTC 2026-12-31T07:24Z.** Gate epoch 1798754400 (2026-12-31T22:00:00Z) is ~14.6h away; `GATE_REACHABLE=0`; unreachable in-session. Per the Continuation Rule, `pre_gate_check.sh` (read-only) was run once and its verdict recorded below; no mutating extend/bridge attempted; no `provider_digest_20261231.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261231.md`, none launched.
+- **Verified:** `GATE_EPOCH=1798754400 STATE_SHA256=0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01 bash scripts/pre_gate_check.sh` → EXIT=0: now=1798701840 < gate 1798754400; T-52560s remaining; state sha matches baseline (500 sessions, last_run 2026-12-30, nav 131258.20887264865); data/raw clean; working tree clean. `GATE_REACHABLE=0` (T-52560s > controller heartbeat remaining budget 10373s, cutoff 2026-12-31T10:16:53Z). Cycle cannot run until the gate releases; do not force.
+- **Handoff:** `NEXT_AGENT_TASK.md` unchanged (Continuation Rule: state sha, gate epoch, and source/test/data/config tree unchanged from baseline). Next bounded task remains the 2026-12-31T22:00:00Z post-gate cycle (extend 500 → 501, epoch 1798754400, baseline sha `0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01`). If still before the gate at next session, pre-gate verify and stop (no mutating extend, no manual commit).
+
 ## Cycle session-20 (2026-12-31T03:33Z, invocation 1) — **PRE-GATE: VERIFICATION ONLY; GATE 2026-12-31T22:00Z UNREACHABLE IN-SESSION; NO STATE CHANGE; NO BRIDGE LAUNCHED**
 
 - **UTC 2026-12-31T03:33Z.** Gate epoch 1798754400 (2026-12-31T22:00:00Z) is ~18.4h away; `GATE_REACHABLE=0`; unreachable in-session. Per the Continuation Rule, `pre_gate_check.sh` (read-only) was run once and its verdict recorded below; no mutating extend/bridge attempted; no `provider_digest_20261231.json`, no `CORRECTIVE_HANDOFF_POSTGATE_20261231.md`, none launched.
