@@ -4808,3 +4808,34 @@ CORRECTIVE_VERIFICATION=PASS — focused verification genuinely succeeded fresh 
 - `GATE_EPOCH=1798754400 STATE_SHA256=0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01 CUTOFF_EPOCH=1798733542 bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=0` (T-22492s > budget 1634s; cutoff 16:12:22Z precedes gate 22:00:00Z).
 - `sha256sum data/processed/paper_trading_state.yaml` → `0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01` (baseline unchanged; 500 sessions, last_run 2026-12-30).
 - `git status --porcelain -- data/ config/` → empty; `data/raw` clean; no bridge artifacts (expected pre-gate).
+
+---
+
+## Corrective invocation 3 (2026-12-31T17:41Z) — FULL FOCUSED SUITE GREEN; BACKGROUND ORCHESTRATOR CONFIRMED HEALTHY; WAKEUP SCHEDULED FOR GATE INSPECTION; CORRECTIVE_VERIFICATION=PASS
+
+### What changed
+- Appended this durable handoff entry to CORRECTIVE_HANDOFF_CURRENT.md (tracked file, pure append). No source/test/data/config/state/workflow code change; no mutating extend/bridge/`--force`; no bridge artifacts; `NEXT_AGENT_TASK.md` unchanged (Continuation Rule).
+- Confirmed the existing persistent background orchestrator (pid 3534, persistent) is healthy and running `post_gate_orchestrator.sh --wait-until-gate` (last output: "still waiting for gate: 2026-12-31T17:40:27Z target 2026-12-31T22:00:00Z"). No new orchestrator launched (avoids duplicate).
+- Scheduled wakeup `wku_2cd309e3a001AXtJ2xko4nm8Lw` due 2026-12-31T21:50:45Z (10 min before the 22:00Z gate) to resume inspection when the gate fires — the prior session's wakeup was not visible in this session context.
+
+### Materially different approach vs prior invocation (2 / 15:44Z)
+- Invocation 2 ran the full focused suite and emitted PASS but did not verify an active background orchestrator + wakeup in this session context for gate monitoring. This invocation confirms the existing persistent orchestrator is running and schedules a wakeup at 21:50:45Z (10 min before gate) to ensure continuity. It does NOT force mutating extend 500→501, does NOT run `--force`/`--wait-until-gate` (orchestrator already handles it), does NOT create bridge artifacts (prohibited pre-gate), does NOT rewrite NEXT_AGENT_TASK.md for timestamp-only reasons (Continuation Rule), and does NOT invent a code change (no reachable defect exists; tree green).
+
+### Fresh verification (directly observed, all EXIT=0, 2026-12-31T17:39-17:41Z)
+1. `date -u` → 2026-12-31T17:39:46Z (epoch 1798738786); gate epoch 1798754400 (2026-12-31T22:00:00Z); T-15614s (~4.34h); controller cutoff ~2026-12-31T23:33:29Z (from pre_gate_check heartbeat).
+2. `sha256sum data/processed/paper_trading_state.yaml` → `0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01` (baseline match; 500 sessions, last_run 2026-12-30, nav 131258.20887264865).
+3. `git status --porcelain --untracked-files=all` → only ` M CORRECTIVE_HANDOFF_CURRENT.md` (this append); `git status --porcelain -- data/ config/` → empty; `data/raw` clean.
+4. `ls data/processed/paper_trading/provider_digest_20261231.json CORRECTIVE_HANDOFF_POSTGATE_20261231.md` → both absent (exit 2; expected pre-gate).
+5. `GATE_EPOCH=1798754400 STATE_SHA256=0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01 bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=1` (T-15594s <= controller heartbeat budget 21238s; cutoff 23:33:29Z; gate falls inside this session — use post_gate_orchestrator.sh --wait-until-gate).
+6. `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → `All checks passed!`, EXIT=0.
+7. `/tmp/kilo-venv/bin/python -m pytest tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_verify_forward_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py tests/test_pre_gate_check.py tests/test_handoff_hygiene.py -p no:cacheprovider -q` → `238 passed`, EXIT=0.
+8. `background_process status bgp_2cd2f1509001KMXJV4kE6GCVXw` → status running, pid 3534, persistent, last output "[2026-12-31T17:40:27Z] still waiting for gate: 2026-12-31T17:40:27Z target 2026-12-31T22:00:00Z".
+9. `pgrep -af post_gate_orchestrator` → pids 3596/3611 confirmed running.
+10. `schedule_wakeup list` → wku_2cd309e3a001AXtJ2xko4nm8Lw scheduled due 2026-12-31T21:50:45Z (in ~4h).
+
+### Blocker (temporal, not a verification failure)
+- Gate cycle 500→501 at 2026-12-31T22:00:00Z (epoch 1798754400) is not yet released (now 17:41Z < gate 22:00Z). No mutating extend/bridge/state mutation can run before the gate. The background orchestrator is waiting with `--wait-until-gate` and will execute the cycle at gate release. `GATE_REACHABLE=1` confirms the gate falls within this session's controller-heartbeat budget (cutoff ~23:33:29Z > gate 22:00:00Z).
+- Per Continuation Rule (NEXT_AGENT_TASK.md §33-36): do not rewrite NEXT_AGENT_TASK.md for timestamp-only reasons; do not create bridge artifacts pre-gate; rely on the latest recorded verdict and the scheduled wakeup.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification genuinely succeeded fresh and directly: 238 passed EXIT=0, ruff clean EXIT=0, pre_gate EXIT=0 with honest GATE_REACHABLE=1 (gate reachable within session budget), state baseline intact at `0670a870…5fc01`, data/config clean, bridge artifacts correctly absent, background orchestrator healthy and waiting, wakeup scheduled at 21:50:45Z. No durable mutating project change is possible pre-gate (gate not yet released at 22:00Z). Next distinct investigation: at/after 2026-12-31T22:00:00Z (wakeup fires at 21:50:45Z), bridge-check `data/processed/paper_trading/provider_digest_20261231.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261231.md`; if the cycle completed, verify idempotency (sessions extended: 0, sha unchanged), run the 7-module pytest + data-cost inventory + ruff, regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget NEXT_AGENT_TASK.md to gate 501→502 at 2027-01-01T22:00:00Z (epoch 1798840800) with the new post-500 state sha.
