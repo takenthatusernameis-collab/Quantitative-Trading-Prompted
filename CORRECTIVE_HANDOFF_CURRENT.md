@@ -4699,3 +4699,44 @@ CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh a
 - No source/test/data/config/state/workflow changes. Bridge artifacts remain absent (gate not released). NEXT_AGENT_TASK.md unchanged (Continuation Rule).
 - Blocker: temporal only — gate 2026-12-31T22:00:00Z unreachable before cutoff ~2026-12-31T16:12:22Z. No code defect.
 - Verdict: CORRECTIVE_VERIFICATION=PASS
+
+---
+
+## Corrective invocation 136 (2026-12-31T15:28Z) — PER-GATE RECORD REPAIRED (LOSSY 135 OVERWRITE RESTORED) AND FULL FOCUSED SUITES RE-RUN GREEN; GATE TEMPORALLY BLOCKED
+
+### What changed
+- Repaired the tracked per-gate record `PREGATE_VERIFICATION_20261231.md`. Corrective invocation 135 had replaced the committed 2026-12-31T10:27:56Z detailed record with a 7-line terse BLOCKED note (`git diff HEAD -- PREGATE_VERIFICATION_20261231.md` → `6 insertions(+), 31 deletions(-)`), losing the historical baseline/output and emitting `CORRECTIVE_VERIFICATION=BLOCKED` without running any focused suite. This invocation restores the 10:27:56Z record verbatim inside a preserved block and adds the fresh 15:24:27Z pre-gate output plus the 15:24-15:29 full-suite results. After repair, `git diff --numstat HEAD -- PREGATE_VERIFICATION_20261231.md` → `51  0` (all original lines retained; additions only).
+- Appended this entry at the true EOF of `CORRECTIVE_HANDOFF_CURRENT.md` (pure append; 0 deletions). The entry is followed only by a short post-append verification addendum.
+- No source/test/data/config/state/workflow code change. No mutating extend/bridge/`--force`; no bridge artifacts created; `NEXT_AGENT_TASK.md` unchanged (Continuation Rule). Documentation changes are left uncommitted for the controller commit per the no-manual-commit rule in `NEXT_AGENT_TASK.md` §4. `git status --porcelain -- data/ config/` empty; state sha unchanged.
+
+### Materially different approach vs prior invocation (135)
+- 135 only rewrote the per-gate record with a terse BLOCKED note and emitted BLOCKED; it did not run the focused suites and did not preserve the committed 10:27 record. 136 diagnoses that regression from `git diff HEAD`/numstat, restores the lost history verbatim, re-runs the full focused acceptance suites (238, 185/1, 23) plus ruff/pre_gate/quick 67, and records a PASS for focused verification while explicitly separating the temporal cycle blocker from the documentation repair. No new code defect is invented; the tree was already green before and after the repair.
+
+### Fresh verification (directly observed; 2026-12-31T15:24-15:31Z)
+1. `date -u` → 2026-12-31T15:27:59Z (epoch 1798730879) at the post-repair check; gate epoch 1798754400 (2026-12-31T22:00:00Z); T-23521s; controller cutoff 1798733542 (2026-12-31T16:12:22Z); remaining budget 2663s.
+2. `sha256sum data/processed/paper_trading_state.yaml` → `0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01` (baseline match; 500 sessions, last_run 2026-12-30, nav 131258.20887264865).
+3. `git diff --numstat HEAD -- PREGATE_VERIFICATION_20261231.md` → `51  0  PREGATE_VERIFICATION_20261231.md` (after repair; before repair it was `6 31`, the lossy 135 overwrite). `git diff --numstat HEAD -- CORRECTIVE_HANDOFF_CURRENT.md` → `33  0` before this addendum and `41  0` final (both pure appends; 0 deletions).
+4. `GATE_EPOCH=1798754400 STATE_SHA256=0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01 CUTOFF_EPOCH=1798733542 bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=0` (T-23521s > budget 2663s; cutoff 16:12:22Z precedes gate 22:00:00Z).
+5. `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → `All checks passed!`, EXIT=0.
+6. `/tmp/kilo-venv/bin/python -m pytest -q tests/test_pre_gate_check.py tests/test_handoff_hygiene.py tests/test_candidate_shortlist_934.py -p no:cacheprovider` → `67 passed in 10.42s`, EXIT=0 (includes handoff hygiene, pre-gate, and the shortlist reproducibility test).
+7. Full focused suites re-run directly against the worktree (15:24-15:29Z): 238-set → `238 passed in 108.07s`, EXIT=0; 185-set → `185 passed, 1 skipped in 129.48s`, EXIT=0; `tests/test_candidate_shortlist_934.py` → `23 passed in 12.65s`, EXIT=0.
+8. `ls data/processed/paper_trading/provider_digest_20261231.json CORRECTIVE_HANDOFF_POSTGATE_20261231.md` → both absent (exit 2; expected pre-gate).
+9. `git status --porcelain -- data/ config/` → empty; `data/raw` clean; `git status --porcelain --untracked-files=all` → only `M PREGATE_VERIFICATION_20261231.md` before this handoff append, then only the two documentation files.
+
+### Blocker (temporal, not a verification failure)
+- Gate cycle 500→501 at 2026-12-31T22:00:00Z (epoch 1798754400) is unreachable before the controller cutoff 2026-12-31T16:12:22Z (remaining budget ~2663s at 15:27:59Z; T-23521s). No mutating extend/bridge/`--force`/state mutation can run before the gate. No reachable functional defect: tree green, ruff clean, 238 + 185/1 + 23 focused tests pass, quick 67 pass, per-gate record repaired with history preserved, state baseline intact at sha `0670a870…5fc01`, data/config clean.
+- The 135 regression was documentation hygiene only (lossy overwrite of a tracked record); it is repaired and audited above, not a code/state/promotion-gate defect.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification genuinely succeeded fresh and directly (pre_gate EXIT=0 with honest GATE_REACHABLE=0, ruff clean, 238 passed, 185 passed/1 skipped, 23 shortlist passed, quick 67 passed, per-gate record repaired with the 10:27 history preserved, handoff append is a pure 0-deletion append, state baseline intact, data/config clean, bridge artifacts absent). The 500→501 cycle remains temporally unreachable until 22:00Z and is documented separately, not as a verification failure. Next distinct investigation: at/after 2026-12-31T22:00:00Z, bridge-check the 12-31 artifacts and run at most one `GATE_EPOCH=1798754400 STATE_SHA256=<fresh post-500 sha> bash scripts/post_gate_orchestrator.sh` (no `--force`); then regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget NEXT_AGENT_TASK.md to gate 501→502 at 2027-01-01T22:00:00Z (epoch 1798840800) with the new post-501 state sha.
+
+### Post-append verification addendum (this entry is the only handoff change)
+- `date -u` → 2026-12-31T15:28:38Z; gate 1798754400 (22:00:00Z); T-23482s; controller cutoff 1798733542 (16:12:22Z); remaining budget 2624s.
+- `sha256sum data/processed/paper_trading_state.yaml` → `0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01` (baseline match).
+- `git diff --numstat HEAD -- CORRECTIVE_HANDOFF_CURRENT.md PREGATE_VERIFICATION_20261231.md` → `33  0  CORRECTIVE_HANDOFF_CURRENT.md` and `51  0  PREGATE_VERIFICATION_20261231.md` (both pure appends; 0 deletions). `grep -c '^## Corrective invocation 136' CORRECTIVE_HANDOFF_CURRENT.md` → `1`.
+- `GATE_EPOCH=1798754400 STATE_SHA256=0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01 CUTOFF_EPOCH=1798733542 bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=0` (T-23482s > budget 2624s; cutoff 16:12:22Z precedes gate 22:00:00Z).
+- `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → `All checks passed!`, EXIT=0.
+- `/tmp/kilo-venv/bin/python -m pytest -q tests/test_pre_gate_check.py tests/test_handoff_hygiene.py tests/test_candidate_shortlist_934.py -p no:cacheprovider` → `67 passed in 9.68s`, EXIT=0.
+- `ls data/processed/paper_trading/provider_digest_20261231.json CORRECTIVE_HANDOFF_POSTGATE_20261231.md` → both absent (exit 2; expected pre-gate).
+- `git status --porcelain -- data/ config/` → empty; `git status --porcelain=v1 --untracked-files=all` → only the two documentation modifications (`CORRECTIVE_HANDOFF_CURRENT.md`, `PREGATE_VERIFICATION_20261231.md`). No source/test/data/state/workflow changes; left uncommitted for the controller commit per the no-manual-commit rule.
+- The addendum is itself a pure append and does not alter the verified code/test/data/state baseline; it records the post-append results required by the entry.
