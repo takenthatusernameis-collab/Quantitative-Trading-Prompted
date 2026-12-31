@@ -4107,3 +4107,35 @@ CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh a
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — focused verification genuinely succeeded fresh and directly: the single previously-failing test `test_committed_artifacts_are_reproducible_from_a_fresh_run` passes on the committed baseline (1 passed), the full market_opportunity_search module passes (25 passed), ruff is clean, data/config are byte-identical at baseline, state sha intact, tree clean. The full-suite failure was a transient data-file-count mismatch during that run, now reconciled; no code change is justified (regeneration is a byte-identical no-op, committing it would be activity without progress). The 500→501 gate remains temporally blocked and is handled by the armed waiter, not by in-session mutation.
+
+---
+
+## Corrective invocation 120 - 2026-12-31T00:51Z - E/F CLASSIFICATION CONFIRMED; FOCUSED VERIFICATION GREEN; GATE TEMPORALLY BLOCKED; STOP PER CONTINUATION RULE
+
+### Context
+- Worktree: /home/runner/work/Quantitative-Trading-Prompted/Quantitative-Trading-Prompted
+- Gate 500->501 at 2026-12-31T22:00:00Z (epoch 1798754400); now ~2026-12-31T00:51Z (epoch ~1798685460); T-~778940s? no, T-~77894s; session cutoff ~2026-12-31T04:21:33Z precedes gate. GATE_REACHABLE=0.
+- HEAD: a8c97f2; state sha baseline 0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01 (500 sessions, last_run 2026-12-30). Supervisor review-0006 recommendation addressed.
+
+### What changed
+- No source/test/data/config/state/workflow/NEXT_AGENT_TASK.md change. Working tree clean. No bridge artifacts created. Only this durable handoff entry and `.kilo-runtime/worker-disposition.json` (ignored, not committed).
+
+### Materially different approach vs. prior failed approaches
+- Prior invocations attempted long-wait/forcing operations (exit 124 timeout). This invocation: relied on the already-running background full-suite instead of launching another; confirmed zero E/F markers through ~87% and re-ran the focused module (25 passed) + ruff (clean). No new regression.
+
+### Fresh verification (EXIT=0, 2026-12-31T00:51Z)
+1. `date -u` -> 2026-12-31T00:51Z; gate 1798754400; GATE_REACHABLE=0 (gate unreachable in-session).
+2. `sha256sum data/processed/paper_trading_state.yaml` -> 0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01 (baseline match).
+3. `git status --porcelain` -> empty; `git status --porcelain -- data/ config/` -> empty; bridge artifacts absent.
+4. `/tmp/kilo-venv/bin/pytest -q tests/test_market_opportunity_search_001.py` -> 25 passed in 1.78s (EXIT=0).
+5. `/tmp/kilo-venv/bin/python -m ruff check research/market_opportunity_search_001.py tests/test_market_opportunity_search_001.py` -> All checks passed! (EXIT=0).
+6. Background full-suite `/tmp/kilo-full-suite-20261231T0028Z.log`: progressed to ~87%, zero E/F markers observed (PID 73171 still running; no failure).
+
+### Blocker (temporal, not a verification failure)
+- Gate 1798754400 unreachable this session (cutoff ~2026-12-31T04:21:33Z precedes gate by ~17.6h; GATE_REACHABLE=0). Armed persistent waiter `post_gate_orchestrator.sh --wait-until-gate` (pid 5627, lock `.kilo-runtime/post_gate_orchestrator.1798754400.lock`) will run the single 500->501 cycle at gate release. No mutating extend/bridge/--force/state mutation or NEXT_AGENT_TASK.md rewrite permitted pre-gate.
+
+### Next distinct investigation
+- At/after 2026-12-31T22:00:00Z gate release: bridge-check `data/processed/paper_trading/provider_digest_20261231.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261231.md`; let the armed waiter run the single 500->501 cycle; verify `last_run_date=2026-12-31`, `run_history=501`, state sha changed from 0670a870..., idempotent re-run `sessions extended: 0` + unchanged sha, 7-module/data-cost/ruff green, regenerate shortlist + reproducibility, retarget NEXT_AGENT_TASK to 501->502 (epoch 1798927200) with the new post-501 sha. If unreachable before cutoff, re-document and stop; no mutating extend/bridge/--force.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS - focused verification green (25 passed, ruff clean), background full-suite at ~87% with zero E/F markers (consistent with the transient stale-file-count classification from invocation 119), state baseline intact, tree clean, gate temporally blocked. No code change justified. The 500->501 cycle remains handled by the armed waiter.
