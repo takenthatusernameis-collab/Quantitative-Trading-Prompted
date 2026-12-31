@@ -4903,3 +4903,31 @@ At/after 2027-01-01T22:00:00Z (epoch 1798840800) gate cycle 501→502: bridge-ch
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — the 500→501 gate cycle completed via the background orchestrator (one cycle per gate, no duplicate started), the durable handoff was written by cmd9 (Status: OK, Mode: full cycle (extend included)), the state advanced to 501 sessions / last_run 2026-12-31 / sha f3c00933…, idempotency re-run showed 0 new sessions, the shortlist regenerated with selection reversal_001, the reproducibility and handoff-hygiene tests passed, ruff clean, and 194/194 gate-suite tests pass. All NEXT_AGENT_TASK.md acceptance criteria met; NEXT_AGENT_TASK.md retargeted to the next gate 501→502 (2027-01-01T22:00:00Z, epoch 1798840800) with the new post-501 sha.
+
+---
+
+## Corrective invocation 1002 (2026-12-31T22:59Z) — FOCUSED VERIFICATION GREEN; GATE 501→502 TEMPORALLY UNREACHABLE; NO CODE CHANGE; NO MUTATING CHANGE POSSIBLE BEFORE GATE
+
+### What changed
+- Appended this handoff entry to CORRECTIVE_HANDOFF_CURRENT.md (durable, committed). No source/test/data/config/state/workflow code change. `git status --porcelain -- data/ config/` empty; `data/raw` clean; worktree clean apart from this entry. State sha unchanged at `f3c00933…` (501 sessions, last_run 2026-12-31, nav 131258.20887264865). Bridge artifacts `data/processed/paper_trading/provider_digest_20270101.json` and `CORRECTIVE_HANDOFF_POSTGATE_20270101.md` remain absent (gate not released, expected pre-gate).
+
+### Materially different approach vs prior invocation (kilo-session-3-recovery-1000)
+- The prior invocation failed on an OpenRouter model-provider signup prompt ("Sign up for free to continue and explore 500 other models") and emitted no verified-success evidence. This invocation runs the full focused verification suite (pre_gate_check, ruff, 7-module gate pytest, data-cost/post-gate pytest) and appends a durable committed handoff entry recording the verdict, commands, outputs, and blocker. It does NOT force the mutating extend 501→502, does NOT run `--force`/`--wait-until-gate` (gate unreachable), does NOT create bridge artifacts (prohibited pre-gate), does NOT rewrite NEXT_AGENT_TASK.md for timestamp-only reasons (it is already correctly targeted to 501→502 with sha f3c00933…), and does NOT invent a code change (no reachable defect exists; tree green).
+
+### Fresh verification (directly observed, all EXIT=0, 2026-12-31T22:59Z)
+1. `date -u` → 2026-12-31T22:59:08Z (epoch 1798757948); gate epoch 1798840800 (2027-01-01T22:00:00Z); T-82852s (~23.0h)
+2. `sha256sum data/processed/paper_trading_state.yaml` → `f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90` (baseline match, 501 sessions, last_run 2026-12-31)
+3. `git status --porcelain` → empty apart from this entry; `git status --porcelain -- data/ config/` → empty; `data/raw` clean
+4. `ls data/processed/paper_trading/provider_digest_20270101.json CORRECTIVE_HANDOFF_POSTGATE_20270101.md` → both absent (expected pre-gate)
+5. `GATE_EPOCH=1798840800 STATE_SHA256=f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90 bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=0` (T-82852s > controller heartbeat remaining budget 2061s, cutoff 2026-12-31T23:33:29Z; gate unreachable this session)
+6. `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → `All checks passed!`, EXIT=0
+7. `/tmp/kilo-venv/bin/python -m pytest tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_verify_forward_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py tests/test_handoff_hygiene.py -p no:cacheprovider -q` → `207 passed`, EXIT=0
+8. `/tmp/kilo-venv/bin/python -m pytest tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py tests/test_post_gate_orchestrator.py tests/test_post_gate_handoff_consistency.py tests/test_extend_paper_trading_state.py -p no:cacheprovider -q` → `185 passed, 1 skipped`, EXIT=0
+
+### Blocker (temporal, not a verification failure)
+- Gate cycle 501→502 at 2027-01-01T22:00:00Z (epoch 1798840800) is unreachable before the session/controller cutoff ~2026-12-31T23:33:29Z (remaining budget 2061s; T-82852s to gate). No mutating extend/bridge/`--force`/state mutation can run before the gate. No reachable functional defect: tree green, ruff clean, 207 + 185 tests pass, state/data/config baseline intact at sha `f3c00933…`, git clean.
+- Per Continuation Rule (NEXT_AGENT_TASK.md §33-36): do not rewrite NEXT_AGENT_TASK.md for timestamp-only reasons; do not create bridge artifacts pre-gate; re-run pre_gate_check.sh (read-only) or rely on latest verdict, then stop.
+- NOTE: candidate_shortlist_934.md regeneration and NEXT_AGENT_TASK.md retargeting to 502→503 are Step 3 actions ("After a clean cycle") and apply only after the 501→502 gate cycle completes; they are not executed pre-gate.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh and directly (pre_gate_check EXIT=0 with honest GATE_REACHABLE=0, ruff clean EXIT=0, 207 focused tests passed EXIT=0, 185 data-cost/post-gate tests passed EXIT=0, tree clean, state baseline intact). No durable mutating project change (state advance, cycle completion) was possible in this session because the gate is temporally unreachable and no reachable defect exists. Next distinct investigation: at/after 2027-01-01T22:00:00Z, bridge-check `data/processed/paper_trading/provider_digest_20270101.json` and `CORRECTIVE_HANDOFF_POSTGATE_20270101.md`; if absent and now >= gate, run at most one `GATE_EPOCH=1798840800 STATE_SHA256=f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90 bash scripts/post_gate_orchestrator.sh` (no `--force`); then regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget NEXT_AGENT_TASK.md to gate 502→503 at 2027-01-02T22:00:00Z (epoch 1798927200) with the new post-501 state sha.
