@@ -51,6 +51,7 @@ cd "$REPO_ROOT" || exit 2
 PY_EXPLICIT="${PYTHON:-}"
 RUFF_EXPLICIT="${RUFF:-}"
 VENV_DIR="${KILO_VENV_DIR:-/tmp/kilo-venv}"
+PROVISION_SCRIPT="${PROVISION_SCRIPT:-$REPO_ROOT/scripts/provision_kilo_venv.sh}"
 PY="${PYTHON:-$VENV_DIR/bin/python}"
 RUFF="${RUFF:-$VENV_DIR/bin/ruff}"
 GATE_EPOCH="${GATE_EPOCH:-1794520800}"   # 2026-11-12T22:00:00Z (override for later gates)
@@ -190,17 +191,27 @@ _venv_ready() {
   done
   return 0
 }
-if ! _venv_ready; then
-  if [[ -z "$PY_EXPLICIT" && -z "$RUFF_EXPLICIT" ]]; then
-    log "interpreter environment not ready at $VENV_DIR; attempting automatic provisioning"
-    if ! bash "$REPO_ROOT/scripts/provision_kilo_venv.sh" --venv "$VENV_DIR"; then
+# Preflight must verify more than executable presence: a half-provisioned venv
+# (bin/python and bin/ruff exist, but a required module such as pytest is
+# missing) would otherwise pass this check, run the mutating extend (cmd2), and
+# only fail later at cmd5/cmd7 -- advancing the paper-trading state without a
+# verified cycle. Use the provisioner's own completeness check (it validates
+# the full import set plus ruff) so the preflight and the provisioner cannot
+# disagree. Explicit PYTHON/RUFF overrides are test/ops seams and are not
+# auto-provisioned or import-checked, preserving their existing behavior.
+if [[ -z "$PY_EXPLICIT" && -z "$RUFF_EXPLICIT" ]]; then
+  if ! _venv_ready || ! "$PROVISION_SCRIPT" --check --venv "$VENV_DIR" >/dev/null 2>&1; then
+    log "interpreter environment at $VENV_DIR is missing or incomplete; attempting automatic provisioning"
+    if ! bash "$PROVISION_SCRIPT" --venv "$VENV_DIR"; then
       log "FATAL: automatic provisioning of $VENV_DIR failed; the gate cycle cannot run."
       log "       Provision it manually, then re-run:"
       log "       bash scripts/provision_kilo_venv.sh --venv $VENV_DIR"
       exit 2
     fi
-  else
-    : # fall through to the preflight loop, which emits the standard missing-interpreter message
+    if ! "$PROVISION_SCRIPT" --check --venv "$VENV_DIR" >/dev/null 2>&1; then
+      log "FATAL: automatic provisioning of $VENV_DIR did not produce a complete environment (missing required modules or ruff)"
+      exit 2
+    fi
   fi
 fi
 for _prog in "$PY" "$RUFF"; do

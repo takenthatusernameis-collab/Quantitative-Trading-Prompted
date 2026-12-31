@@ -1772,3 +1772,41 @@ def test_preflight_skips_provisioning_when_interpreters_explicit(tmp_path: Path)
     )
     assert proc.returncode == 3, proc.stdout + proc.stderr
     assert not marker.exists()
+
+
+def test_incomplete_default_venv_attempts_provision_and_fails_closed(tmp_path: Path) -> None:
+    # Regression: a venv whose executables exist but whose modules are missing
+    # must not pass the preflight and reach the mutating extend. The orchestrator
+    # must run the provisioner's completeness check, attempt repair, fail closed
+    # (rc=2) before "starting post-gate cycle", and write no handoff.
+    handoff = tmp_path / "handoff.md"
+    venv = tmp_path / "kilo-venv"
+    (venv / "bin").mkdir(parents=True)
+    py = venv / "bin" / "python"
+    py.write_text("#!/usr/bin/env bash\nexit 1\n")
+    py.chmod(0o755)
+    ruff = venv / "bin" / "ruff"
+    ruff.write_text("#!/usr/bin/env bash\nexit 0\n")
+    ruff.chmod(0o755)
+    stub = tmp_path / "provision.sh"
+    stub.write_text(
+        "#!/usr/bin/env bash\n"
+        'if [[ "${1:-}" == "--check" ]]; then exit 1; fi\n'
+        "exit 0\n"
+    )
+    stub.chmod(0o755)
+    proc = _run(
+        ["--read-only"],
+        PAST_GATE,
+        handoff,
+        env_extra={
+            "PYTHON": "",
+            "RUFF": "",
+            "KILO_VENV_DIR": str(venv),
+            "PROVISION_SCRIPT": str(stub),
+        },
+    )
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert "did not produce a complete environment" in proc.stdout
+    assert "starting post-gate cycle" not in proc.stdout
+    assert not handoff.exists()

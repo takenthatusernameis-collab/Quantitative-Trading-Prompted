@@ -55,6 +55,33 @@ def _run(venv: Path, env_extra: dict[str, str] | None = None) -> subprocess.Comp
     )
 
 
+def _stub_venv_incomplete(root: Path) -> Path:
+    venv = root / "venv"
+    (venv / "bin").mkdir(parents=True)
+    (venv / "bin" / "python").write_text(
+        "#!/usr/bin/env bash\n"
+        'if [[ "$*" == *"-c"* ]]; then exit 1; fi\n'
+        "echo 'Python fake'\n"
+        "exit 0\n"
+    )
+    (venv / "bin" / "python").chmod(0o755)
+    (venv / "bin" / "ruff").write_text("#!/usr/bin/env bash\necho ruff 0.0.0\nexit 0\n")
+    (venv / "bin" / "ruff").chmod(0o755)
+    return venv
+
+
+def _run_args(args: list[str]) -> subprocess.CompletedProcess[str]:
+    env = dict(os.environ)
+    return subprocess.run(
+        ["bash", str(SCRIPT), *args],
+        check=False,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
 def test_existing_provisioned_venv_is_noop(tmp_path: Path) -> None:
     venv = _stub_venv(tmp_path)
     (tmp_path / "bin").mkdir(exist_ok=True)
@@ -110,3 +137,23 @@ def test_unprovisionable_venv_fails(tmp_path: Path) -> None:
     env = {"PATH": f"{stubbin}:{os.environ['PATH']}", "STUB_LOG": str(tmp_path / "pip.log")}
     proc = _run(venv, env)
     assert proc.returncode != 0, proc.stdout + proc.stderr
+
+
+def test_check_mode_accepts_complete_environment(tmp_path: Path) -> None:
+    venv = _stub_venv(tmp_path)
+    proc = _run_args(["--check", "--venv", str(venv)])
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "ready:" in proc.stdout
+
+
+def test_check_mode_rejects_incomplete_environment(tmp_path: Path) -> None:
+    venv = _stub_venv_incomplete(tmp_path)
+    proc = _run_args(["--check", "--venv", str(venv)])
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "incomplete:" in proc.stdout
+
+
+def test_check_mode_missing_venv_is_incomplete(tmp_path: Path) -> None:
+    proc = _run_args(["--check", "--venv", str(tmp_path / "absent")])
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "incomplete:" in proc.stdout

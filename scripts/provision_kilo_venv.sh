@@ -7,6 +7,7 @@ set -Eeuo pipefail
 
 VENV_DIR="${VENV_DIR:-/tmp/kilo-venv}"
 REQUIREMENTS="${REQUIREMENTS:-}"
+CHECK=0
 MINIMAL_PKGS=(numpy pandas scipy statsmodels arch yfinance pyarrow pyyaml pytest ruff)
 
 # --- argument parsing -------------------------------------------------------
@@ -14,8 +15,9 @@ while (( $# > 0 )); do
   case "$1" in
     --venv) shift; VENV_DIR="$1"; shift ;;
     --requirements) shift; REQUIREMENTS="$1"; shift ;;
+    --check) CHECK=1; shift ;;
     -h|--help)
-      printf 'usage: provision_kilo_venv.sh [--venv DIR] [--requirements FILE]\n'
+      printf 'usage: provision_kilo_venv.sh [--venv DIR] [--requirements FILE] [--check]\n'
       exit 0 ;;
     *) printf '[provision] FATAL: unknown argument %s\n' "$1" >&2; exit 2 ;;
   esac
@@ -31,6 +33,15 @@ _imports_ok() {
 _ruff_ok() {
   "$VENV_DIR/bin/ruff" --version >/dev/null 2>&1
 }
+
+if (( CHECK )); then
+  if _imports_ok && _ruff_ok; then
+    log "ready: $VENV_DIR"
+    exit 0
+  fi
+  log "incomplete: $VENV_DIR (missing required modules or ruff)"
+  exit 1
+fi
 
 if [[ -x "$VENV_DIR/bin/python" && -x "$VENV_DIR/bin/ruff" ]] && _imports_ok && _ruff_ok; then
   log "already provisioned: $VENV_DIR ($("$VENV_DIR/bin/python" --version 2>&1), ruff $("$VENV_DIR/bin/ruff" --version 2>&1))"
