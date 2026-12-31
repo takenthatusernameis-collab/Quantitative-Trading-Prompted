@@ -48,8 +48,11 @@ set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT" || exit 2
 
-PY="${PYTHON:-/tmp/kilo-venv/bin/python}"
-RUFF="${RUFF:-/tmp/kilo-venv/bin/ruff}"
+PY_EXPLICIT="${PYTHON:-}"
+RUFF_EXPLICIT="${RUFF:-}"
+VENV_DIR="${KILO_VENV_DIR:-/tmp/kilo-venv}"
+PY="${PYTHON:-$VENV_DIR/bin/python}"
+RUFF="${RUFF:-$VENV_DIR/bin/ruff}"
 GATE_EPOCH="${GATE_EPOCH:-1794520800}"   # 2026-11-12T22:00:00Z (override for later gates)
 WAIT_UNTIL_GATE=0
 MAX_WAIT_SECONDS=""
@@ -174,14 +177,37 @@ now_epoch="$(date +%s)"
 # before the clock wait or any step, so the operator re-creates the venv instead
 # of reading a mid-cycle failure. Uses the same PY/RUFF the cycle invokes, so a
 # pass here guarantees every later step can execute its interpreter.
-# ``command -v`` resolves a PATH command, an explicit path, or a shell builtin
-# (the test suite uses ``true``/``false`` as no-op interpreters), so it validates
-# exactly what a later step can execute without rejecting a bare command name.
+# The default environment is ephemeral and the controller does not create it.
+# In a fresh container the interpreters can be absent at gate time, which would
+# abort the cycle before its first step with an opaque missing-interpreter error.
+# When the caller has not supplied interpreters and the default environment is
+# missing or incomplete, provision it idempotently from the pinned cycle
+# requirements; provisioning failure still fails closed. Explicit PYTHON/RUFF
+# overrides are never auto-provisioned (tests and custom environments).
+_venv_ready() {
+  for _prog in "$PY" "$RUFF"; do
+    command -v "$_prog" >/dev/null 2>&1 || return 1
+  done
+  return 0
+}
+if ! _venv_ready; then
+  if [[ -z "$PY_EXPLICIT" && -z "$RUFF_EXPLICIT" ]]; then
+    log "interpreter environment not ready at $VENV_DIR; attempting automatic provisioning"
+    if ! bash "$REPO_ROOT/scripts/provision_kilo_venv.sh" --venv "$VENV_DIR"; then
+      log "FATAL: automatic provisioning of $VENV_DIR failed; the gate cycle cannot run."
+      log "       Provision it manually, then re-run:"
+      log "       bash scripts/provision_kilo_venv.sh --venv $VENV_DIR"
+      exit 2
+    fi
+  else
+    : # fall through to the preflight loop, which emits the standard missing-interpreter message
+  fi
+fi
 for _prog in "$PY" "$RUFF"; do
   if ! command -v "$_prog" >/dev/null 2>&1; then
     log "FATAL: required interpreter '$_prog' is missing or not executable; the gate cycle cannot run."
     log "       /tmp/kilo-venv is ephemeral -- recreate it, then re-run:"
-    log "       python3 -m venv /tmp/kilo-venv && /tmp/kilo-venv/bin/python -m pip install --no-cache-dir numpy pandas scipy statsmodels arch yfinance pyarrow pyyaml pytest ruff"
+    log "       bash scripts/provision_kilo_venv.sh --venv /tmp/kilo-venv"
     exit 2
   fi
 done

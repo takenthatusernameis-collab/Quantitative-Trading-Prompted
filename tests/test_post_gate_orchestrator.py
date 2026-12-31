@@ -1682,3 +1682,93 @@ def test_cmd7b_inventory_failure_marks_handoff_failed(tmp_path: Path) -> None:
     assert "STEP FAILED (rc=1): cmd7b inventory 002" in proc.stdout, proc.stdout
     assert handoff.exists()
     assert "**Status:** FAILED" in handoff.read_text()
+
+
+def test_preflight_auto_provisions_missing_default_venv(tmp_path: Path) -> None:
+    stubbin = tmp_path / "stubbin"
+    stubbin.mkdir()
+    install_log = tmp_path / "install.log"
+    (stubbin / "python3").write_text(
+        "#!/usr/bin/env bash\n"
+        f"printf '%s\\n' \"$*\" >> {install_log}\n"
+        "if [[ \"$1\" == '-m' && \"$2\" == 'venv' ]]; then\n"
+        "  dir=\"$3\"\n"
+        "  mkdir -p \"$dir/bin\"\n"
+        "  printf '#!/usr/bin/env bash\\nexit 0\\n' > \"$dir/bin/python\"\n"
+        "  printf '#!/usr/bin/env bash\\necho ruff 0.0.0\\n' > \"$dir/bin/ruff\"\n"
+        "  chmod +x \"$dir/bin/python\" \"$dir/bin/ruff\"\n"
+        "fi\n"
+        "exit 0\n"
+    )
+    (stubbin / "python3").chmod(0o755)
+
+    scripts_dir = tmp_path / "scripts"
+    scripts_dir.mkdir()
+    (scripts_dir / "post_gate_orchestrator.sh").write_text(SCRIPT.read_text())
+    (scripts_dir / "provision_kilo_venv.sh").write_text(
+        (REPO_ROOT / "scripts" / "provision_kilo_venv.sh").read_text()
+    )
+    (scripts_dir / "provision_kilo_venv.sh").chmod(0o755)
+
+    env = dict(os.environ)
+    env.pop("PYTHON", None)
+    env.pop("RUFF", None)
+    env["KILO_VENV_DIR"] = str(tmp_path / "venv")
+    env["PATH"] = f"{stubbin}:{env['PATH']}"
+    env["GATE_EPOCH"] = FUTURE_GATE
+    env["HANDOFF"] = str(tmp_path / "handoff.md")
+
+    proc = subprocess.run(
+        ["bash", str(scripts_dir / "post_gate_orchestrator.sh"), "--read-only", "--wait-until-gate", "--max-wait-seconds", "1"],
+        cwd=tmp_path,
+        check=False,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc.returncode == 3, proc.stdout + proc.stderr
+    assert (tmp_path / "venv" / "bin" / "python").exists()
+    assert (tmp_path / "venv" / "bin" / "ruff").exists()
+    assert install_log.exists() and any("-m venv" in l for l in install_log.read_text().splitlines())
+    assert not (tmp_path / "handoff.md").exists()
+
+
+def test_preflight_skips_provisioning_when_interpreters_explicit(tmp_path: Path) -> None:
+    stubbin = tmp_path / "stubbin"
+    stubbin.mkdir()
+    marker = tmp_path / "provisioned.marker"
+    (stubbin / "python3").write_text(
+        "#!/usr/bin/env bash\n"
+        f"touch {marker}\n"
+        "exit 1\n"
+    )
+    (stubbin / "python3").chmod(0o755)
+
+    scripts_dir = tmp_path / "scripts"
+    scripts_dir.mkdir()
+    (scripts_dir / "post_gate_orchestrator.sh").write_text(SCRIPT.read_text())
+    (scripts_dir / "provision_kilo_venv.sh").write_text(
+        (REPO_ROOT / "scripts" / "provision_kilo_venv.sh").read_text()
+    )
+    (scripts_dir / "provision_kilo_venv.sh").chmod(0o755)
+
+    env = dict(os.environ)
+    env["PYTHON"] = "true"
+    env["RUFF"] = "true"
+    env["KILO_VENV_DIR"] = str(tmp_path / "venv")
+    env["PATH"] = f"{stubbin}:{env['PATH']}"
+    env["GATE_EPOCH"] = FUTURE_GATE
+    env["HANDOFF"] = str(tmp_path / "handoff.md")
+
+    proc = subprocess.run(
+        ["bash", str(scripts_dir / "post_gate_orchestrator.sh"), "--read-only", "--wait-until-gate", "--max-wait-seconds", "1"],
+        cwd=tmp_path,
+        check=False,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc.returncode == 3, proc.stdout + proc.stderr
+    assert not marker.exists()
