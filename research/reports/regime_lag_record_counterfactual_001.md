@@ -1,6 +1,6 @@
 # Paper record under point-in-time regime exposure (record-level counterfactual)
 
-*Generated: 2026-12-30T22:06:14Z*
+*Generated: 2026-12-31T22:04:23Z*
 *Candidate: `tsmomentum_spytrend_001` (incumbent). Nothing is promoted, re-fit or re-ranked.*
 *Reproduction: `/tmp/kilo-venv/bin/python research/regime_lag_record_counterfactual_001.py`*
 
@@ -21,8 +21,8 @@ committed opt-in switch `lag_regime_exposure=True`.
 
 | Quantity | Value |
 | --- | --- |
-| Record sessions | 500 |
-| Record sessions the current cache cannot produce | 34 (2026-11-11 .. 2026-12-30) |
+| Record sessions | 501 |
+| Record sessions the current cache cannot produce | 35 (2026-11-11 .. 2026-12-31) |
 | Common sessions | 466 |
 | Reproducible trailing window | 2025-03-27 .. 2026-11-10 (409 sessions) |
 | Excluded earlier sessions (cache revision) | 57 (2025-01-02 .. 2025-03-26) |
@@ -53,7 +53,7 @@ Sessions whose applied exposure differs between the two paths:
 
 A session can only be gated on its own close if its exposure differs from the
 previous session's exposure. The record has 11 such sessions out of
-500:
+501:
 
 | Session | Exposure at t-1 | Exposure at t |
 | --- | --- | --- |
@@ -69,7 +69,7 @@ previous session's exposure. The record has 11 such sessions out of
 | 2026-12-24 | 0 | 1 |
 | 2026-12-29 | 1 | 0 |
 
-All 79 zero-exposure record sessions are entered and
+All 80 zero-exposure record sessions are entered and
 exited on these sessions, so every one of them was decided with same-session
 information. The point-in-time record would have moved one session later on
 each, which is exactly what the window table above prices.
@@ -105,5 +105,5 @@ each, which is exactly what the window table above prices.
 /tmp/kilo-venv/bin/ruff check research/regime_lag_record_counterfactual_001.py tests/test_regime_lag_record_counterfactual_001.py
 ```
 
-data/ digest before/after: `d86093fb3030be12695ffc408f61305b539d6865b48e50cf1164038a96e2ab37` (unchanged)
+data/ digest before/after: `0d64ef3cac38370387df24909d360b732bf3118a570fce42e35cfc24b800d226` (unchanged)
 config/ digest before/after: `03b8be2f231f07bf9e44dab0cb31648fa49188fc32c96789582a5c40f17c6453` (unchanged)

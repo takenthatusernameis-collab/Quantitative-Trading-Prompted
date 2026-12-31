@@ -45,7 +45,7 @@ next cycle to pre-register.
 
 ### 1. The inventory that the scores rest on
 
-**Data available** (2096 files under `data/`, 21 configuration files under `config/`, all read-only).
+**Data available** (2101 files under `data/`, 21 configuration files under `config/`, all read-only).
 
 | Data class | Available in the cache | Consequence for this shortlist |
 |---|---|---|

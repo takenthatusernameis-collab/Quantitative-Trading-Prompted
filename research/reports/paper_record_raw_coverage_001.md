@@ -10,11 +10,11 @@ committed state and cache.
 |---|---|
 | universe checked | `SPY`, `QQQ`, `IWM`, `TLT`, `GLD`, `EFA`, `EEM` |
 | committed raw coverage end (min across universe) | `2026-11-10` |
-| record window | `2025-01-02` .. `2026-12-30` |
-| record sessions | `500` |
+| record window | `2025-01-02` .. `2026-12-31` |
+| record sessions | `501` |
 | sessions covered by committed raw | `466` |
-| sessions **not** re-derivable from `data/raw` | `34` |
-| of those, attested by a provider digest | `34` |
+| sessions **not** re-derivable from `data/raw` | `35` |
+| of those, attested by a provider digest | `35` |
 
 Per-symbol last committed session:
 
@@ -63,6 +63,7 @@ Unverified record sessions:
   - 2026-12-28
   - 2026-12-29
   - 2026-12-30
+  - 2026-12-31
 
 The extension path (`research/extend_paper_trading_state.py`, Cycle 854
 contract) never writes `data/raw`; it fetches into a scratch directory that is
@@ -112,8 +113,9 @@ Digest-attested unverified sessions:   - 2026-11-11
   - 2026-12-28
   - 2026-12-29
   - 2026-12-30
+  - 2026-12-31
 
-Last attested extension: extended `2026-12-30` and required digest is valid
+Last attested extension: extended `2026-12-31` and required digest is valid
 
 Digests are validated for schema, session/universe consistency and positive,
 finite closes; a malformed digest fails the audit (exit 1) rather than being
@@ -123,8 +125,8 @@ silently ignored.
 
 | quantity | value |
 |---|---|
-| stored `rolling_sharpe_63d` | `-1.5015824982021306` |
-| reproduced from stored returns (last 63) | `-1.5015824982021306` |
+| stored `rolling_sharpe_63d` | `-1.55789424725185` |
+| reproduced from stored returns (last 63) | `-1.55789424725185` |
 | reproduced exactly | `True` |
 | covered-only `rolling_sharpe_63d` (through `2026-11-10`) | `-1.4394168982987599` |
 | alert threshold | `0.5` |

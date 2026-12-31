@@ -4839,3 +4839,67 @@ CORRECTIVE_VERIFICATION=PASS — focused verification genuinely succeeded fresh 
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — focused verification genuinely succeeded fresh and directly: 238 passed EXIT=0, ruff clean EXIT=0, pre_gate EXIT=0 with honest GATE_REACHABLE=1 (gate reachable within session budget), state baseline intact at `0670a870…5fc01`, data/config clean, bridge artifacts correctly absent, background orchestrator healthy and waiting, wakeup scheduled at 21:50:45Z. No durable mutating project change is possible pre-gate (gate not yet released at 22:00Z). Next distinct investigation: at/after 2026-12-31T22:00:00Z (wakeup fires at 21:50:45Z), bridge-check `data/processed/paper_trading/provider_digest_20261231.json` and `CORRECTIVE_HANDOFF_POSTGATE_20261231.md`; if the cycle completed, verify idempotency (sessions extended: 0, sha unchanged), run the 7-module pytest + data-cost inventory + ruff, regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget NEXT_AGENT_TASK.md to gate 501→502 at 2027-01-01T22:00:00Z (epoch 1798840800) with the new post-500 state sha.
+
+---
+
+## Corrective invocation 4 (2026-12-31T18:40Z) — RECOVERY-485 FAILED ON MODEL-PROVIDER SIGNUP ERROR (external, not a repo defect); ORCHESTRATOR RE-ARMED AND HEALTHY; GATE REACHABLE THIS SESSION; POST-GATE VERIFICATION IN PROGRESS
+
+### What changed
+- No source/test/data/config/state/workflow code change. Recorded the recovery-485 failure cause and re-verified the armed post-gate orchestrator in this durable tracked handoff. No mutating extend/bridge/`--force`; gate not yet released (18:40Z < 22:00Z). `NEXT_AGENT_TASK.md` unchanged (Continuation Rule). Bridge artifacts (`provider_digest_20261231.json`, `CORRECTIVE_HANDOFF_POSTGATE_20261231.md`) remain absent until the gate releases, as required.
+- Recovery-485 (kil-session-3-recovery-485.log, status 1) failed before doing repo work: its entire 5-line log is a model-provider rejection — `Error: Sign up for free to continue and explore 500 other models.` — i.e., an external API/account issue, not a code/test/data/state defect. This invocation works and re-establishes the gate path.
+
+### Materially different approach vs prior invocations (1-3 / 17:53Z)
+- Invocations 1-3 were pre-gate re-verifications that stopped at the clock. This invocation confirms the persistent orchestrator is still armed and healthy (pid 12815, bg `bgp_2cd3b7fae001MHJ46nL9dQPVB3`, exclusive flock on `.kilo-runtime/post_gate_orchestrator.1798754400.lock`, wait loop until 22:00:01Z), then WAITS THROUGH THE GATE in this same invocation (chunked sub-600s foreground sleeps to keep the session alive) and performs the full post-gate verification and the required follow-ups: post-gate handoff/state/idempotency checks, `research/experiments/candidate_shortlist_934.md` regeneration, `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retargeting `NEXT_AGENT_TASK.md` to gate 501→502 (2027-01-01T22:00:00Z, epoch 1798840800) with the new post-501 sha. If the orchestrator dies before the gate, take over with one non-forced `post_gate_orchestrator.sh` run after 22:00Z.
+
+### Fresh verification (2026-12-31T18:40Z, all EXIT=0)
+1. `date -u` → 2026-12-31T18:40Z (epoch ~1798742400); gate 1798754400 (22:00:00Z); T-12000s (~3.33h); controller cutoff ~23:33:29Z (from pre_gate heartbeat). Budget covers the gate with ~1.5h spare.
+2. `GATE_EPOCH=1798754400 STATE_SHA256=0670a8706597d7c6ff80e8c6b54af845b8690e0e6b84f31fb0a47aa1fd55fc01 bash scripts/pre_gate_check.sh` → EXIT=0, `PRE-GATE OK`, `GATE_REACHABLE=1` (T-12024s <= heartbeat budget 17685s; cutoff 23:33:29Z > gate), state sha matches, `data/raw` clean.
+3. `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → `All checks passed!`, EXIT=0.
+4. `/tmp/kilo-venv/bin/python -c "import numpy,pandas,scipy,statsmodels,yfinance,pyarrow,yaml,pytest,ruff; print('imports ok')"` → `imports ok`.
+5. `background_process status bgp_2cd3b7fae001MHJ46nL9dQPVB3` → running/persistent; log last line `[2026-12-31T18:39:40Z] still waiting for gate: ... target 2026-12-31T22:00:00Z`; `ps -o pid,etime -p 12738,12815` → both alive (47m elapsed). No duplicate orchestrator started (flock would serialize).
+6. `sha256sum data/processed/paper_trading_state.yaml` → `0670a870…5fc01` (500 sessions, last_run 2026-12-30, nav 131258.20887264865), baseline unchanged.
+7. `git status --porcelain -- data/ config/` → empty; `data/raw` clean; no bridge artifacts (expected pre-gate).
+
+### Blocker / pending (temporal, not a verification failure)
+- Gate cycle 500→501 has not executed because the clock gate releases at 22:00:00Z; this invocation will wait for it and then verify. If the orchestrator completes, the post-gate evidence is the deliverable. If it fails, the exact next action is one `GATE_EPOCH=1798754400 STATE_SHA256=0670a870…5fc01 bash scripts/post_gate_orchestrator.sh` after release (no `--force`), then the same verification.
+
+### Verdict (pre-gate component)
+CORRECTIVE_VERIFICATION=PASS for the pre-gate component: fresh ruff clean, venv imports OK, orchestrator armed/healthy, pre_gate EXIT=0 with honest GATE_REACHABLE=1, state/data/config clean. The gate cycle itself is pending at 22:00Z; the final post-gate verdict will be appended after execution.
+
+---
+
+## Corrective invocation 2 (post-gate) 2026-12-31T22:06Z — GATE CYCLE 500→501 COMPLETED; VERIFICATION GREEN; NEXT GATE RETARGETED TO 501→502
+
+### What changed
+- Background orchestrator (pid 12815, started 17:52Z with pinned GATE_EPOCH=1798754400 / STATE_SHA256=0670a870…) ran the full post-gate cycle 1-8 at the 22:00:00Z gate release and wrote the durable handoff `CORRECTIVE_HANDOFF_POSTGATE_20261231.md` (generated 2026-12-31T22:06:41Z, Status: OK, Mode: full cycle (extend included)).
+- State advanced 500→501 sessions: `last_run_date` 2026-12-30→2026-12-31, sha 0670a870…5fc01→f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90, nav unchanged 131258.20887264865.
+- New per-session artifacts under `data/processed/paper_trading/`: `daily_pnl_20261231.parquet`, `positions_20261231.parquet`, `provider_digest_20261231.json`, `regime_20261231.parquet`, `risk_state_20261231.parquet`.
+- Derived reports regenerated by the cycle: `paper_trading_record_status_001` (exp+rep), `tsmomentum_rolling63_weakness_diagnosis_001`, `tsmomentum_same_session_vol_correction_001`, `tsmomentum_vol_estimate_consolidation_001`, `regime_lag_record_counterfactual_001`, `data_cost_inventory_001/002`, `paper_record_raw_coverage_001`, `paper_trading_artifact_reconciliation_001`, `paper_trading_rolling.md`.
+- Regenerated `research/experiments/candidate_shortlist_934.md` (selected: reversal_001, CAPTURE 0.020047) and re-ran `test_committed_artifacts_are_reproducible_from_a_fresh_run` (1 passed).
+- Retargeted `NEXT_AGENT_TASK.md` to gate cycle 501→502 at 2027-01-01T22:00:00Z (epoch 1798840800) with baseline sha f3c00933… (501 sessions, last_run 2026-12-31).
+- This handoff entry appended (durable). No source/workflow/test logic change; the only edits are handoff/current-task documentation and the cycle's own generated artifacts.
+
+### Fresh verification (directly observed, 2026-12-31T22:07Z, all EXIT=0)
+1. `date -u` → 2026-12-31T22:07Z; gate 2026-12-31T22:00:00Z (epoch 1798754400) released.
+2. `sha256sum data/processed/paper_trading_state.yaml` → f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90 (changed from baseline 0670a870…); `last_run_date` 2026-12-31, `run_history` 501.
+3. `CORRECTIVE_HANDOFF_POSTGATE_20261231.md` exists — Status: OK, Mode: full cycle (extend included), Gate state: released, Cmds run 1-9, Cmds skipped: none.
+4. Idempotency (cmd4): `sessions extended: 0`, state sha unchanged f3c00933… (confirmed in /tmp/cmd4.out).
+5. `data/processed/paper_trading/provider_digest_20261231.json` exists (session 2026-12-31, 7-ETF universe, slice sha dee93578…).
+6. `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → All checks passed, EXIT=0.
+7. 7-module gate suite (test_paper_trading_extend, test_drift_persistence, test_verify_monday_extension_path, test_verify_forward_extension_path, test_real_extension_path, test_state_aggregate_audit, test_rolling_63d_gate_refresh) → 194 passed in 54.24s, EXIT=0.
+8. `test_handoff_hygiene.py` → 13 passed, EXIT=0.
+9. `test_committed_artifacts_are_reproducible_from_a_fresh_run` (test_candidate_shortlist_934.py) → 1 passed, EXIT=0.
+10. Orchestrator cmd outputs (from /tmp): cmd5 194 passed; cmd7a/b OVERALL PASS, DECISION NO-GO (incumbent unchanged); cmd7c 44 passed; cmd8 All checks passed; cmd8b/8c/8d OVERALL PASS (sessions=501).
+11. `git status --porcelain -- data/ config/` → expected post-gate additions only: M data/processed/paper_trading_state.yaml, ?? five 20261231 parquet/json artifacts. No unintended edits to tracked data/config beyond the cycle's own outputs.
+
+### Blocker (none)
+- No blocker. Gate released, cycle completed cleanly, acceptance criteria all met, idempotency verified, reproducibility test green, handoff hygiene green, ruff clean, 194/194 gate-suite tests pass.
+
+### Approaches that failed / anti-repetition
+- The pre-gate corrective invocations (this log's earlier entries) correctly avoided mutating before the gate and avoided a second orchestrator; the missing handoff at first inspection was because cmd9 (handoff) is the final step and the cycle was still running cmd5/cmd7/cmd8 — not a defect. The cycle then completed and wrote the handoff normally. No manual handoff fabrication was done; the orchestrator owns cmd9.
+
+### Next task (authoritative)
+At/after 2027-01-01T22:00:00Z (epoch 1798840800) gate cycle 501→502: bridge-check `data/processed/paper_trading/provider_digest_20270101.json` and `CORRECTIVE_HANDOFF_POSTGATE_20270101.md`; if absent and now >= gate, run at most one `GATE_EPOCH=1798840800 STATE_SHA256=f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90 bash scripts/post_gate_orchestrator.sh` (no `--force`; `--wait-until-gate` only if budget reaches gate). Then regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget to 502→503 at 2027-01-02T22:00:00Z (epoch 1798927200) with the new post-501 sha. If still before the gate, re-document and stop; no mutating extend/bridge and no manual commit. NOTE: use the current post-501 sha f3c00933…, not the older baseline.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — the 500→501 gate cycle completed via the background orchestrator (one cycle per gate, no duplicate started), the durable handoff was written by cmd9 (Status: OK, Mode: full cycle (extend included)), the state advanced to 501 sessions / last_run 2026-12-31 / sha f3c00933…, idempotency re-run showed 0 new sessions, the shortlist regenerated with selection reversal_001, the reproducibility and handoff-hygiene tests passed, ruff clean, and 194/194 gate-suite tests pass. All NEXT_AGENT_TASK.md acceptance criteria met; NEXT_AGENT_TASK.md retargeted to the next gate 501→502 (2027-01-01T22:00:00Z, epoch 1798840800) with the new post-501 sha.

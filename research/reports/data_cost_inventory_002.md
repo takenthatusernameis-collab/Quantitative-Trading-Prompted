@@ -60,7 +60,7 @@ The counters marked *n/a* apply to the crypto funding-rate files: a funding rate
 |---|---|---|---|---|
 | `data/processed/(top level)` | 16 | 101638 | 1993-01-29 | 2026-10-09 |
 | `data/processed/crypto` | 2 | 4928 | 2020-01-02 | 2026-09-30 |
-| `data/processed/paper_trading` | 2000 | 5000 | 2025-01-02 | 2026-12-30 |
+| `data/processed/paper_trading` | 2004 | 5010 | 2025-01-02 | 2026-12-31 |
 
 ## 2. Drift audit against the committed Cycle-912 inventory
 
