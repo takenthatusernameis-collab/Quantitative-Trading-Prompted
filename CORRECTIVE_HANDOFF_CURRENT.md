@@ -5271,3 +5271,31 @@ CORRECTIVE_VERIFICATION=PASS for the pre-gate corrective action: durable calenda
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — focused verification genuinely re-ran and succeeded fresh on HEAD 9cd0871: 176 passed in 34.55s, ruff clean, pre_gate EXIT=0 with honest GATE_REACHABLE=1, state sha f3c00933 unchanged, bridge artifacts correctly absent, full suite 252b reached 92% with 3358 passed / 0 failed / 6 skipped before its 50-minute bound (not claimed fully green), and 252c is running with a 90-minute bound. Durable record appended; no source/test/data/config/state/workflow change; gate hold armed with a 22:05Z wakeup. The 2027-01-01 502 advancement is correctly deferred to 2027-01-04T22:00:00Z as a holiday hold.
+
+---
+
+## Corrective wakeup verification (2027-01-01T22:05Z) — 2027-01-01 HOLIDAY HOLD CONFIRMED FROM THE DURABLE HANDOFF; FULL-SUITE 252c FAILURE RESOLVED AS CONCURRENCY (ISOLATED TEST PASSES); NEXT GATE 2027-01-04T22:00:00Z
+
+### What was verified (directly observed)
+- Wakeup fired 2027-01-01T22:05:08Z. The orchestrator had completed the hold and generated `CORRECTIVE_HANDOFF_POSTGATE_20270101.md` at 22:11:30Z (sha256 `70d59cf15c5abf7cddd0f6178734d299050afe080e9a127b4006fa56cebc3204`).
+- Handoff content: `Status: OK — all verification steps passed`; `Mode: full cycle (holiday hold; no new session; state at last completed session)`; `State: f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90 last_run=2026-12-31 nav=131258.20887264865 runs=501`; gate epoch `1798840800`; cmds 1–9 run, none skipped; waiter gap closed (cmd7 inside the cycle; handoff written into the repository).
+- State verification: `sha256sum data/processed/paper_trading_state.yaml` → `f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90`; YAML parse → `last_run_date: 2026-12-31`, `run_history_len: 501`, last entry `2026-12-31`, `has_2027_01_01: False`; `grep -c 2027-01-01` → 0. No `provider_digest_20270101.json` (correct: no new session), no 502 run_history.
+- Orchestrator log evidence: cmd2 at 22:00:00/22:00:05 → `no_op_reason: holiday_hold`, `sessions extended: 0`, NAV before/after unchanged, `state write count: 0`; cmd4 idempotency verified 22:00:09 with sha unchanged; cmd4c/cmd4d regenerated reports (22:07:46/22:07:51); cmd5 `194 passed in 97.25s`; cmd6 showed only the cycle-installed `research/reports/regime_lag_record_counterfactual_001.md`; cmd7a/7b `OVERALL: PASS`; handoff generated 22:11:30Z.
+- `git status --porcelain -- data/ config/` → empty (EXIT=0); overall worktree clean after the controller's retarget/commit. `pytest tests/test_handoff_hygiene.py tests/test_pre_gate_check.py -q -p no:cacheprovider` → `44 passed in 1.74s`, EXIT=0.
+- `NEXT_AGENT_TASK.md` was already retargeted by the controller to the next gate: title/objective 501→502 at `2027-01-04T22:00:00Z` (epoch `1799100000`), baseline post-501/holiday-hold, 2027-01-01 handoff recorded, bridge artifacts for 2027-01-04 absent. No further task-file edit was needed; 502→503 at `2027-01-05T22:00:00Z` (epoch `1799186400`) follows any 502 advance.
+
+### Full-suite 252c resolution
+- 252c (90-minute bound) reached 93% and recorded one failure: `tests/test_tsmomentum_vol_estimate_consolidation.py::test_tool_writes_report_and_experiment FAILED`, while the orchestrator's cmd4c was concurrently regenerating/installing the same `tsmomentum_vol_estimate_consolidation` report/experiment at 22:07:46. The full suite was stopped at the last test; it is not claimed fully green.
+- Isolated re-run of the same single test: `pytest "tests/test_tsmomentum_vol_estimate_consolidation.py::test_tool_writes_report_and_experiment" -q -p no:cacheprovider` → `1 passed in 283.48s`, `SINGLE_EXIT=0`. The failure is a concurrency artifact (full suite overlapping the orchestrator's cmd4c artifact regeneration), not a source regression. The gate's authoritative cmd5 (7-module pytest) passed 194.
+- 252b: 92%, `3358 PASSED`, `6 SKIPPED`, 0 failed/errors before its 50-minute bound (no final summary). 252c: 93%, 1 concurrency-induced failure, isolated pass. Full suite remains explicitly not claimed fully green.
+
+### What changed (durable)
+- No source/test/data/config/state/workflow/threshold/cost/universe/gate change by this verification. The only cycle outputs are the orchestrator-installed regenerated research reports/experiments (cmd4c/cmd4d) and the controller's `NEXT_AGENT_TASK.md` retarget to 2027-01-04; `data/` and `config/` are clean and the state sha is unchanged.
+
+### Next distinct investigation (bounded, non-recursive)
+1. At/after 2027-01-04T22:00:00Z (epoch `1799100000`), run the orchestrator once with `GATE_EPOCH=1799100000 STATE_SHA256=f3c00933…` (no `--force`), verify run_history 502 / last_run 2027-01-04 / sha change / idempotency 0 / cmd5-cmd8 / audits, regenerate `candidate_shortlist_934.md`, and retarget to 502→503 at 2027-01-05T22:00:00Z (epoch `1799186400`) with the new post-502 sha.
+2. If the Jan 4 gate is unexpectedly a hold (not expected; Jan 4 is a Monday trading day), do not force; verify the hold handoff and retarget to the next trading-day gate.
+3. If a full-suite green claim is ever required, re-run the full suite alone (no concurrent orchestrator/report regeneration) with a 90-minute bound and a final summary; the isolated passing test and the 194-pass cmd5 already clear the gate path.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — the 2027-01-01 gate is verified as a legitimate NYSE holiday hold from the durable handoff and state: Status OK, Mode holiday hold, sha `f3c00933…` unchanged, 501 sessions, last_run 2026-12-31, cmd2 `holiday_hold`, cmd4 `sessions extended: 0`, no 2027-01-01 session, no provider digest, no 502 run_history, data/config clean, 44 handoff/pre-gate tests passed. Full-suite 252c's single failure was resolved as a concurrency artifact (isolated `1 passed in 283.48s`); full suite remains not claimed fully green. No source/test/data/config/state/workflow change; the next gate is 2027-01-04T22:00:00Z (epoch `1799100000`).
