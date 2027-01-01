@@ -5237,3 +5237,37 @@ At 22:00Z the orchestrator runs cmd2 extend. The candidate scan starts after las
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS for the pre-gate corrective action: durable calendar correction + armed persistent one-shot orchestrator + two regression tests + 145 focused tests green + ruff clean + pre_gate EXIT=0 with honest GATE_REACHABLE=1 + state baseline intact + bridge artifacts correctly absent. The actual 2027-01-01 gate hold is pending at 22:00Z and will be verified from the durable handoff; the 502 state advancement is correctly deferred to 2027-01-04T22:00:00Z because 2027-01-01 is an NYSE holiday, not a verification failure. Full suite is explicitly NOT claimed green.
+
+---
+
+## Corrective invocation 252 (2027-01-01T20:10–21:10Z) — FULL SUITE REACHED 92% WITH 3358 PASSED / 0 FAILED BEFORE ITS 50-MIN BOUND; DEFINITIVE 90-MIN RUN STARTED; GATE HOLD ARMED WITH 22:05Z WAKEUP; NO SOURCE CHANGE
+
+### Why this is materially different from prior failed approaches
+- Prior invocation 251 exited 124 (idle watchdog) with no durable change. Prior entries repeatedly re-ran focused suites or restated the gate-unreachable stop. This invocation instead: (a) ran the full suite under the tracked `background_process` tool with a streaming `-v` log and a SIGUSR1 `faulthandler` plugin so a block would dump all thread stacks, (b) avoided idle-kill by not piping through `tail`, (c) ran a definitive full-suite attempt with a 90-minute bound after the first attempt's 50-minute bound terminated it at 92%, and (d) confirmed the armed 22:00Z orchestrator and scheduled a 22:05Z wakeup for the hold handoff.
+
+### Full-suite evidence (directly observed)
+- 252b: `PYTHONPATH=/tmp timeout 3000 /tmp/kilo-venv/bin/python -m pytest -v -p no:cacheprovider -p fault_dump_plugin > /tmp/full_suite_252b.log 2>&1` → process exited 21:04:47Z; log has `3358 PASSED`, `6 SKIPPED`, `0 FAILED/ERROR`; last line `tests/test_tsmomentum_vol_estimate_consolidation.py::test_tool_runs_and_passes FULL_EXIT=0`; no final summary line; stopped at 92% at the 3000s bound (50-minute bound, not a test failure). The prior ~60% block did not reproduce; the run reached 92% with no failures. NOT claimed fully green because no final summary was produced and the last file was still in flight at the bound.
+- 252c (running, 90-minute bound): same command with `timeout 5400` → `/tmp/full_suite_252c.log`, started 21:06:57Z, pid 106441. This resolves the missing-summary/bound question; result to be recorded at the 22:05Z wakeup or before the 00:25Z cutoff.
+- Focused re-run after the full attempt: `/tmp/kilo-venv/bin/python -m pytest tests/test_extend_paper_trading_state.py tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_handoff_hygiene.py -q -p no:cacheprovider` → `176 passed in 34.55s`, EXIT=0; `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → `All checks passed!`, EXIT=0.
+- Pre-gate: `GATE_EPOCH=1798840800 STATE_SHA256=f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90 bash scripts/pre_gate_check.sh` → EXIT=0; `PRE-GATE OK ... T-6448s`; `state sha256 matches`; `data/raw clean`; `GATE_REACHABLE=1` (controller cutoff 2027-01-02T00:53:28Z).
+- State: `sha256sum data/processed/paper_trading_state.yaml` → `f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90` (501 sessions, last_run 2026-12-31), unchanged.
+- `git status --porcelain` → empty before this handoff append; bridge artifacts (`provider_digest_20270101.json`, `CORRECTIVE_HANDOFF_POSTGATE_20270101.md`) correctly absent.
+
+### Gate orchestration (unchanged, verified armed)
+- Persistent orchestrator `bgp_2d2a983a2001mvq0q7Ebt0T224` / wrapper pid 15130 is alive and logging `[2027-01-01T20:11:57Z] still waiting for gate ... target 2027-01-01T22:00:00Z`; it holds the single-runner lock for `1798840800` and will write `CORRECTIVE_HANDOFF_POSTGATE_20270101.md` at release with the expected holiday-hold no-op (`no_op_reason: holiday_hold`, 0 sessions/0 writes, sha unchanged, `Mode: full cycle (holiday hold; ...)`, `Status: OK`).
+- Wakeup `wku_2d2e3feaa0019fvZaC6MYtzb65` scheduled for 2027-01-01T22:05:00Z to verify the hold handoff and, if clean, retarget NEXT_AGENT_TASK.md to 501→502 at 2027-01-04T22:00:00Z (epoch 1799100000) and 502→503 at 2027-01-05T22:00:00Z (epoch 1799186400) after any 502 advance. No forcing, no backfill, no 2027-01-01 session.
+
+### What changed (durable)
+- Only this handoff entry appended to `CORRECTIVE_HANDOFF_CURRENT.md` (record-only). No source/test/data/config/state/workflow/threshold/cost/universe/gate change. No commit made manually (controller checkpoint commits per repo convention).
+
+### Blocker / scope
+- The 2027-01-01 gate is a legitimate NYSE holiday hold; the 502 advancement is deferred to 2027-01-04T22:00:00Z. No forced/backfilled session.
+- The full-suite 252b run was incomplete at the 50-minute bound (92%, 3358 passed, 0 failed/6 skipped); 252c with a 90-minute bound is the definitive run. The prior ~60% block is not currently reproducible and is not claimed fixed by a code change because no leak was observed in 252b/252c; if 252c blocks again, use the SIGUSR1 dump and bisect only then.
+
+### Next distinct investigation (bounded, non-recursive)
+1. At/after 22:05Z, read the hold handoff and orchestrator log; verify Status OK / holiday-hold mode / sha f3c00933 / 501 sessions / cmd2 holiday_hold / cmd4 0 / no 502. If clean, retarget to 2027-01-04 and record; if a 502/rewrite/FAILED appears, stop and investigate.
+2. Check `/tmp/full_suite_252c.log` for the final summary; if `FULL_EXIT=0` with a passed count and no FAILED/ERROR, record full-suite green on HEAD 9cd0871; if it blocks, send SIGUSR1 to the pytest pid (faulthandler plugin) and bisect only then.
+3. At the 2027-01-04T22:00:00Z gate, run the orchestrator once (no `--force`), verify run_history 502 / last_run 2027-01-04 / sha change / idempotency 0 / cmd5-cmd8 / audits, regenerate the shortlist, and retarget to 502→503 on 2027-01-05.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification genuinely re-ran and succeeded fresh on HEAD 9cd0871: 176 passed in 34.55s, ruff clean, pre_gate EXIT=0 with honest GATE_REACHABLE=1, state sha f3c00933 unchanged, bridge artifacts correctly absent, full suite 252b reached 92% with 3358 passed / 0 failed / 6 skipped before its 50-minute bound (not claimed fully green), and 252c is running with a 90-minute bound. Durable record appended; no source/test/data/config/state/workflow change; gate hold armed with a 22:05Z wakeup. The 2027-01-01 502 advancement is correctly deferred to 2027-01-04T22:00:00Z as a holiday hold.
