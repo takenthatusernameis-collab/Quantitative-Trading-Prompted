@@ -86,6 +86,19 @@ class TestNextTradingSession:
         nxt = ext.next_trading_session(d, tz=self.TZ)
         assert nxt > d
 
+    def test_holiday_is_returned_as_documented_upper_bound(self) -> None:
+        """2027-01-01 (Friday) is an NYSE holiday. next_trading_session is a
+        weekend-only conservative upper bound by documented contract, so it
+        returns the holiday itself. The extension path must not treat that date
+        as an extendable session: it reports holiday_hold and writes nothing
+        (see TestRunExtension::test_holiday_hold_*). This test pins the
+        distinction between the readiness upper bound and extendability.
+        """
+        d = pd.Timestamp("2026-12-31")  # Thursday
+        nxt = ext.next_trading_session(d, tz=self.TZ)
+        assert nxt == pd.Timestamp("2027-01-01")  # NYSE holiday, upper bound
+        assert nxt.weekday() == 4  # Friday, not a weekend skip
+
 
 class TestBuildReadiness:
     """Tests for build_readiness pure function."""
@@ -184,6 +197,57 @@ class TestBuildReadiness:
         assert report["next_expected_session"] == "2026-11-09"  # Monday
         assert report["candidate_available"] is False
         assert "in the future" in report["candidate_reason"]
+
+    def test_holiday_is_upper_bound_not_extendable_session(self) -> None:
+        """build_readiness reports the weekend-only upper bound (2027-01-01,
+        an NYSE holiday) as next_expected_session; the extension path must
+        still refuse to extend into it and report holiday_hold with no write.
+        This is the exact 501->502 2027-01-01 gate path.
+        """
+        from src.simulation.paper_trading import PaperTradingConfig, PaperTradingState
+
+        state = PaperTradingState(
+            last_run_date="2026-12-31",
+            current_nav=131258.20887264865,
+            peak_nav=131258.20887264865,
+            max_drawdown=0.0,
+            cumulative_dates=["2026-12-31"],
+            cumulative_returns=[0.0],
+            cumulative_pnl=[0.0],
+            run_history=[{"date": "2026-12-31", "nav": 131258.20887264865}],
+        )
+        fixed_now = datetime(2027, 1, 1, 22, 5, 0, tzinfo=UTC)
+        report = ext.build_readiness(state, fixed_now, close_hour=16, tz=self.TZ)
+        assert report["next_expected_session"] == "2027-01-01"  # upper bound
+        assert report["next_session_weekday"] == "Friday"
+        assert "not modelled" in report["holidays_note"]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            state_path = Path(tmp) / "state.yaml"
+            state.to_yaml(state_path)
+            before = state_path.read_bytes()
+            config = PaperTradingConfig(
+                universe=["SPY"],
+                history_start="2026-12-01",
+                notional_capital=100000,
+                commission_bps=0,
+                slippage_bps=0,
+                report_path=str(Path(tmp) / "report.md"),
+                output_dir=str(Path(tmp) / "paper_trading"),
+            )
+
+            def mock_fetch(end_date: str) -> pd.DataFrame:
+                # Includes the 2027-01-01 holiday row; the candidate scan
+                # filters it and no later session has closed by the gate.
+                dates = pd.date_range("2026-12-30", periods=6, freq="B", tz="UTC")
+                return pd.DataFrame({"Close": [100, 101, 102, 102, 103, 104]}, index=dates)
+
+            result = ext.run_extension(
+                config, state_path, fixed_now, mock_fetch, close_hour=16, tz=self.TZ
+            )
+            assert result["sessions_extended"] == 0
+            assert result["no_op_reason"] == "holiday_hold"
+            assert state_path.read_bytes() == before
 
 
 class TestCompleteSessionView:

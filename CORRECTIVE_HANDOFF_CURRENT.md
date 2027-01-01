@@ -5192,3 +5192,48 @@ CORRECTIVE_VERIFICATION=PASS for focused verification, which was re-run fresh an
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — focused verification genuinely re-ran and succeeded fresh on HEAD `c3d0298`: 174 passed in 32.38s, 148 passed/1 skipped in 95.89s, ruff clean, pre_gate EXIT=0 with honest GATE_REACHABLE=0 (T-38818s, cutoff 11:24:11Z), tree clean, state baseline intact, bridge artifacts correctly absent. A new localization experiment ruled out `test_real_extension_path.py` (46 passed) but the full-suite pollution block remains unlocalized; full suite is explicitly NOT claimed green. No durable mutating project change (state advance/cycle completion) was possible because the gate is temporally unreachable and no safe source fix was supported without first bisecting the polluting test.
+
+---
+
+## Corrective invocation 1 (2027-01-01T19:12–19:20Z) — 2027-01-01 GATE IS A NYSE HOLIDAY HOLD; ARMED PERSISTENT ORCHESTRATOR; CORRECTED STALE 2027-01-02 RETARGET TO 2027-01-04; REGRESSION TESTS PINNED; NO FORCED EXTENSION
+
+### What changed (durable)
+- Appended this entry to `CORRECTIVE_HANDOFF_CURRENT.md` (controller checkpoint; no manual commit per repo convention).
+- Corrected `NEXT_AGENT_TASK.md`:
+  - Step 3 now handles the expected holiday hold: if 502 is appended, regenerate the shortlist and retarget to 502→503 at 2027-01-05T22:00:00Z (epoch `1799186400`); if the gate is a legitimate hold, do NOT regenerate the shortlist (state unchanged at 501), verify the hold handoff, and retarget to 501→502 at 2027-01-04T22:00:00Z (epoch `1799100000`), then to 502→503 on 2027-01-05.
+  - Added a "Holiday-hold exception (2027-01-01 gate)" section documenting that 2027-01-01 is an NYSE holiday, that the extend must report `no_op_reason: holiday_hold` with 0 sessions/0 writes and an unchanged sha, that the orchestrator must record `Mode: full cycle (holiday hold; ...)` with `Status: OK`, and that the original 502/2027-01-01/digest criteria are correctly not met on that date. It also records that 2027-01-02T22:00:00Z (epoch `1798927200`) is a Saturday and not a valid advancement gate.
+- Added two regression tests to `tests/test_extend_paper_trading_state.py`:
+  - `TestNextTradingSession::test_holiday_is_returned_as_documented_upper_bound` — pins that `next_trading_session(2026-12-31)` returns `2027-01-01` (the NYSE holiday) under the documented weekend-only upper-bound contract.
+  - `TestBuildReadiness::test_holiday_is_upper_bound_not_extendable_session` — pins that `build_readiness` reports the holiday as `next_expected_session` (upper bound, "not modelled") while `run_extension` on the exact 2027-01-01 gate path reports `holiday_hold`, 0 sessions, and an unchanged state file.
+- Armed a persistent post-gate orchestrator for gate `1798840800` (2027-01-01T22:00:00Z) with the pinned state sha `f3c00933…` (background id `bgp_2d2a983a2001mvq0q7Ebt0T224`, wrapper pid `15101`). It holds the single-runner lock and will write `CORRECTIVE_HANDOFF_POSTGATE_20270101.md` at gate release.
+- No source/test/data/config/state/workflow/gate/threshold/cost/universe change beyond the two tests and the task-file documentation; no `--force`, no mutating extend, no bridge artifacts, no state/data/config edits.
+
+### Why this is materially different from prior failed approaches
+- Prior invocations treated 2027-01-01 as a normal gate, ran read-only pre-gate checks, or waited without arming; the archived handoff 233 already noted the holiday but the task file still retargeted to 2027-01-02 (a Saturday). This invocation (a) confirms the holiday with the same `_is_non_trading_day` calendar the extend uses, (b) arms the actual one-shot orchestrator so the hold is recorded durably at 22:00Z instead of leaving the cycle unrun, (c) corrects the task's Saturday retarget to the next trading day (2027-01-04), and (d) adds regression tests that pin the readiness upper bound vs extendability, which is the exact semantic gap the supervisor has repeatedly flagged (cycles 0002/0005/0006). The supervisor's recommended behavior change was rejected in the disposition because `next_trading_session` is an explicit documented contract; the safe alternative it offered (focused test/documentation) is what was implemented.
+
+### Fresh verification (directly observed, 2027-01-01T19:12–19:20Z)
+1. `date -u` → 2027-01-01T19:12:02Z; gate epoch `1798840800` (22:00:00Z); T-10078s; controller cutoff `2027-01-02T00:53:28Z`.
+2. `GATE_EPOCH=1798840800 STATE_SHA256=f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90 bash scripts/pre_gate_check.sh` → EXIT=0; `PRE-GATE OK`; state sha matches; `data/raw clean`; `GATE_REACHABLE=1` (T-10078s ≤ 20781s heartbeat budget); STOP pre-gate.
+3. `/tmp/kilo-venv/bin/python -m pytest tests/test_extend_paper_trading_state.py tests/test_post_gate_orchestrator.py tests/test_handoff_hygiene.py -p no:cacheprovider -q` → `145 passed in 31.66s`, EXIT=0 (includes the two new tests and `test_holiday_hold_filters_holiday_row_and_writes_nothing`, `test_holiday_hold_when_feed_omits_holiday_row`, `test_holiday_hold_noop_records_ok_handoff`).
+4. `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → `All checks passed!`, EXIT=0.
+5. `sha256sum data/processed/paper_trading_state.yaml` → `f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90` (501 sessions, last_run 2026-12-31) — unchanged.
+6. `ls data/processed/paper_trading/provider_digest_20270101.json CORRECTIVE_HANDOFF_POSTGATE_20270101.md` → both absent (correct pre-gate).
+7. Background orchestrator status: `bgp_2d2a983a2001mvq0q7Ebt0T224` running/persistent; log `[2027-01-01T19:10:56Z] clock gate NOT released (now=1798830655 target=1798840800); waiting up to 10145s for release`; single-runner lock acquired for `1798840800`.
+8. `date -u -d @1799100000` → `2027-01-04T22:00:00Z`; `@1799186400` → `2027-01-05T22:00:00Z`; `@1798927200` → `2027-01-02T22:00:00Z` (confirms the old retarget was a Saturday and the new dates are weekdays).
+9. `git status --porcelain` → `M NEXT_AGENT_TASK.md`, `M tests/test_extend_paper_trading_state.py` (durable worktree changes; state/data/config untouched).
+
+### Expected gate outcome (not yet observed at handoff time)
+At 22:00Z the orchestrator runs cmd2 extend. The candidate scan starts after last_run 2026-12-31; the calendar day after (2027-01-01) is a non-trading day and no newer session has closed, so it must report `no_op_reason: holiday_hold`, `sessions_extended: 0`, `state_writes: 0`, and an unchanged state sha. The orchestrator must record `Mode: full cycle (holiday hold; no new session; state at last completed session)` and `Status: OK` if all other cmds pass. It must NOT produce run_history 502, last_run 2027-01-01, or a new `provider_digest_20270101.json`; any such result would be a look-ahead/forced-extension defect and must be rejected and investigated. The hold handoff is written at the end of the cycle.
+
+### Blocker / scope
+- The 501→502 state advancement cannot occur on 2027-01-01 because the US equity market is closed. The next productive gate is 2027-01-04T22:00:00Z (epoch `1799100000`), beyond this session's controller cutoff `2027-01-02T00:53:28Z`. No safe way to force a 502 without look-ahead/fabrication; none attempted.
+- The full-suite order-dependent block near ~60% (`test_rebalance_schedule.py::test_incumbent_numbers_match_the_committed_report` under full-suite conditions) remains unlocalized and is NOT claimed green; the focused suites are green (145 passed).
+
+### Next distinct investigation (bounded, non-recursive)
+1. At/after 22:00Z, read `CORRECTIVE_HANDOFF_POSTGATE_20270101.md`: expect Status OK, Mode holiday hold, state sha `f3c00933…`, last_run 2026-12-31, 501 sessions, cmd2 `no_op_reason: holiday_hold`, cmd4 `sessions extended: 0`. If it shows a 502 append, a rewritten state, or Status FAILED, stop and investigate; do not retarget.
+2. Retarget `NEXT_AGENT_TASK.md` to 501→502 at 2027-01-04T22:00:00Z (epoch `1799100000`) with the same post-501 sha `f3c00933…`, and 502→503 at 2027-01-05T22:00:00Z (epoch `1799186400`) after the 502 advance. Do not use 2027-01-02 (Saturday).
+3. At the Jan 4 gate, run the orchestrator once (no `--force`), verify run_history 502 / last_run 2027-01-04 / sha change / idempotency 0 / cmd5-cmd8 / audits, then regenerate the shortlist and retarget to 502→503 on the next trading day (Jan 5).
+4. If the session cutoff precedes Jan 4, leave the armed orchestrator/task retarget/handoff as the durable record; do not force an early extension. If the harness restarts before 22:00Z, the armed persistent orchestrator and these durable edits remain; re-check `bgp_2d2a983a2001mvq0q7Ebt0T224`/the handoff before re-running anything.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS for the pre-gate corrective action: durable calendar correction + armed persistent one-shot orchestrator + two regression tests + 145 focused tests green + ruff clean + pre_gate EXIT=0 with honest GATE_REACHABLE=1 + state baseline intact + bridge artifacts correctly absent. The actual 2027-01-01 gate hold is pending at 22:00Z and will be verified from the durable handoff; the 502 state advancement is correctly deferred to 2027-01-04T22:00:00Z because 2027-01-01 is an NYSE holiday, not a verification failure. Full suite is explicitly NOT claimed green.
