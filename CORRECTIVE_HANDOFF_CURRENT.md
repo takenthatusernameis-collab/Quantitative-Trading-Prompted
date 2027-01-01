@@ -4994,3 +4994,35 @@ CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh a
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — focused verification genuinely succeeded fresh and directly (pre_gate_check EXIT=0 with honest GATE_REACHABLE=0, 44/44 quick tests pass, ruff clean, tree clean apart from the now-committed prior record, state sha baseline intact, bridge artifacts correctly absent, NEXT_AGENT_TASK.md unchanged). Durable progress: the previously untracked 0334Z verification record and this handoff entry are committed and published, closing the durability gap left by invocation 109; no source/test/data/config/state mutation and no mutating gate change. Next distinct investigation: at/after 2027-01-01T22:00:00Z, bridge-check `data/processed/paper_trading/provider_digest_20270101.json` and `CORRECTIVE_HANDOFF_POSTGATE_20270101.md`; if absent and now >= gate, run at most one `GATE_EPOCH=1798840800 STATE_SHA256=f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90 bash scripts/post_gate_orchestrator.sh` (no `--force`); then regenerate `research/experiments/candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget NEXT_AGENT_TASK.md to gate 502→503 at 2027-01-02T22:00:00Z (epoch 1798927200) with the new post-501 state sha.
+
+
+---
+
+## Corrective invocation 281 (2027-01-01T05:20Z) — REAL DEFECT FOUND AND FIXED: STALE GATE_EPOCH DEFAULT PRE-WROTE A PRIOR GATE'S HANDOFF; FAIL-CLOSED FIX COMMITTED 0a1d7ec
+
+### What changed (durable, committed + pushed)
+- `scripts/post_gate_orchestrator.sh`: removed the stale `GATE_EPOCH` default `1794520800` (2026-11-12T22:00:00Z) and added a fail-closed guard: when `GATE_EPOCH` is unset the script now prints `FATAL: GATE_EPOCH is required (no default)...` and exits 2 before deriving any date/lock/handoff. Header comment updated to state the no-default requirement and why.
+- `tests/test_post_gate_orchestrator.py`: replaced `test_default_handoff_for_default_gate_epoch_is_unchanged` (which passed an explicit `PAST_GATE` and so never exercised omission) with `test_missing_gate_epoch_is_usage_error`, which omits `GATE_EPOCH`, runs a script copy in a temp root, and asserts exit 2 plus no `CORRECTIVE_HANDOFF_POSTGATE_20261112.md` write.
+
+### Evidence that the defect was real (directly observed, before the fix)
+- `bash scripts/post_gate_orchestrator.sh --read-only` (no GATE_EPOCH) printed `gate state: released (gate epoch reached)`, ran cmds 1/3/5/6/7/8, and wrote/modified `CORRECTIVE_HANDOFF_POSTGATE_20261112.md`; `git status` showed ` M CORRECTIVE_HANDOFF_POSTGATE_20261112.md` — a pre-gate bridge artifact for a stale gate, violating the Continuation Rule.
+- Root cause: `GATE_EPOCH="${GATE_EPOCH:-1794520800}"` (line 57).
+- After restoring that file (`git checkout --`) and applying the fix: bare invocation prints the FATAL message and exits 2 with no writes; explicit future gate `GATE_EPOCH=1798840800` read-only exits 3 (`clock gate NOT released ... refusing to run`) with no writes. `git status` shows only the two intended files.
+
+### Verification (all EXIT=0 unless stated)
+- `bash -n scripts/post_gate_orchestrator.sh` → BASH_OK.
+- `/tmp/kilo-venv/bin/python -m ruff check tests/test_post_gate_orchestrator.py` → All checks passed.
+- `pytest tests/test_post_gate_orchestrator.py -q` → 83 passed (includes the new missing-GATE_EPOCH test).
+- `pytest tests/test_pre_gate_check.py tests/test_handoff_hygiene.py -q` → 44 passed.
+- `GATE_EPOCH=1798840800 STATE_SHA256=f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90 bash scripts/pre_gate_check.sh` → PRE-GATE OK, T-61202s, state sha matches, `data/raw` clean, EXIT=0.
+- `sha256sum data/processed/paper_trading_state.yaml` → `f3c00933…` unchanged (501 sessions, last_run 2026-12-31).
+- `git push` → `53678a9..0a1d7ec  main -> main`.
+
+### Blocker / scope
+- The 501→502 gate (2027-01-01T22:00:00Z, epoch 1798840800) remains temporally unreachable before the controller cutoff (~05:28:49Z); no mutating extend/bridge was attempted, and no bridge artifact was created. The fix enforces exactly that fail-closed behavior.
+- Not changed: gates, thresholds, costs, universe, promotion rules, pre-registrations, or any state/data/config file.
+
+### Next distinct investigation
+At/after 2027-01-01T22:00:00Z, bridge-check `provider_digest_20270101.json` / `CORRECTIVE_HANDOFF_POSTGATE_20270101.md`; if absent, run at most one `GATE_EPOCH=1798840800 STATE_SHA256=f3c00933… bash scripts/post_gate_orchestrator.sh` (no `--force`/`--wait-until-gate` unless budget reaches the gate), then regenerate `candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget NEXT_AGENT_TASK.md to 502→503 with the new post-501 state sha.
+
+CORRECTIVE_VERIFICATION=PASS
