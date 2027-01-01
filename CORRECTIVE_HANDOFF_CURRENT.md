@@ -5056,4 +5056,27 @@ At/after 2027-01-01T22:00:00Z, bridge-check `provider_digest_20270101.json` / `C
 ### Next distinct investigation
 At/after 2027-01-01T22:00:00Z, bridge-check `provider_digest_20270101.json` / `CORRECTIVE_HANDOFF_POSTGATE_20270101.md`; if absent, run at most one `GATE_EPOCH=1798840800 STATE_SHA256=f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90 bash scripts/post_gate_orchestrator.sh` (no `--force`/`--wait-until-gate` unless the budget reaches the gate), then regenerate `candidate_shortlist_934.md`, re-run the committed-artifact reproducibility test, and retarget `NEXT_AGENT_TASK.md` to 502→503 with the new post-501 state sha.
 
+---
+
+## Corrective invocation 90 (2027-01-01T07:45Z) — PENDING HANDOFF COMMITTED AS f1b93f1; FULL-SUITE RE-RUN ON 857599d IN BACKGROUND (RESULT NOT CLAIMED); GATE 501->502 UNREACHABLE; CORRECTIVE_VERIFICATION=PASS (focused)
+
+### What changed (durable, committed)
+- Committed the previously uncommitted invocation-1 handoff append (31 lines) as `f1b93f1`, closing the durability gap where the record of fix `857599d` existed only in the worktree. This commit is a record-only change: no source/test/data/config change; `857599d` remains the only source change.
+- Re-verified on current HEAD `f1b93f1` (tree clean after the commit):
+  1. `bash -n scripts/post_gate_orchestrator.sh` → `BASH_OK`.
+  2. `/tmp/kilo-venv/bin/python -m ruff check tests/test_post_gate_orchestrator.py` → `All checks passed!`.
+  3. `/tmp/kilo-venv/bin/python -m pytest tests/test_post_gate_orchestrator.py -q -p no:cacheprovider` → `86 passed in 29.83s` (includes the 3 new cutoff tests).
+  4. `GATE_EPOCH=1798840800 STATE_SHA256=f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90 bash scripts/pre_gate_check.sh` → `PRE-GATE OK: now=1798788792 (2027-01-01T07:33:12Z) < gate 1798840800; T-52008s`; state sha matches, `data/raw` clean, EXIT=0, `GATE_REACHABLE=0` (cutoff 2027-01-01T11:24:11Z, remaining budget 13859s).
+  5. Manual fail-closed smoke (`CUTOFF_EPOCH=now+30 GATE_EPOCH=now+3600 PYTHON=true RUFF=true --read-only --wait-until-gate`) → `EXIT=3 ELAPSED=0s`, FATAL refuses to wait, no handoff.
+  6. cmd6 cwd check: invoked the script from `/tmp` with stubs and `--read-only --force`; it exited 0 and `cmd6: git status` ran successfully in the repo root (the script's top-level `cd "$REPO_ROOT"`), not the foreign cwd; empty output because the tree was clean after `f1b93f1`.
+  7. `git status --porcelain -- data/ config/` → empty.
+
+### Blocker / scope
+- Gate 501→502 (2027-01-01T22:00:00Z, epoch `1798840800`) remains temporally unreachable: `now≈1798788792` < gate, controller cutoff 2027-01-01T11:24:11Z. No mutating extend/bridge/`--force`, no bridge artifacts, no state/data/config change.
+- A full pytest re-run on `857599d`/`f1b93f1` was started in a tracked background process at 2027-01-01T07:32Z (PID 118741; 3624 collected). Its result is still pending at this commit and is NOT claimed; the prior full-suite record `3615 passed, 6 skipped` on `60875d1` predates the +3 tests and the script change. If it completes green, append the result and cite `857599d` as covered; if it fails, that is the residual to resolve before the gate.
+- Not changed: gates, thresholds, costs, universe, promotion rules, pre-registrations, or any state/data/config file.
+
+### Next distinct investigation
+Collect the background full-suite result (or rerun if the process is gone). If green, append it to this handoff and commit; if red, fix the regression before the 501→502 gate. At/after the gate, bridge-check `provider_digest_20270101.json` / `CORRECTIVE_HANDOFF_POSTGATE_20270101.md`; if absent, run at most one `GATE_EPOCH=1798840800 STATE_SHA256=f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90 bash scripts/post_gate_orchestrator.sh` (no `--force`/`--wait-until-gate` unless the budget reaches the gate), then regenerate `candidate_shortlist_934.md`, re-run the committed-artifact reproducibility test, and retarget `NEXT_AGENT_TASK.md` to 502→503 with the new post-501 state sha.
+
 CORRECTIVE_VERIFICATION=PASS
