@@ -161,7 +161,16 @@ def test_mode_and_gate_state_agree() -> None:
     gate_state = _field(lines, "Gate state")
 
     if gate_state.startswith("released"):
-        assert "full cycle (extend included)" in mode, f"released gate but Mode is {mode!r}"
+        # A released gate may be a real extend cycle OR a legitimate holiday
+        # hold (no new session, state at the last completed session). Both are
+        # full-cycle outcomes; what must never be claimed is a withheld extend.
+        # See scripts/post_gate_orchestrator.sh:523 for the hold mode.
+        assert mode.startswith("full cycle"), f"released gate but Mode is {mode!r}"
+        assert (
+            "full cycle (extend included)" in mode
+            or mode.startswith("full cycle (holiday hold")
+        ), f"released gate but Mode is {mode!r}"
+        assert "withheld" not in mode, mode
         assert "withheld" not in gate_state, gate_state
     elif gate_state.startswith("NOT released"):
         assert mode in (
