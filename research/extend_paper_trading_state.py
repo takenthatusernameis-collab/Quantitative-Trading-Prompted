@@ -47,6 +47,11 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 import yaml
+from pandas.tseries.holiday import (
+    AbstractHolidayCalendar,
+    GoodFriday,
+    USFederalHolidayCalendar,
+)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -199,6 +204,45 @@ def next_trading_session(
     return nxt
 
 
+_NYSE_HOLIDAY_CALENDAR: AbstractHolidayCalendar | None = None
+
+
+def _nyse_holiday_dates(start, end) -> set:
+    """US market holidays (NYSE calendar) in ``[start, end]``.
+
+    Federal holidays minus Columbus Day / Veterans Day (both NYSE sessions) plus
+    Good Friday (NYSE closed, not federal). Mirrors
+    research/verify_forward_extension_path.py so the extension and the
+    verification path agree on the session calendar.
+    """
+    global _NYSE_HOLIDAY_CALENDAR
+    if _NYSE_HOLIDAY_CALENDAR is None:
+        rules = [
+            r for r in USFederalHolidayCalendar.rules
+            if r.name not in ("Columbus Day", "Veterans Day")
+        ]
+        rules = rules + [GoodFriday]
+        _NYSE_HOLIDAY_CALENDAR = AbstractHolidayCalendar(rules=rules)
+    return {ts.date() for ts in _NYSE_HOLIDAY_CALENDAR.holidays(start=start, end=end)}
+
+
+def _is_non_trading_day(day) -> bool:
+    """True for weekends and US market holidays.
+
+    The provider normally omits non-trading-day rows, but a feed that returns a
+    holiday row (or a merged/stale feed) must not be extended: appending a
+    non-session would corrupt run_history. The extension therefore filters
+    candidate dates through this calendar instead of trusting row presence.
+    """
+    ts = pd.Timestamp(day)
+    if ts.weekday() >= 5:
+        return True
+    day_start = ts.normalize()
+    return day_start.date() in _nyse_holiday_dates(
+        day_start - pd.Timedelta(days=1), day_start + pd.Timedelta(days=1)
+    )
+
+
 def build_readiness(
     state: PaperTradingState,
     now_et: datetime,
@@ -338,6 +382,27 @@ def complete_session_view(
     return data.loc[keep]
 
 
+def _noop_result(nav_before: float, reason: str, **extra) -> dict:
+    """Explicit zero-write no-op record with a machine-readable reason.
+
+    The orchestrator distinguishes a legitimate hold (the gate date is a
+    non-trading day and the state is already at the latest completed session)
+    from a genuine incomplete cycle (provider gap / in-progress / fetch
+    failure), which must still fail closed.
+    """
+    result = {
+        "target": None,
+        "sessions_extended": 0,
+        "nav_before": nav_before,
+        "nav_after": nav_before,
+        "state_writes": 0,
+        "fetch_error": None,
+        "no_op_reason": reason,
+    }
+    result.update(extra)
+    return result
+
+
 def run_extension(
     config: PaperTradingConfig,
     state_path: Path,
@@ -374,13 +439,7 @@ def run_extension(
             "%Y-%m-%d"
         )
         if not session_is_complete(next_calendar, now_et, close_hour=close_hour, tz=tz):
-            return {
-                "target": None,
-                "sessions_extended": 0,
-                "nav_before": nav_before,
-                "nav_after": nav_before,
-                "state_writes": 0,
-            }
+            return _noop_result(nav_before, "clock_gate_not_released")
 
     # Candidate new sessions strictly after the last processed session.
     end_fetch = (
@@ -397,14 +456,11 @@ def run_extension(
         # record with a reason and zero writes; crashing instead leaves no
         # durable evidence and no way to distinguish "no candidate bar" from
         # "the fetch died". Fail closed to the no-op result.
-        return {
-            "target": None,
-            "sessions_extended": 0,
-            "nav_before": nav_before,
-            "nav_after": nav_before,
-            "state_writes": 0,
-            "fetch_error": f"{type(exc).__name__}: {exc}",
-        }
+        return _noop_result(
+            nav_before,
+            "fetch_error",
+            fetch_error=f"{type(exc).__name__}: {exc}",
+        )
     # An empty frame is a fetch failure, not a clean no-op. The exception
     # path above already covers a provider that dies mid-download; a provider
     # that returns zero rows (silent, no exception) would otherwise surface as
@@ -413,21 +469,24 @@ def run_extension(
     # to the monitoring loop. Fail closed to the same explicit no-op record
     # (Cycle 1191).
     if data is None or len(data) == 0:
-        return {
-            "target": None,
-            "sessions_extended": 0,
-            "nav_before": nav_before,
-            "nav_after": nav_before,
-            "state_writes": 0,
-            "fetch_error": (
-                "empty fetch: provider returned no completed candidate bar "
-                f"for window ending {end_fetch}"
-            ),
-        }
+        return _noop_result(
+        nav_before,
+        "fetch_error",
+        fetch_error=(
+            "empty fetch: provider returned no completed candidate bar "
+            f"for window ending {end_fetch}"
+        ),
+    )
     candidate_dates = sorted(
         d for d in data.index.unique()
         if last_run is None or pd.Timestamp(d).date() > last_run
     )
+    # Skip weekends/market holidays even if a feed returned a row for them: a
+    # non-session must never become a run_history entry.
+    candidate_dates = [
+        d for d in candidate_dates
+        if not _is_non_trading_day(pd.Timestamp(d).date())
+    ]
 
     if through:
         thr = pd.Timestamp(through).date()
@@ -447,9 +506,24 @@ def run_extension(
         "nav_after": nav_before,
         "state_writes": 0,
         "fetch_error": None,
+        "no_op_reason": None,
     }
 
     if target is None:
+        if last_run is None:
+            result["no_op_reason"] = "no_candidate_bar"
+        elif _is_non_trading_day(
+            (pd.Timestamp(last_run) + pd.Timedelta(days=1)).date()
+        ):
+            # The calendar day after the last processed session is itself a
+            # non-trading day and no newer session has closed: the state is
+            # already at the latest completed session. A legitimate hold, not
+            # an incomplete cycle.
+            result["no_op_reason"] = "holiday_hold"
+        elif candidate_dates:
+            result["no_op_reason"] = "no_complete_candidate"
+        else:
+            result["no_op_reason"] = "no_candidate_bar"
         return result
 
     if dry_run:
@@ -575,6 +649,7 @@ def main() -> int:
     target = result["target"]
     if target is None:
         print("no new completed session")
+        print(f"no_op_reason: {result.get('no_op_reason') or 'unknown'}")
         print("sessions extended: 0")
         print(f"NAV before: {result['nav_before']}")
         print(f"NAV after: {result['nav_after']}")

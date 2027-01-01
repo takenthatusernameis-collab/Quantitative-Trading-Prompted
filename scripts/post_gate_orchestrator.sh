@@ -460,6 +460,7 @@ if [[ -n "${STATE_SHA256:-}" ]] && (( ! EXTEND_DISABLED )) && [[ -n "$EXTEND_BEF
 fi
 
 # --- 2. Extend (only if a completed candidate bar exists) --------------------
+HOLIDAY_HOLD=0
 if (( EXTEND_DISABLED )); then
   log "cmd2: SKIP extend (gate not released: $MODE)"
   mark_skipped "2 extend (gate not released)"
@@ -475,6 +476,7 @@ else
   "$PY" research/extend_paper_trading_state.py > /tmp/cmd2.out 2>&1
   cmd2_rc=$?
   tail -25 /tmp/cmd2.out
+  cmd2_no_op_reason="$(sed -n 's/^no_op_reason:[[:space:]]*//p' /tmp/cmd2.out | head -n 1)"
   record_rc "$cmd2_rc" "cmd2 extend"
   if (( cmd2_rc == 0 )); then
     state_post_cmd2="$(sha256sum "$STATE_FILE_PATH" 2>/dev/null | awk '{print $1}')"
@@ -490,15 +492,35 @@ else
       cmd2_appended=0
     fi
     if (( cmd2_appended == 0 )); then
-      # Fail closed on any no-op: the extend exits 0 both when it appends a
-      # session and when it has no finalized provider bar ("no new completed
-      # session", "sessions extended: 0", zero writes). A cycle that trusted rc
-      # alone would write an OK handoff with the state still on the prior
-      # session, violating the run_history/date acceptance criteria. A provider
-      # fetch error and a holiday/weekend no-op are both incomplete cycles.
-      record_failure "cmd2 extend did not append a session" "extend returned 0 but reported 0 sessions appended and the state sha was unchanged (${state_pre_cmd2:-absent}); provider bar likely not finalized or no completed session exists. Treating the cycle as incomplete, not OK."
+      if [[ "$cmd2_no_op_reason" == "holiday_hold" ]]; then
+        # Legitimate hold: the gate date is a non-trading day (weekend/NYSE
+        # holiday) and the state is already at the latest completed session.
+        # The 2026-11-26 Thanksgiving cycle completed this way; failing closed
+        # would block every holiday gate. Still require the state sha to be
+        # unchanged so a concurrent/partial write is not mistaken for a hold.
+        if [[ -n "$state_pre_cmd2" && "$state_pre_cmd2" == "$state_post_cmd2" ]]; then
+          HOLIDAY_HOLD=1
+          log "cmd2: holiday hold — no new session (non-trading day); state unchanged (${state_pre_cmd2}); recording a legitimate no-op, not a failure"
+        else
+          record_failure "cmd2 extend reported holiday_hold but rewrote the state" "extend returned 0 with no_op_reason=holiday_hold but the state sha changed (${state_pre_cmd2:-absent} -> ${state_post_cmd2:-absent}); refusing to record a hold over a concurrent/partial write"
+        fi
+      else
+        # Fail closed on any other no-op: the extend exits 0 both when it
+        # appends a session and when it has no finalized provider bar ("no new
+        # completed session", "sessions extended: 0", zero writes). A cycle that
+        # trusted rc alone would write an OK handoff with the state still on the
+        # prior session, violating the run_history/date acceptance criteria.
+        # fetch_error / no_candidate_bar / no_complete_candidate are genuine
+        # incomplete cycles (provider gap, in-progress, outage) and must fail
+        # closed; only an explicit holiday_hold is a legitimate no-op.
+        record_failure "cmd2 extend did not append a session" "extend returned 0 but reported 0 sessions appended and the state sha was unchanged (${state_pre_cmd2:-absent}); no_op_reason='${cmd2_no_op_reason:-unknown}'. Treating the cycle as incomplete, not OK."
+      fi
     fi
   fi
+fi
+
+if (( HOLIDAY_HOLD )); then
+  MODE="full cycle (holiday hold; no new session; state at last completed session)"
 fi
 
 # --- 3. Drift report ---------------------------------------------------------
