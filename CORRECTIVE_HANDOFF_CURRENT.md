@@ -5299,3 +5299,36 @@ CORRECTIVE_VERIFICATION=PASS — focused verification genuinely re-ran and succe
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — the 2027-01-01 gate is verified as a legitimate NYSE holiday hold from the durable handoff and state: Status OK, Mode holiday hold, sha `f3c00933…` unchanged, 501 sessions, last_run 2026-12-31, cmd2 `holiday_hold`, cmd4 `sessions extended: 0`, no 2027-01-01 session, no provider digest, no 502 run_history, data/config clean, 44 handoff/pre-gate tests passed. Full-suite 252c's single failure was resolved as a concurrency artifact (isolated `1 passed in 283.48s`); full suite remains not claimed fully green. No source/test/data/config/state/workflow change; the next gate is 2027-01-04T22:00:00Z (epoch `1799100000`).
+
+---
+
+### Corrective invocation 176 (2027-01-01T23:05–23:15Z) — PRE-GATE 501→502 VERIFICATION GREEN; GATE TEMPORALLY UNREACHABLE; DEFERRED-FAILURE ATTRIBUTION CORRECTED; NO SOURCE CHANGE WARRANTED
+
+#### What changed (durable)
+- Appended this entry to `CORRECTIVE_HANDOFF_CURRENT.md` and committed it. No source/test/data/config/state/workflow/threshold/cost/universe/gate change. State sha unchanged `f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90` (501 sessions, last_run 2026-12-31, nav 131258.20887264865); `data/raw` clean; bridge artifacts `data/processed/paper_trading/provider_digest_20270104.json` and `CORRECTIVE_HANDOFF_POSTGATE_20270104.md` remain absent (gate not released).
+
+#### Materially different approach vs invocation 175
+- Invocation 175 ran `pre_gate_check.sh` (exit 0, GATE_REACHABLE=0) and printed PASS with no commit or durable artifact. This invocation (a) re-ran the focused verification block fresh, (b) isolated the deferred incumbent test directly (it passes in 3.32s), and (c) corrected the prior diagnostic record by reading `/tmp/full_suite_252c.log`: the FAILED line at 53% was `tests/test_pre_gate_check.py::test_reachability_auto_derive_uses_explicit_progress_file`, NOT `test_incumbent_numbers_match_the_committed_report` (which PASSED at 60%). That pre_gate failure coincided with the orchestrator's concurrent cmd4c regeneration at 22:07:46. (d) Repeated `tests/test_handoff_hygiene.py tests/test_pre_gate_check.py` 8× to distinguish a deterministic regression from a concurrency/transient flake: 8/8 runs `44 passed`.
+
+#### Fresh verification (directly observed, all EXIT=0, 2027-01-01T23:12:56Z)
+1. `date -u` → 2027-01-01T23:12:56Z (epoch 1798845176); gate epoch 1799100000 (2027-01-04T22:00:00Z); T-254824s.
+2. `sha256sum data/processed/paper_trading_state.yaml` → `f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90`; `last_run_date: '2026-12-31'`; 501 sessions (baseline unchanged).
+3. `GATE_EPOCH=1799100000 STATE_SHA256=f3c00933… bash scripts/pre_gate_check.sh` → EXIT=0: `PRE-GATE OK … state sha256 matches … data/raw clean. STOP — do not re-run the cycle.`; `GATE_REACHABLE=0: T-254824s > controller heartbeat (… remaining_seconds=6496s, cutoff 2027-01-02T00:53:28Z); remaining budget 6032s … the post-gate cycle cannot run in this session`.
+4. `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → `All checks passed!`, EXIT=0.
+5. `/tmp/kilo-venv/bin/python -m pytest tests/test_handoff_hygiene.py tests/test_pre_gate_check.py -q -p no:cacheprovider` → `44 passed in 1.11s`, EXIT=0 (and 8/8 repeated pairs `44 passed`; one earlier transient failure in this pair at 23:06:38 was not reproducible and the same test passed standalone `31 passed`).
+6. `/tmp/kilo-venv/bin/python -m pytest "tests/test_rebalance_schedule.py::test_incumbent_numbers_match_the_committed_report" -q -p no:cacheprovider` → `1 passed in 3.32s`, EXIT=0 (isolated; the deferred incumbent order-dependent failure does not reproduce alone).
+7. `git status --porcelain` → empty (apart from this entry before commit); `git status --porcelain -- data/ config/` → empty; `data/raw` clean.
+
+#### Correction of the deferred-failure record
+- The prior handoff named `test_incumbent_numbers_match_the_committed_report` as the full-suite order-dependent failure. `/tmp/full_suite_252c.log` shows that test `PASSED [ 60%]`; the actual `FAILED [ 53%]` line was the pre_gate explicit-heartbeat test, inside the window when the orchestrator ran cmd4c (22:07:46). Isolated runs of both tests pass. Therefore the deferred incumbent failure is not reproduced and the 252c failure is a concurrency artifact; no source change was made on speculation.
+
+#### Blocker (temporal, not a verification failure)
+- Gate cycle 501→502 at 2027-01-04T22:00:00Z (epoch `1799100000`) is unreachable before the controller cutoff 2027-01-02T00:53:28Z (remaining ~6032s vs T-254824s). No mutating extend/bridge/`--force`/state mutation was run; pre-gate bridge artifacts were correctly left absent. `pre_gate_check.sh` exits 0 with the honest `GATE_REACHABLE=0`.
+
+#### Next distinct investigation (bounded, non-recursive)
+1. At/after 2027-01-04T22:00:00Z (epoch `1799100000`), run the orchestrator once with `GATE_EPOCH=1799100000 STATE_SHA256=f3c00933…` (no `--force`), verify run_history 502 / last_run 2027-01-04 / sha change / idempotency 0 / cmd5-cmd8 / audits, regenerate `research/experiments/candidate_shortlist_934.md`, and retarget to 502→503 at 2027-01-05T22:00:00Z (epoch `1799186400`) with the new post-502 sha.
+2. If a full-suite green claim is ever required, run the full suite alone with no concurrent orchestrator/report regeneration and a final summary; do not attribute the 252c 53% pre_gate line to the incumbent test.
+3. If the Jan 4 gate is unexpectedly a hold, do not force; verify the hold handoff and retarget to the next trading-day gate.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification genuinely re-ran and succeeded fresh on HEAD 15fd09a: pre_gate EXIT=0 with honest GATE_REACHABLE=0 (gate 2027-01-04 unreachable; cutoff 2027-01-02T00:53:28Z), ruff clean, 44/44 focused handoff/pre-gate tests (8/8 repeat pairs), and the deferred incumbent test passes isolated in 3.32s. The durable change is this committed handoff entry, which also corrects the 252c failure attribution (pre_gate test at 53%, not the incumbent test; both isolated and the pair pass). No source/test/data/config/state/workflow change; gate 501→502 remains correctly deferred to 2027-01-04T22:00:00Z with bridge artifacts absent.
