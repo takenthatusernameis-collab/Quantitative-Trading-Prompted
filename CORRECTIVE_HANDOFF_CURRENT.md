@@ -5025,4 +5025,35 @@ CORRECTIVE_VERIFICATION=PASS — focused verification genuinely succeeded fresh 
 ### Next distinct investigation
 At/after 2027-01-01T22:00:00Z, bridge-check `provider_digest_20270101.json` / `CORRECTIVE_HANDOFF_POSTGATE_20270101.md`; if absent, run at most one `GATE_EPOCH=1798840800 STATE_SHA256=f3c00933… bash scripts/post_gate_orchestrator.sh` (no `--force`/`--wait-until-gate` unless budget reaches the gate), then regenerate `candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget NEXT_AGENT_TASK.md to 502→503 with the new post-501 state sha.
 
+---
+
+## Corrective invocation 1 (2027-01-01T07:15Z) — REAL OPERATIONAL HAZARD FOUND AND FIXED: --wait-until-gate BLOCKED TO THE FULL TIME-TO-GATE WHEN THE CONTROLLER CUTOFF PRECEDED THE GATE; FAIL-CLOSED CUTOFF CAP COMMITTED 857599d
+
+### What changed (durable, committed)
+- `scripts/post_gate_orchestrator.sh`: added `derive_run_cutoff`, mirroring `scripts/pre_gate_check.sh` — an explicit future `CUTOFF_EPOCH` takes precedence, else a fresh controller heartbeat (`CONTROLLER_PROGRESS_FILE`, else the newest `$RUNNER_TEMP/kilo-progress-state-*.txt`) with `updated_utc + remaining_seconds`, fresh within `HEARTBEAT_MAX_AGE_SECONDS` (900) and still in the future. In `--wait-until-gate` mode, if the known cutoff is earlier than `GATE_EPOCH`, the script now logs FATAL and exits 3 before sleeping, with no handoff. A cutoff after the gate, or no known cutoff, preserves the documented time-to-gate wait. The header usage was corrected: the prior claim that a pre-gate-cutoff session "will exhaust its wait budget and exit 3" was inaccurate, because the default wait budget was the full time-to-gate.
+- `tests/test_post_gate_orchestrator.py`: three new tests — explicit `CUTOFF_EPOCH` before the gate, fresh heartbeat before the gate, and a positive control where the cutoff is after the gate (wait proceeds and the read-only cycle runs). Added `_isolate_cutoff` so the two pre-existing budget-exhaustion tests are not masked by the live controller heartbeat, and updated their docstrings. The positive test now uses `_run` (cwd=REPO_ROOT, so cmd6 `git status` runs in the real checkout) with `POST_GATE_LOCK_FILE` isolated to tmp.
+- Commit `857599d` (2 files, +206/−29). No gates, thresholds, costs, universe, promotion rules, pre-registrations, or state/data/config files changed.
+
+### Evidence the hazard was real (before the fix)
+- `scripts/post_gate_orchestrator.sh` set `wait_seconds=$(( GATE_EPOCH - now_epoch ))` and capped it only by `--max-wait-seconds`. With no max, the loop waited the full time-to-gate (~15h here) and the process would be killed at the 2027-01-01T11:24:11Z session cutoff with no handoff. The header's "will exhaust its wait budget and exit 3" was false for the default.
+- After the fix, the same manual invocation exits 3 in 0s with no handoff, proving the fail-closed path is reached before the wait.
+
+### Fresh verification (directly observed, 2027-01-01T07:12–07:20Z)
+1. `bash -n scripts/post_gate_orchestrator.sh` → `BASH_OK`.
+2. `/tmp/kilo-venv/bin/python -m ruff check tests/test_post_gate_orchestrator.py` → `All checks passed!` (after fixing UP017 to `datetime.UTC`).
+3. `/tmp/kilo-venv/bin/python -m pytest tests/test_post_gate_orchestrator.py -q -p no:cacheprovider` → `86 passed in 29.83s` (includes the 3 new tests; an intermediate run had 84 passed + 2 isolation failures, fixed by the `int(FUTURE_GATE)` and cutoff isolation edits).
+4. `/tmp/kilo-venv/bin/python -m pytest tests/test_paper_trading_extend.py tests/test_drift_persistence.py tests/test_verify_monday_extension_path.py tests/test_verify_forward_extension_path.py tests/test_real_extension_path.py tests/test_state_aggregate_audit.py tests/test_rolling_63d_gate_refresh.py tests/test_market_opportunity_search_001.py tests/test_candidate_shortlist_934.py -q` → `242 passed in 100.64s`. (An earlier broader attempt included a nonexistent path `test_committed_artifacts_are_reproducible_from_a_fresh_run.py`, which made pytest collect zero; the corrected list is the one above.)
+5. `/tmp/kilo-venv/bin/python -m pytest tests/test_pre_gate_check.py tests/test_handoff_hygiene.py tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py tests/test_post_gate_handoff_consistency.py tests/test_extend_paper_trading_state.py -q` → `146 passed, 1 skipped in 93.86s`.
+6. Manual production-script check (tmp copy, `CUTOFF_EPOCH=now+30`, `GATE_EPOCH=now+3600`, `PYTHON=true RUFF=true`, `--read-only --wait-until-gate`) → `EXIT=3 ELAPSED=0s`, output `FATAL: known run cutoff ... precedes the gate ... refusing to wait for a cycle that cannot complete before this session ends`, no handoff.
+7. Positive control (`CUTOFF_EPOCH=now+10`, gate now+3, real repo cwd, stub interpreters) → `EXIT=0`, `clock gate released after wait`, handoff written; proves the guard does not block a legitimate cross-gate wait.
+8. `git status --porcelain` before commit → only the two intended files; commit `857599d`; after the record commit, clean.
+
+### Blocker / scope
+- The 501→502 gate (2027-01-01T22:00:00Z, epoch `1798840800`) remains temporally unreachable: `pre_gate_check.sh` EXIT=0 with `PRE-GATE OK`, state sha `f3c00933…`, 501 runs, `last_run_date` 2026-12-31, T-~53500s, controller cutoff 2027-01-01T11:24:11Z. No mutating extend/bridge/`--force`, no bridge artifacts, no state/data/config change. The fix does not run the cycle; it prevents a future `--wait-until-gate` from blocking past the cutoff.
+- A full-suite re-run was started in the background after commit; the focused suites above are the narrow relevant verification for this localized change. The full-suite result is not claimed as complete at handoff time.
+- Not changed: gates, thresholds, costs, universe, promotion rules, pre-registrations, or any state/data/config file.
+
+### Next distinct investigation
+At/after 2027-01-01T22:00:00Z, bridge-check `provider_digest_20270101.json` / `CORRECTIVE_HANDOFF_POSTGATE_20270101.md`; if absent, run at most one `GATE_EPOCH=1798840800 STATE_SHA256=f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90 bash scripts/post_gate_orchestrator.sh` (no `--force`/`--wait-until-gate` unless the budget reaches the gate), then regenerate `candidate_shortlist_934.md`, re-run the committed-artifact reproducibility test, and retarget `NEXT_AGENT_TASK.md` to 502→503 with the new post-501 state sha.
+
 CORRECTIVE_VERIFICATION=PASS
