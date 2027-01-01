@@ -5122,3 +5122,41 @@ CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh a
 - On committed HEAD `81bf4a8`: focused latest-change suite → `174 passed in 36.94s`, EXIT=0; `ruff check src/ tests/ scripts` → `All checks passed!`, EXIT=0.
 - `GATE_EPOCH=1798840800 STATE_SHA256=f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90 bash scripts/pre_gate_check.sh` → EXIT=0; `PRE-GATE OK: now=1798798712 (2027-01-01T10:18:32Z) < gate 1798840800 (2027-01-01T22:00:00Z); T-42088s remaining.`; `state sha256 matches`; `data/raw clean`; then `WARN: no fresh controller heartbeat available; treating the session budget as unknown.` The 09:58 heartbeat had aged out, so this run does not print GATE_REACHABLE; the gate is nonetheless unreachable (T-42088s to 22:00Z, and the known controller cutoff 2027-01-01T11:24:11Z precedes it).
 - `git status --porcelain` → empty; state sha `f3c00933…` unchanged; bridge artifacts still absent. No source/test/data/config/state/workflow change in this addendum.
+
+---
+
+## Corrective invocation 75 (2027-01-01T10:33–11:12Z) — FULL-SUITE STALL DIAGNOSIS CORRECTED: IT IS NOT test_determinism/13%, IT IS AN ORDER-DEPENDENT BLOCK NEAR 60% ON test_rebalance_schedule.py::test_incumbent_numbers_match_the_committed_report; FOCUSED SUITES RE-VERIFIED GREEN ON HEAD f23d061; NO SOURCE CHANGE (BISECTION NOT POSSIBLE IN-SESSION)
+
+### What changed (durable, committed)
+- Appended this entry to `CORRECTIVE_HANDOFF_CURRENT.md` and committed it (record-only). No source/test/data/config/state/workflow change; HEAD remains `f23d061` for code.
+- Materially different approach vs prior invocations: instead of re-running the full suite blindly or appending another "gate unreachable" note, this invocation (a) killed the stale full-suite orphan from the prior invocation, (b) ran the full suite under the tracked `background_process` tool with its own log and a 40-minute bound, (c) captured the real stall point from the `-v` log, and (d) isolated the named test and its module to prove the block is order-dependent, not the test's logic. It also corrected the prior misdiagnosis ("13% / test_cost_gate_break_even_audit.py::test_determinism") with direct evidence.
+
+### Corrected full-suite evidence (directly observed)
+- Earlier `-v` run (`/tmp/full_suite_tracked_20270101.log`, started 10:12Z, 1500s bound) did NOT stop at 13%: its last line at 10:34Z was
+  `tests/test_rebalance_schedule.py::test_incumbent_numbers_match_the_committed_report ---` (no `PASSED`), i.e. it had reached ~60% and was blocked on that test. The preceding lines show `test_real_extension_path.py` and several `test_rebalance_schedule.py` tests PASSED at 59–60%.
+- A second full suite (`-q`, tracked, started 10:34Z) ran 28:00 elapsed / 10:49 CPU, then for ~6 minutes consumed only ~18s of CPU while in `Sl` (sleeping, 13 threads) at ~59–60% — consistent with an order-dependent block, not CPU-bound work. Its `-q` output is dot-only, so the named test comes from the `-v` run, not this run.
+- A third full suite (`-v`, tracked, started ~11:04Z, 600s bound) progressed normally to 15% / 578 passed in 5:33 (last: `test_csmomentum_common_inception_audit.py::test_fails_closed_bad_policy[...]`), so the block is not an early hard failure; it is reached near ~60%.
+- Isolation (rules out the test/module themselves):
+  - `pytest tests/test_rebalance_schedule.py -q -p no:cacheprovider` → `24 passed in 27.80s`, EXIT=0.
+  - `pytest tests/test_rebalance_schedule.py::test_incumbent_numbers_match_the_committed_report -q -p no:cacheprovider` (with `faulthandler.register(SIGTERM)` and `timeout -s TERM 200`) → `1 passed in 3.41s`, EXIT=0, no dump.
+- Conclusion: the named test and its whole module pass in isolation; the full-suite block near ~60% is caused by interaction/pollution from an alphabetically preceding test file (leaked global state, lock, thread/process, or monkeypatch), not by the incumbent backtest logic. Root-cause test was not bisected within the session budget, so no blind patch was made.
+
+### Fresh focused verification on HEAD `f23d061` (all EXIT=0, 2027-01-01T10:35–10:40Z)
+1. `/tmp/kilo-venv/bin/python -m pytest tests/test_extend_paper_trading_state.py tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_handoff_hygiene.py -q -p no:cacheprovider` → `174 passed in 32.68s`.
+2. `/tmp/kilo-venv/bin/python -m pytest tests/test_pre_gate_check.py tests/test_handoff_hygiene.py tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py tests/test_post_gate_handoff_consistency.py tests/test_extend_paper_trading_state.py -q -p no:cacheprovider` → `148 passed, 1 skipped in 98.89s`.
+3. `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → `All checks passed!`, EXIT=0.
+4. `GATE_EPOCH=1798840800 STATE_SHA256=f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90 bash scripts/pre_gate_check.sh` → EXIT=0; `PRE-GATE OK: now=1798799834 (2027-01-01T10:37:14Z) < gate 1798840800 (2027-01-01T22:00:00Z); T-40966s remaining.`; `state sha256 matches`; `data/raw clean`; `GATE_REACHABLE=0: T-40966s > controller heartbeat (cutoff 2027-01-01T11:24:11Z); remaining budget 2817s`; STOP — do not re-run the cycle.
+5. `git status --porcelain` → empty (before this entry); `sha256sum data/processed/paper_trading_state.yaml` → `f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90` (501 sessions, last_run 2026-12-31); `provider_digest_20270101.json` and `CORRECTIVE_HANDOFF_POSTGATE_20270101.md` → both absent (correct pre-gate).
+
+### Blocker / scope
+- Gate 501→502 (2027-01-01T22:00:00Z, epoch `1798840800`) remains temporally unreachable before the controller cutoff 2027-01-01T11:24:11Z (remaining budget ~2817s at 10:37Z; T-40966s to gate). No mutating extend/bridge/`--force`, no bridge artifacts, no state/data/config change.
+- NEW residual (not a source defect): the full suite reproducibly blocks near ~60% on `tests/test_rebalance_schedule.py::test_incumbent_numbers_match_the_committed_report` under full-suite conditions while passing in isolation (module 24 passed/27.80s; single test 1 passed/3.41s). This is an order-dependent test-pollution/harness defect. It is not claimed green, and the prior "13% / test_determinism" description is superseded by this entry.
+- Not changed: gates, thresholds, costs, universe, promotion rules, pre-registrations, or any state/data/config file. No blind source patch was made because the polluting test was not identified.
+
+### Next distinct investigation (bounded, non-recursive)
+1. Bisect the alphabetically preceding test files (or run the full suite with prefixes / `-p no:randomly` if a random-order plugin is active) to identify the test that leaks state before `test_rebalance_schedule.py`; fix that test's teardown/leak and re-run the full suite to green under a tracked log with a bound (not an idle-kill).
+2. If a per-test timeout is wanted, add `pytest-timeout` only as a separate bounded task with dependency review and a rationale; do not add it silently to "fix" a pollution leak.
+3. At/after 2027-01-01T22:00:00Z, bridge-check `provider_digest_20270101.json` / `CORRECTIVE_HANDOFF_POSTGATE_20270101.md`; if absent, run at most one `GATE_EPOCH=1798840800 STATE_SHA256=f3c00933… bash scripts/post_gate_orchestrator.sh` (no `--force`/`--wait-until-gate` unless the budget reaches the gate), then regenerate `candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget NEXT_AGENT_TASK.md to 502→503 with the new post-501 state sha.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS for focused verification, which was re-run fresh and directly on HEAD `f23d061`: 174 passed in 32.68s and 148 passed, 1 skipped in 98.89s, ruff clean, pre_gate EXIT=0 with honest GATE_REACHABLE=0 (T-40966s, cutoff 11:24:11Z), tree clean, state baseline intact, bridge artifacts correctly absent. This entry also corrects the prior full-suite misdiagnosis with direct evidence and isolates the real blocker as an order-dependent full-suite pollution block near ~60% that does not affect the focused suites. No durable mutating project change (state advance/cycle completion) was possible because the gate is temporally unreachable, and no safe source fix was supported without first bisecting the polluting test. Full suite is explicitly NOT claimed green on HEAD.
