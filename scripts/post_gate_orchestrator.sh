@@ -36,7 +36,10 @@
 #               know). N must be a positive integer.
 #
 # Both GATE_EPOCH and HANDOFF are env-overridable so this script is reusable for
-# later gates without editing it. Defaults below target the 2026-11-12 gate.
+# later gates without editing it. GATE_EPOCH is REQUIRED (no default): a stale
+# default (previously 2026-11-12T22:00:00Z) let a bare `--read-only` invocation
+# target an old, already-released gate and write that gate's durable handoff
+# before the current gate, pre-writing a bridge artifact. Fail closed instead.
 # HANDOFF defaults to the date of GATE_EPOCH (not a hard-coded filename), so a
 # partial override of GATE_EPOCH alone cannot overwrite a different gate's record.
 # Example for the 2026-11-13 gate (22:00 UTC = epoch 1794607200):
@@ -54,7 +57,12 @@ VENV_DIR="${KILO_VENV_DIR:-/tmp/kilo-venv}"
 PROVISION_SCRIPT="${PROVISION_SCRIPT:-$REPO_ROOT/scripts/provision_kilo_venv.sh}"
 PY="${PYTHON:-$VENV_DIR/bin/python}"
 RUFF="${RUFF:-$VENV_DIR/bin/ruff}"
-GATE_EPOCH="${GATE_EPOCH:-1794520800}"   # 2026-11-12T22:00:00Z (override for later gates)
+# GATE_EPOCH is required: there is deliberately no default. A bare invocation
+# must not silently fall back to an old, already-released gate epoch.
+if [[ -z "${GATE_EPOCH:-}" ]]; then
+  echo "FATAL: GATE_EPOCH is required (no default); pass the target gate epoch, e.g. GATE_EPOCH=1798840800 (2027-01-01T22:00:00Z)" >&2
+  exit 2
+fi
 WAIT_UNTIL_GATE=0
 MAX_WAIT_SECONDS=""
 # Validate the clock-gate variable itself before anything derives a date or

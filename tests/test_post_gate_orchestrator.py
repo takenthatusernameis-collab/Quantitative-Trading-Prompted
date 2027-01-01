@@ -741,13 +741,25 @@ def test_default_handoff_follows_gate_epoch(tmp_path: Path) -> None:
     assert "gate 2026-11-13T22:00:00Z" in derived.read_text()
 
 
-def test_default_handoff_for_default_gate_epoch_is_unchanged(tmp_path: Path) -> None:
-    # Backwards compatibility: with no overrides the script must still write the
-    # 2026-11-12 handoff (GATE_EPOCH default 1794520800).
-    proc = _run_script_copy(tmp_path, ["--force", "--read-only"], PAST_GATE)
-    derived = tmp_path / "CORRECTIVE_HANDOFF_POSTGATE_20261112.md"
-    assert derived.exists(), proc.stdout + proc.stderr
-    assert "gate 2026-11-12T22:00:00Z" in derived.read_text()
+def test_missing_gate_epoch_is_usage_error(tmp_path: Path) -> None:
+    # GATE_EPOCH is required: a bare invocation must not silently fall back to
+    # the stale 2026-11-12 default and write that gate's handoff pre-gate.
+    scripts_dir = tmp_path / "scripts"
+    scripts_dir.mkdir()
+    script = scripts_dir / "post_gate_orchestrator.sh"
+    script.write_text(SCRIPT.read_text())
+    env = dict(os.environ)
+    env.update({"PYTHON": "true", "RUFF": "true"})
+    env.pop("GATE_EPOCH", None)
+    env.pop("HANDOFF", None)
+    proc = subprocess.run(
+        ["bash", str(script), "--force", "--read-only"],
+        cwd=tmp_path, check=False, env=env,
+        capture_output=True, text=True, timeout=60,
+    )
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert "GATE_EPOCH is required" in proc.stderr, proc.stderr
+    assert not (tmp_path / "CORRECTIVE_HANDOFF_POSTGATE_20261112.md").exists()
 
 
 def test_handoff_gate_date_mismatch_is_usage_error(tmp_path: Path) -> None:
