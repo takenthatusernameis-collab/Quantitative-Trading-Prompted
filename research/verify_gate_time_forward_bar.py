@@ -1,17 +1,21 @@
-"""Gate-time extension path test with a synthetic 2026-11-09 forward bar.
+"""Gate-time extension path test with a synthetic forward bar.
 
 Materially different from inv339's verify_monday_extension_path.py: that
-script exercises the extension against the COMMITTED cache's own max date
-(2026-11-05), which is a backward replay. This script instead simulates the
-exact gate-release scenario the 22:00 UTC 2026-11-09 run will face:
+script exercises the extension against the COMMITTED cache's own max date,
+which is a backward replay. This script instead simulates a gate-release
+scenario for the next NYSE session after the committed state's last_run_date:
 
   * clock pinned at 22:00 UTC on the target session's own date (gate-release
     boundary for that session, resolved from the committed state)
-  * canonical state last_run_date read from the committed state (advanced
-    2026-11-06 -> 2026-11-09 in the post-gate run)
+  * canonical state last_run_date read from the committed state
   * a synthetic forward bar appended to scratch copies of the committed
     raw cache, so the active write path is exercised against a FORWARD bar
     that the live fetch would return once the target session closes
+
+The target skips market holidays: the weekend-only next_trading_session upper
+bound can land on a non-session (the 2027-01-01 gate is a NYSE holiday), which
+would make the extension legitimately holiday-hold instead of exercising the
+write path. The actual holiday gate is covered by the orchestrator's hold path.
 
 The canonical state and data/raw are never modified: the synthetic frame is
 built in-memory from scratch copies and the canonical state is backed up and
@@ -58,7 +62,7 @@ FIXED_NOW = datetime(2026, 11, 9, 22, 0, 0, tzinfo=UTC)
 
 def build_synthetic_frame() -> pd.DataFrame:
     """Build a MultiIndex (field x symbol) frame from committed raw cache,
-    with a synthetic 2026-11-09 bar appended."""
+    with a synthetic forward bar appended for the resolved target session."""
     frames = {}
     for p in sorted((ROOT / "data" / "raw").glob("*.parquet")):
         sym = Path(p).stem
@@ -110,6 +114,14 @@ def sandboxed_config() -> PaperTradingConfig:
     return PaperTradingConfig.from_paper_config_yaml(cfg_path_local), tmp
 
 
+def resolve_target_date(last: pd.Timestamp) -> pd.Timestamp:
+    """Next NYSE session strictly after ``last`` (market holidays skipped)."""
+    nxt = ext.next_trading_session(last, tz=TZ)
+    while ext._is_non_trading_day(nxt.date()):
+        nxt = ext.next_trading_session(nxt, tz=TZ)
+    return nxt
+
+
 def main() -> int:
     before_canonical = hashlib.sha256(STATE_PATH.read_bytes()).hexdigest()
     before_report = hashlib.sha256(REPORT_PATH.read_bytes()).hexdigest()
@@ -122,7 +134,7 @@ def main() -> int:
     # own date (gate-release boundary for that session).
     global TARGET_DATE, FIXED_NOW
     last = pd.Timestamp(state.last_run_date)
-    target = ext.next_trading_session(last, tz=TZ)
+    target = resolve_target_date(last)
     TARGET_DATE = target.strftime("%Y-%m-%d")
     FIXED_NOW = datetime(target.year, target.month, target.day, 22, 0, 0, tzinfo=UTC)
     print("target session:", TARGET_DATE)

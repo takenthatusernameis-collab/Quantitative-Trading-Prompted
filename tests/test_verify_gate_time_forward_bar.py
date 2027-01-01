@@ -1,22 +1,20 @@
 """Regression test: verify_gate_time_forward_bar.py exercises the FORWARD path.
 
 verify_monday_extension_path.py (inv339) exercises the extension against the
-COMMITTED cache's own max date (2026-11-05), which is a backward replay: the
-target session is already in the past relative to the pinned clock. That proves
-the active write path, but it does NOT prove the exact scenario the real gate
-release will face.
+COMMITTED cache's own max date, which is a backward replay: the target session
+is already in the past relative to the pinned clock. That proves the active
+write path, but it does NOT prove the exact scenario the real gate release
+will face.
 
-verify_gate_time_forward_bar.py instead simulates the 22:00 UTC 2026-11-09 gate
-release: clock pinned at 2026-11-09 22:00:00 UTC (17:00 ET), canonical state
-left at last_run_date 2026-11-06, and a synthetic 2026-11-09 bar appended to
-scratch copies of the committed raw cache. The active write path is therefore
-exercised against a FORWARD bar that the live fetch will return once the Monday
-session closes, with the canonical state, data/raw, and tracked report all
-verified untouched.
-
-This test pins the behaviour (forward gate-release scenario -> sessions_extended:
-1, single state write, canonical state/data/raw/report unchanged) rather than a
-hard-coded date, and runs the script as a subprocess.
+verify_gate_time_forward_bar.py instead simulates a gate release for the next
+NYSE session after the committed state's last_run_date: clock pinned at 22:00
+UTC on that session's own date, canonical state left at last_run_date, and a
+synthetic forward bar appended to scratch copies of the committed raw cache.
+The target skips market holidays (2027-01-01 is a NYSE holiday), so the
+synthetic bar always targets a real session. The active write path is
+therefore exercised against a FORWARD bar that the live fetch will return once
+the target session closes, with the canonical state, data/raw, and tracked
+report all verified untouched.
 """
 import hashlib
 import shutil
@@ -44,25 +42,23 @@ RAW_DIR = ROOT / "data" / "raw"
 TZ = ZoneInfo("America/New_York")
 
 
-def _expected_target() -> str:
-    """Next trading session after the committed state's last_run_date.
-
-    The target is derived from the state rather than hard-coded: the state
-    advanced 2026-11-06 -> 2026-11-09 in the post-gate run, so a fixed
-    2026-11-09 target would no longer describe the forward scenario the live
-    run would face next (Cycle 1186).
-    """
+def _load_state() -> dict:
     with open(ROOT / "config" / "paper_trading_config.yaml") as fh:
         cfg = yaml.safe_load(fh) or {}
     state_path = Path(cfg.get("state_path", "data/processed/paper_trading_state.yaml"))
     state_path = state_path if state_path.is_absolute() else ROOT / state_path
     with open(state_path) as fh:
-        state = yaml.safe_load(fh) or {}
-    last = pd.Timestamp(state["last_run_date"])
-    nxt = last.normalize() + pd.Timedelta(days=1)
-    while nxt.weekday() >= 5:
-        nxt += pd.Timedelta(days=1)
-    return nxt.strftime("%Y-%m-%d")
+        return yaml.safe_load(fh) or {}
+
+
+def _expected_target() -> str:
+    """Next NYSE session after the committed state's last_run_date.
+
+    Uses the same holiday-aware resolution as the verifier so the subprocess
+    scenario always targets a real session (2027-01-01 is a NYSE holiday).
+    """
+    last = pd.Timestamp(_load_state()["last_run_date"])
+    return mod.resolve_target_date(last).strftime("%Y-%m-%d")
 
 
 def _hashes():
@@ -153,6 +149,23 @@ def test_module_constants_frozen_defaults():
     assert mod.REPORT_PATH.name == "paper_trading_rolling.md"
     assert mod.STATE_PATH.parent.name == "processed"
     assert mod.REPORT_PATH.parent.name == "reports"
+
+
+def test_resolve_target_date_skips_new_year_holiday():
+    """Regression pin for the 2027-01-01 gate holiday.
+
+    The weekend-only next_session bound from 2026-12-31 is 2027-01-01 (New
+    Year's Day), so the verifier must walk past it to the next real session
+    (2027-01-04) instead of treating the legitimate holiday_hold as a failure.
+    """
+    last = pd.Timestamp("2026-12-31")
+    weekend_bound = last.normalize() + pd.Timedelta(days=1)
+    while weekend_bound.weekday() >= 5:
+        weekend_bound += pd.Timedelta(days=1)
+    assert weekend_bound.strftime("%Y-%m-%d") == "2027-01-01"
+    resolved = mod.resolve_target_date(last)
+    assert resolved.strftime("%Y-%m-%d") == "2027-01-04"
+    assert resolved != weekend_bound
 
 
 def test_build_synthetic_frame_appends_forward_bar_and_skips_vix(
