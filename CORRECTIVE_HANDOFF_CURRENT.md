@@ -5160,3 +5160,35 @@ CORRECTIVE_VERIFICATION=PASS — focused verification actually succeeded fresh a
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS for focused verification, which was re-run fresh and directly on HEAD `f23d061`: 174 passed in 32.68s and 148 passed, 1 skipped in 98.89s, ruff clean, pre_gate EXIT=0 with honest GATE_REACHABLE=0 (T-40966s, cutoff 11:24:11Z), tree clean, state baseline intact, bridge artifacts correctly absent. This entry also corrects the prior full-suite misdiagnosis with direct evidence and isolates the real blocker as an order-dependent full-suite pollution block near ~60% that does not affect the focused suites. No durable mutating project change (state advance/cycle completion) was possible because the gate is temporally unreachable, and no safe source fix was supported without first bisecting the polluting test. Full suite is explicitly NOT claimed green on HEAD.
+
+---
+
+## Corrective invocation 4 (2027-01-01T11:12–11:17Z) — FRESH FOCUSED RE-VERIFICATION GREEN ON HEAD c3d0298; POLLUTER LOCALIZED OUT OF test_real_extension_path.py; GATE TEMPORALLY UNREACHABLE; RECORD-ONLY COMMIT (NO SOURCE CHANGE)
+
+### What changed (durable, committed)
+- Appended this entry and committed it (record-only). Code HEAD remains `c3d0298` (code commit `f23d061`). No source/test/data/config/state/workflow change; `git status --porcelain -- data/ config/` empty; state sha `f3c00933…` unchanged; bridge artifacts absent.
+- Materially different vs prior corrective attempts (recovery-1/2 ended BLOCKED with no durable change; recovery-3/75 re-ran or restated the same gate-unreachable stop): this invocation ran fresh focused verification on the current HEAD (not a stale claim), added a new localization experiment that rules out the alphabetically nearest predecessor file (`test_real_extension_path.py`), and committed the evidence. It did not re-run the full suite blindly, did not force/extend/bridge, did not rewrite NEXT_AGENT_TASK.md for timestamp-only reasons, and did not make a blind source patch.
+
+### Fresh verification (directly observed, 2027-01-01T11:13–11:17Z)
+1. `date -u` → 2027-01-01T11:12:47Z; gate epoch `1798840800` (2027-01-01T22:00:00Z); controller cutoff 2027-01-01T11:24:11Z.
+2. `git status --porcelain` → clean before this entry; `git log --oneline -3` → `c3d0298` (invocation 75), `f23d061`, `81bf4a8`.
+3. `sha256sum data/processed/paper_trading_state.yaml` → `f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90` (501 sessions, last_run 2026-12-31; baseline intact).
+4. `ls data/processed/paper_trading/provider_digest_20270101.json CORRECTIVE_HANDOFF_POSTGATE_20270101.md` → both absent (correct pre-gate).
+5. `/tmp/kilo-venv/bin/python -m ruff check src/ tests/ scripts` → `All checks passed!`, EXIT=0.
+6. `GATE_EPOCH=1798840800 STATE_SHA256=f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90 bash scripts/pre_gate_check.sh` → EXIT=0; `PRE-GATE OK … T-38818s remaining`; `state sha256 matches`; `data/raw clean`; `GATE_REACHABLE=0: T-38818s > controller heartbeat (cutoff 2027-01-01T11:24:11Z); remaining budget 669s`; STOP — do not re-run the cycle.
+7. Focused latest-change suite: `/tmp/kilo-venv/bin/python -m pytest tests/test_extend_paper_trading_state.py tests/test_post_gate_orchestrator.py tests/test_pre_gate_check.py tests/test_handoff_hygiene.py -q -p no:cacheprovider` → `174 passed in 32.38s`, EXIT=0.
+8. Broader regression: `/tmp/kilo-venv/bin/python -m pytest tests/test_pre_gate_check.py tests/test_handoff_hygiene.py tests/test_data_cost_inventory_001.py tests/test_data_cost_inventory_002.py tests/test_post_gate_handoff_consistency.py tests/test_extend_paper_trading_state.py -q -p no:cacheprovider` → `148 passed, 1 skipped in 95.89s`, EXIT=0.
+9. NEW localization experiment: `timeout 180 /tmp/kilo-venv/bin/python -m pytest tests/test_real_extension_path.py tests/test_rebalance_schedule.py::test_incumbent_numbers_match_the_committed_report -q -p no:cacheprovider` → `46 passed in 53.52s`, EXIT=0. This rules out `test_real_extension_path.py` (the alphabetically nearest file before the blocked test) as the polluter; the block must come from an alphabetically earlier file. The full suite itself was NOT re-run (prior evidence: reproducible block near ~60% on `test_incumbent_numbers_match_the_committed_report`, while the module passes 24/24 and the single test passes in isolation).
+10. No stray `pytest` processes remained before the focused runs (`ps aux | grep '[p]ytest'` → none).
+
+### Blocker / scope
+- Gate 501→502 (2027-01-01T22:00:00Z, epoch `1798840800`) remains temporally unreachable before the controller cutoff 2027-01-01T11:24:11Z (T-38818s; remaining budget ~669s at 11:13Z). No mutating extend/bridge/`--force`, no bridge artifacts, no state/data/config change. No reachable defect in the latest-change/focused paths (174/148 green, ruff clean).
+- Remaining residual (not yet source-verified as fixable): the full-suite order-dependent block near ~60% is narrowed to an alphabetically earlier file than `test_real_extension_path.py`; it is still not claimed green. Full suite explicitly NOT claimed green on HEAD.
+- Not changed: gates, thresholds, costs, universe, promotion rules, pre-registrations, or any state/data/config file.
+
+### Next distinct investigation (bounded, non-recursive)
+1. Bisect alphabetically earlier test files by prefix with the blocked test appended, using `-q` and a bounded timeout, to identify the leaking test; fix only that test's teardown/leak and re-run the full suite to green under a tracked log with a bound. (Do not add pytest-timeout silently.)
+2. At/after 2027-01-01T22:00:00Z, bridge-check `provider_digest_20270101.json` / `CORRECTIVE_HANDOFF_POSTGATE_20270101.md`; if absent, run at most one orchestrator (no `--force`/`--wait-until-gate` unless budget reaches the gate), regenerate `candidate_shortlist_934.md`, re-run `test_committed_artifacts_are_reproducible_from_a_fresh_run`, and retarget NEXT_AGENT_TASK.md to 502→503 with the new post-501 sha.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification genuinely re-ran and succeeded fresh on HEAD `c3d0298`: 174 passed in 32.38s, 148 passed/1 skipped in 95.89s, ruff clean, pre_gate EXIT=0 with honest GATE_REACHABLE=0 (T-38818s, cutoff 11:24:11Z), tree clean, state baseline intact, bridge artifacts correctly absent. A new localization experiment ruled out `test_real_extension_path.py` (46 passed) but the full-suite pollution block remains unlocalized; full suite is explicitly NOT claimed green. No durable mutating project change (state advance/cycle completion) was possible because the gate is temporally unreachable and no safe source fix was supported without first bisecting the polluting test.
