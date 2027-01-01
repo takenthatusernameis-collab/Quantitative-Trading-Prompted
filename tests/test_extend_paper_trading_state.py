@@ -687,6 +687,113 @@ class TestRunExtensionPurePaths:
             assert result["sessions_extended"] == 0
             assert result["target"] is None
 
+    def test_holiday_hold_filters_holiday_row_and_writes_nothing(self, monkeypatch) -> None:
+        """The 2027-01-01 gate date is a NYSE holiday (the day after the last
+        processed session 2026-12-31). A feed that still returns a row for the
+        holiday must never become a run_history entry, and the zero-write hold
+        must be reported as holiday_hold -- not fetch_error and not a silent
+        incomplete no-op. This is the exact path the 501->502 gate cycle takes.
+        """
+        from pathlib import Path
+
+        from src.simulation.paper_trading import PaperTradingConfig, PaperTradingState
+
+        state = PaperTradingState(
+            last_run_date="2026-12-31",  # Thursday
+            current_nav=131258.20887264865,
+            peak_nav=131258.20887264865,
+            max_drawdown=0.0,
+            cumulative_dates=["2026-12-31"],
+            cumulative_returns=[0.0],
+            cumulative_pnl=[0.0],
+            run_history=[{"date": "2026-12-31", "nav": 131258.20887264865}],
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            state_path = Path(tmp) / "state.yaml"
+            state.to_yaml(state_path)
+            before = state_path.read_bytes()
+
+            config = PaperTradingConfig(
+                universe=["SPY"],
+                history_start="2026-12-01",
+                notional_capital=100000,
+                commission_bps=0,
+                slippage_bps=0,
+                report_path=str(Path(tmp) / "report.md"),
+                output_dir=str(Path(tmp) / "paper_trading"),
+            )
+
+            # Gate moment: 2027-01-01T17:05 ET (22:05 UTC), after the 22:00Z
+            # gate release, with a holiday row still present in the feed.
+            fixed_now = datetime(2027, 1, 1, 22, 5, 0, tzinfo=UTC)
+            TZ = ZoneInfo("America/New_York")
+
+            def mock_fetch(end_date: str) -> pd.DataFrame:
+                # Business-day range including 2027-01-01 (Friday, NYSE holiday).
+                dates = pd.date_range("2026-12-30", periods=6, freq="B", tz="UTC")
+                return pd.DataFrame({"Close": [100, 101, 102, 102, 103, 104]}, index=dates)
+
+            result = ext.run_extension(
+                config, state_path, fixed_now, mock_fetch, close_hour=16, tz=TZ
+            )
+
+            assert result["sessions_extended"] == 0
+            assert result["state_writes"] == 0
+            assert result["no_op_reason"] == "holiday_hold"
+            assert result["nav_after"] == result["nav_before"]
+            assert state_path.read_bytes() == before
+
+    def test_holiday_hold_when_feed_omits_holiday_row(self, monkeypatch) -> None:
+        """Same hold when the provider omits the holiday row entirely: the
+        candidate scan finds nothing and the state is already at the latest
+        completed session, so the reason must still be holiday_hold."""
+        from pathlib import Path
+
+        from src.simulation.paper_trading import PaperTradingConfig, PaperTradingState
+
+        state = PaperTradingState(
+            last_run_date="2026-12-31",
+            current_nav=131258.20887264865,
+            peak_nav=131258.20887264865,
+            max_drawdown=0.0,
+            cumulative_dates=["2026-12-31"],
+            cumulative_returns=[0.0],
+            cumulative_pnl=[0.0],
+            run_history=[{"date": "2026-12-31", "nav": 131258.20887264865}],
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            state_path = Path(tmp) / "state.yaml"
+            state.to_yaml(state_path)
+
+            config = PaperTradingConfig(
+                universe=["SPY"],
+                history_start="2026-12-01",
+                notional_capital=100000,
+                commission_bps=0,
+                slippage_bps=0,
+                report_path=str(Path(tmp) / "report.md"),
+                output_dir=str(Path(tmp) / "paper_trading"),
+            )
+
+            fixed_now = datetime(2027, 1, 1, 22, 5, 0, tzinfo=UTC)
+            TZ = ZoneInfo("America/New_York")
+
+            def mock_fetch(end_date: str) -> pd.DataFrame:
+                # No row for the holiday; last bar is the prior session.
+                dates = pd.date_range("2026-12-29", periods=2, freq="B", tz="UTC")
+                return pd.DataFrame({"Close": [100, 101]}, index=dates)
+
+            result = ext.run_extension(
+                config, state_path, fixed_now, mock_fetch, close_hour=16, tz=TZ
+            )
+
+            assert result["sessions_extended"] == 0
+            assert result["state_writes"] == 0
+            assert result["no_op_reason"] == "holiday_hold"
+            assert PaperTradingState.from_yaml(state_path).last_run_date == "2026-12-31"
+
     def test_dry_run_returns_extended_no_write(self, monkeypatch) -> None:
         """Dry run returns sessions_extended=1 but no state write."""
         from pathlib import Path

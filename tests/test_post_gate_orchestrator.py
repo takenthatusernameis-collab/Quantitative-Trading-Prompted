@@ -385,6 +385,7 @@ def test_noop_extend_marks_cycle_failed_and_honest_handoff(tmp_path: Path) -> No
     py, log = _stub_python(tmp_path)
     (tmp_path / "extend_stdout.txt").write_text(
         "no new completed session\n"
+        "no_op_reason: unknown\n"
         "sessions extended: 0\n"
         "NAV before: 131189.64902767597\n"
         "NAV after: 131189.64902767597\n"
@@ -396,13 +397,66 @@ def test_noop_extend_marks_cycle_failed_and_honest_handoff(tmp_path: Path) -> No
     text = handoff.read_text()
     assert "**Status:** FAILED" in text, text
     assert "did not append a session" in text, text
-    assert "provider bar likely not finalized" in text, text
+    assert "no_op_reason='unknown'" in text, text
+    assert "Treating the cycle as incomplete" in text, text
     assert "2 extend" in text.split("- **Cmds run:**")[1].split("\n")[0], text
     # The no-op extend must still have been attempted twice (cmd2 + cmd4), not
     # silently skipped: the failure is about the outcome, not about skipping.
     calls = _calls(log)
     extend_calls = [c for c in calls if c.startswith("research/extend_paper_trading_state.py")]
     assert len(extend_calls) == 2, calls
+
+
+def test_holiday_hold_noop_records_ok_handoff(tmp_path: Path) -> None:
+    # Regression guard: a gate date that is a US market holiday (the 2027-01-01
+    # gate is the day after the last processed session) is a legitimate
+    # zero-write hold. The orchestrator must record OK with the holiday-hold
+    # mode instead of failing closed on a no-op, while still proving the
+    # mutating extend actually ran (cmd2 + cmd4), not silently skipped.
+    handoff = tmp_path / "handoff.md"
+    py, log = _stub_python(tmp_path)
+    (tmp_path / "extend_stdout.txt").write_text(
+        "no new completed session\n"
+        "no_op_reason: holiday_hold\n"
+        "sessions extended: 0\n"
+        "NAV before: 131258.20887264865\n"
+        "NAV after: 131258.20887264865\n"
+        "state write count: 0\n"
+        "raw cache: scratch (canonical data/raw untouched)\n"
+    )
+    proc = _run([], PAST_GATE, handoff, env_extra={"PYTHON": str(py), "RUFF": str(py)})
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    text = handoff.read_text()
+    assert "**Status:** OK" in text, text
+    assert "holiday hold" in text, text
+    assert "2 extend" in text.split("- **Cmds run:**")[1].split("\n")[0], text
+    assert "cmd2: holiday hold" in proc.stdout, proc.stdout
+    calls = _calls(log)
+    extend_calls = [c for c in calls if c.startswith("research/extend_paper_trading_state.py")]
+    assert len(extend_calls) == 2, calls
+
+
+def test_fetch_error_noop_still_fails_closed(tmp_path: Path) -> None:
+    # The holiday_hold exception must stay narrow: a genuine provider fetch
+    # failure with a zero-write no-op must still fail closed and name the reason.
+    handoff = tmp_path / "handoff.md"
+    py, _log = _stub_python(tmp_path)
+    (tmp_path / "extend_stdout.txt").write_text(
+        "no new completed session\n"
+        "no_op_reason: fetch_error\n"
+        "fetch_error: RuntimeError: provider unavailable\n"
+        "sessions extended: 0\n"
+        "NAV before: 131189.64902767597\n"
+        "NAV after: 131189.64902767597\n"
+        "state write count: 0\n"
+        "raw cache: scratch (canonical data/raw untouched)\n"
+    )
+    proc = _run([], PAST_GATE, handoff, env_extra={"PYTHON": str(py), "RUFF": str(py)})
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    text = handoff.read_text()
+    assert "**Status:** FAILED" in text, text
+    assert "no_op_reason='fetch_error'" in text, text
+    assert "Treating the cycle as incomplete" in text, text
 
 
 def test_read_only_cycle_never_invokes_the_extend(tmp_path: Path) -> None:
