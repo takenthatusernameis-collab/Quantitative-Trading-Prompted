@@ -87,3 +87,29 @@ invocation-4 handoff, and (c) records post-commit evidence below.
     (invocation-4 run; re-confirmed by the fresh focused test suite below).
 - Post-commit verification: recorded in the following record commit (commit sha and full
   command/output list).
+
+## Post-commit evidence (2027-01-01T15:33:42Z, commit 1f5a2af)
+
+- `git status --porcelain` after commit -> empty (clean tree).
+- `sha256sum data/processed/paper_trading_state.yaml` -> f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90 (baseline unchanged, 501 sessions / 2026-12-31 / 131258.20887264865).
+- `/tmp/kilo-venv/bin/python research/verify_gate_time_forward_bar.py` -> target 2027-01-04,
+  sessions_extended 1, state_writes 1, nav_before 131258.20887264865 -> nav_after 131376.34126063404,
+  canonical state hash unchanged True, tracked report hash unchanged True, RESULT: PASS, exit 0.
+- `pytest tests/test_verify_gate_time_forward_bar.py tests/test_handoff_hygiene.py -q` -> 33 passed, exit 0.
+- 7-module acceptance suite -> 194 passed in 52.95s, exit 0.
+- Data-cost inventory tests -> 44 passed in 58.62s, exit 0.
+- `ruff check src/ tests/ scripts` -> All checks passed, exit 0.
+- `GATE_EPOCH=1798840800 STATE_SHA256=f3c00933... bash scripts/pre_gate_check.sh` ->
+  PRE-GATE OK, state sha matches, data/raw clean, GATE_REACHABLE=0 (T-23178s; cutoff
+  2027-01-01T17:23:54Z), exit 0.
+
+## Verdict
+
+CORRECTIVE_VERIFICATION=PASS. Durable committed change: commit 1f5a2af fixes the
+holiday-blind target resolution in the gate verifier and adds a regression pin, with the
+hygiene renames and handoff records. Fresh post-commit verification passes: verifier
+RESULT PASS, 33 focused tests, 194 acceptance tests, 44 inventory tests, ruff clean,
+pre_gate_check PRE-GATE OK with state sha unchanged. The 501->502 gate cycle itself was
+not run because 2027-01-01T22:00:00Z is a NYSE holiday and is 6.5h beyond the
+17:23:54Z cutoff; the orchestrator is expected to record a legitimate holiday hold and
+leave state at 501/2026-12-31. Next advancement: 2027-01-04T22:00:00Z (epoch 1799100000).
