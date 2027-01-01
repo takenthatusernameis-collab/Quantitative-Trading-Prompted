@@ -146,14 +146,31 @@ def test_negative_gate_epoch_is_usage_error(tmp_path: Path) -> None:
     assert not handoff.exists()
 
 
+def _isolate_cutoff(tmp_path: Path) -> dict[str, str]:
+    """Force the wait logic to see no controller cutoff preceding FUTURE_GATE.
+
+    The test runner inherits the live controller heartbeat/cutoff. With a
+    far-future gate that would legitimately trigger the new refusal and mask
+    the budget-exhaustion path these tests target. An empty RUNNER_TEMP plus a
+    CUTOFF_EPOCH after the gate isolates the intended budget path.
+    """
+    (tmp_path / "rt").mkdir(exist_ok=True)
+    return {
+        "RUNNER_TEMP": str(tmp_path / "rt"),
+        "CUTOFF_EPOCH": str(int(FUTURE_GATE) + 86400),
+    }
+
+
 def test_wait_until_gate_times_out_before_release(tmp_path: Path) -> None:
     # A far-future gate with a 1s wait budget must block, then exit 3 without
-    # writing the handoff (the run cutoff is the real bound in production).
+    # writing the handoff. The ambient controller cutoff is isolated so the
+    # budget-exhaustion path (not the new cutoff refusal) is what is pinned.
     handoff = tmp_path / "handoff.md"
     proc = _run(
         ["--read-only", "--wait-until-gate", "--max-wait-seconds", "1"],
         FUTURE_GATE,
         handoff,
+        env_extra=_isolate_cutoff(tmp_path),
     )
     assert proc.returncode == 3, proc.stdout + proc.stderr
     assert not handoff.exists()
@@ -170,11 +187,14 @@ def test_wait_until_gate_budget_exhausted_fails_closed(tmp_path: Path) -> None:
     # wrote a handoff anyway, would pass the existing suite. This pins the exact
     # durable-evidence contract: budget exhausted -> rc=3, no handoff, and the
     # log names the exhausted budget rather than claiming the gate released.
+    # The ambient cutoff is isolated so this exercises the budget, not the
+    # cutoff-refusal path added for sessions whose cutoff precedes the gate.
     handoff = tmp_path / "handoff.md"
     proc = _run(
         ["--read-only", "--wait-until-gate", "--max-wait-seconds", "2"],
         FUTURE_GATE,
         handoff,
+        env_extra=_isolate_cutoff(tmp_path),
     )
     assert proc.returncode == 3, proc.stdout + proc.stderr
     assert not handoff.exists()
@@ -226,36 +246,41 @@ def test_wait_until_gate_blocks_then_releases_and_runs_cycle(tmp_path: Path) -> 
 
 
 def test_wait_budget_is_time_to_gate_not_run_cutoff(tmp_path: Path) -> None:
-    """The --wait-until-gate budget is GATE_EPOCH - now, and the header must say so.
+    """The default --wait-until-gate budget is GATE_EPOCH - now.
 
-    The script header (and the durable handoff) previously claimed the wait was
-    bounded by "the run's own 355-minute cutoff", but the code binds the wait
-    budget to ``GATE_EPOCH - now_epoch`` (the time-to-gate) -- the run cutoff is
-    not known to this script at all. A session whose cutoff falls before the
-    gate would therefore have waited past its own deadline under the old prose,
-    and a reader trusting the header would misjudge the flag's safety. This
-    pins the real bound: the logged "waiting up to N" must equal the remaining
-    time-to-gate, and the default (no --max-wait-seconds) must NOT reference a
-    run cutoff.
+    The script header previously claimed the wait was bounded by "the run's own
+    355-minute cutoff", but with no known cutoff the code binds the wait budget
+    to ``GATE_EPOCH - now_epoch`` (the time-to-gate). A session whose cutoff
+    falls before the gate is now rejected before waiting (see
+    test_wait_until_gate_refuses_when_cutoff_precedes_gate and its heartbeat
+    counterpart); this test pins the no-known-cutoff default so that fallback
+    cannot silently become a run-cutoff-scale wait. It neutralizes any ambient
+    heartbeat/cutoff so the assertion is hermetic.
     """
     import re
     import time as _time
 
     handoff = tmp_path / "handoff.md"
     now = int(_time.time())
-    # Gate 8s out; the time-to-gate is ~8s. With no --max-wait-seconds the budget
-    # must be the time-to-gate (a small number of seconds), and the log must name
-    # it. The script recomputes ``now_epoch`` at start, so under load the logged
-    # budget can be 8s minus a 1-2s launch/boundary crossing (observed as 7s under
-    # full-suite load). Accept a small jitter band so the test is not flaky, while
-    # still proving the bound is a time-to-gate value and never a run-cutoff-scale
-    # number (thousands of seconds).
+    # Gate 8s out; the time-to-gate is ~8s. With no cutoff preceding it the
+    # budget must be the time-to-gate (a small number of seconds), and the log
+    # must name it. The script recomputes ``now_epoch`` at start, so under load
+    # the logged budget can be 8s minus a 1-2s launch/boundary crossing
+    # (observed as 7s under full-suite load). Accept a small jitter band so the
+    # test is not flaky, while still proving the bound is a time-to-gate value
+    # and never a run-cutoff-scale number (thousands of seconds).
+    (tmp_path / "rt").mkdir()
     gate_epoch = str(now + 8)
     proc = _run(
         ["--read-only", "--wait-until-gate"],
         gate_epoch,
         handoff,
-        env_extra={"PYTHON": "true", "RUFF": "true"},
+        env_extra={
+            "PYTHON": "true",
+            "RUFF": "true",
+            "RUNNER_TEMP": str(tmp_path / "rt"),
+            "CUTOFF_EPOCH": str(now + 86400),
+        },
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
     match = re.search(r"waiting up to (\d+)s for release", proc.stdout)
@@ -1822,3 +1847,99 @@ def test_incomplete_default_venv_attempts_provision_and_fails_closed(tmp_path: P
     assert "did not produce a complete environment" in proc.stdout
     assert "starting post-gate cycle" not in proc.stdout
     assert not handoff.exists()
+
+
+def test_wait_until_gate_refuses_when_cutoff_precedes_gate(tmp_path: Path) -> None:
+    """A known CUTOFF_EPOCH before the gate must fail fast, not sleep to the gate.
+
+    Regression: --wait-until-gate previously bounded the wait by
+    GATE_EPOCH - now (the full time-to-gate, hours here) unless the caller also
+    passed --max-wait-seconds. In a session whose controller cutoff is earlier
+    than the gate, the process would block until the harness killed it, leaving
+    no handoff. The orchestrator now derives CUTOFF_EPOCH (or a fresh heartbeat)
+    and exits 3 before sleeping when that cutoff precedes the gate.
+    """
+    import time as _time
+
+    handoff = tmp_path / "handoff.md"
+    now = int(_time.time())
+    gate_epoch = str(now + 3600)
+    cutoff_epoch = str(now + 30)
+    started = _time.monotonic()
+    proc = _run_script_copy(
+        tmp_path,
+        ["--read-only", "--wait-until-gate"],
+        gate_epoch,
+        handoff=str(handoff),
+        env_extra={"CUTOFF_EPOCH": cutoff_epoch},
+    )
+    elapsed = _time.monotonic() - started
+    assert proc.returncode == 3, proc.stdout + proc.stderr
+    assert "precedes the gate" in proc.stdout, proc.stdout
+    assert elapsed < 10, (elapsed, proc.stdout)
+    assert not handoff.exists()
+
+
+def test_wait_until_gate_refuses_on_fresh_heartbeat_before_gate(tmp_path: Path) -> None:
+    """Same fail-closed behavior when the cutoff comes from a fresh heartbeat.
+
+    The heartbeat path is the one the controller actually writes during a run
+    ($RUNNER_TEMP/kilo-progress-state-*.txt or CONTROLLER_PROGRESS_FILE), so
+    this covers the production detection path rather than only an explicit
+    CUTOFF_EPOCH override.
+    """
+    import time as _time
+    from datetime import UTC, datetime
+
+    handoff = tmp_path / "handoff.md"
+    now = int(_time.time())
+    gate_epoch = str(now + 3600)
+    heartbeat = tmp_path / "heartbeat.txt"
+    heartbeat.write_text(
+        "updated_utc="
+        + datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        + "\nremaining_seconds=30\n"
+    )
+    proc = _run_script_copy(
+        tmp_path,
+        ["--read-only", "--wait-until-gate"],
+        gate_epoch,
+        handoff=str(handoff),
+        env_extra={
+            "CONTROLLER_PROGRESS_FILE": str(heartbeat),
+            "RUNNER_TEMP": str(tmp_path / "rt"),
+        },
+    )
+    assert proc.returncode == 3, proc.stdout + proc.stderr
+    assert "precedes the gate" in proc.stdout, proc.stdout
+    assert not handoff.exists()
+
+
+def test_wait_until_gate_allows_cutoff_after_gate(tmp_path: Path) -> None:
+    """A known cutoff after the gate must not block a legitimate cross-gate wait.
+
+    Negative control for the two refusal tests: with CUTOFF_EPOCH after the
+    gate, the orchestrator waits for release and runs the (read-only) cycle
+    normally. This proves the cap is a safety guard, not a blanket refusal.
+    """
+    import time as _time
+
+    handoff = tmp_path / "handoff.md"
+    now = int(_time.time())
+    gate_epoch = str(now + 3)
+    cutoff_epoch = str(now + 10)
+    # Use the real checkout (a git repo, so cmd6's git status is meaningful) but
+    # a throwaway handoff path and stub interpreters, so the read-only cycle
+    # cannot mutate data/state/reports.
+    proc = _run(
+        ["--read-only", "--wait-until-gate"],
+        gate_epoch,
+        handoff,
+        env_extra={
+            "CUTOFF_EPOCH": cutoff_epoch,
+            "POST_GATE_LOCK_FILE": str(tmp_path / "lock"),
+        },
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "clock gate released after wait" in proc.stdout, proc.stdout
+    assert handoff.exists()

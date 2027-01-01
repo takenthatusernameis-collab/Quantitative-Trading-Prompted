@@ -22,18 +22,23 @@
 #   --wait-until-gate
 #               instead of exiting 3 before the gate, block (60s heartbeat) until
 #               GATE_EPOCH is reached, then run the cycle. The wait is bounded by
-#               the time-to-gate (GATE_EPOCH - now), NOT by the run's 355-minute
-#               cutoff: the wait budget is exactly how far ahead the gate is, so
-#               the loop always terminates at or before the gate release. Use this
-#               from the session whose run is active across the gate (see
-#               NEXT_AGENT_TASK.md "Note"). A session whose 355-minute cutoff falls
-#               before the gate must NOT use this flag -- it will exhaust its
-#               wait budget and exit 3 (see --max-wait-seconds).
+#               the time-to-gate (GATE_EPOCH - now), unless a known controller
+#               cutoff is earlier: an explicit future CUTOFF_EPOCH or a fresh
+#               controller heartbeat ($RUNNER_TEMP/kilo-progress-state-*.txt or
+#               $CONTROLLER_PROGRESS_FILE, updated_utc + remaining_seconds, fresh
+#               within HEARTBEAT_MAX_AGE_SECONDS) is authoritative. If that
+#               known cutoff precedes the gate, the script refuses immediately
+#               with exit 3 and no handoff, because waiting would only block
+#               until the harness kills the session with no durable record. A
+#               stale/missing cutoff leaves the time-to-gate wait unchanged.
+#               Use this from the session whose run is active across the gate
+#               (see NEXT_AGENT_TASK.md "Note"). A session whose cutoff falls
+#               before the gate must NOT use this flag; it now exits 3
+#               immediately instead of blocking to the cutoff.
 #   --max-wait-seconds N
 #               cap the --wait-until-gate wait at N seconds; if the gate is still
 #               not released afterwards, exit 3 (default: the time-to-gate, i.e.
-#               GATE_EPOCH - now -- NOT the run cutoff, which this script does not
-#               know). N must be a positive integer.
+#               GATE_EPOCH - now). N must be a positive integer.
 #
 # Both GATE_EPOCH and HANDOFF are env-overridable so this script is reusable for
 # later gates without editing it. GATE_EPOCH is REQUIRED (no default): a stale
@@ -270,12 +275,63 @@ if ! flock -n 9; then
 fi
 log "single-runner lock acquired: $LOCK_FILE"
 
+# --- Controller run cutoff (caps --wait-until-gate) ----------------------------
+# Mirrors scripts/pre_gate_check.sh: an explicit future CUTOFF_EPOCH takes
+# precedence, then a fresh controller heartbeat (CONTROLLER_PROGRESS_FILE, else
+# the newest $RUNNER_TEMP/kilo-progress-state-*.txt) whose updated_utc +
+# remaining_seconds is within HEARTBEAT_MAX_AGE_SECONDS and still in the future.
+# Stale/missing heartbeats return 1 so the caller keeps the documented
+# time-to-gate wait instead of inventing a budget from a previous session.
+HEARTBEAT_MAX_AGE_SECONDS="${HEARTBEAT_MAX_AGE_SECONDS:-900}"
+derive_run_cutoff() {
+  local f="${CONTROLLER_PROGRESS_FILE:-}"
+  local updated remaining updated_epoch age cutoff
+  if [[ -z "$f" ]]; then
+    [[ -n "${RUNNER_TEMP:-}" ]] || return 1
+    if [[ -n "${GITHUB_RUN_ID:-}" && -n "${GITHUB_RUN_ATTEMPT:-}" ]]; then
+      f="$RUNNER_TEMP/kilo-progress-state-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.txt"
+      [[ -f "$f" ]] || f=""
+    fi
+  fi
+  if [[ -z "$f" || ! -f "$f" ]]; then
+    [[ -n "${RUNNER_TEMP:-}" ]] || return 1
+    f="$(ls -1t "$RUNNER_TEMP"/kilo-progress-state-*.txt 2>/dev/null | head -n 1 || true)"
+  fi
+  [[ -n "$f" && -f "$f" ]] || return 1
+  updated="$(sed -n 's/^updated_utc=//p' "$f" | head -n 1)"
+  remaining="$(sed -n 's/^remaining_seconds=//p' "$f" | head -n 1)"
+  [[ -n "$updated" && "$remaining" =~ ^[0-9]+$ ]] || return 1
+  (( remaining > 0 )) || return 1
+  updated_epoch="$(date -u -d "$updated" +%s 2>/dev/null || true)"
+  [[ "$updated_epoch" =~ ^[0-9]+$ ]] || return 1
+  age=$(( now_epoch - updated_epoch ))
+  (( age >= 0 && age <= HEARTBEAT_MAX_AGE_SECONDS )) || return 1
+  cutoff=$(( updated_epoch + remaining ))
+  (( cutoff > now_epoch )) || return 1
+  printf '%s\n' "$cutoff"
+}
+
 if (( ! FORCE )); then
   if (( now_epoch < GATE_EPOCH )); then
     if (( WAIT_UNTIL_GATE )); then
       wait_seconds=$(( GATE_EPOCH - now_epoch ))
       if [ -n "$MAX_WAIT_SECONDS" ] && (( wait_seconds > MAX_WAIT_SECONDS )); then
         wait_seconds="$MAX_WAIT_SECONDS"
+      fi
+      # If a controller cutoff is known and precedes the gate, waiting is futile:
+      # this session cannot run the post-gate cycle before it is killed, and the
+      # old behavior blocked for the full time-to-gate and died with no handoff.
+      # Refuse before sleeping. A cutoff after the gate cannot bind, since the
+      # wait ends at the gate before it.
+      run_cutoff=""
+      if [[ -n "${CUTOFF_EPOCH:-}" && "$CUTOFF_EPOCH" =~ ^[0-9]+$ ]] && (( CUTOFF_EPOCH > now_epoch )); then
+        run_cutoff="$CUTOFF_EPOCH"
+      elif run_cutoff="$(derive_run_cutoff)"; then
+        :
+      fi
+      if [[ -n "$run_cutoff" && "$run_cutoff" -lt "$GATE_EPOCH" ]]; then
+        log "FATAL: known run cutoff $(date -u -d "@$run_cutoff" +%FT%TZ) precedes the gate $(date -u -d "@$GATE_EPOCH" +%FT%TZ); refusing to wait for a cycle that cannot complete before this session ends"
+        exit 3
       fi
       log "clock gate NOT released (now=$now_epoch target=$GATE_EPOCH); waiting up to ${wait_seconds}s for release"
       wait_deadline=$(( now_epoch + wait_seconds ))
