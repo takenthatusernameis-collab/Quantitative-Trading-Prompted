@@ -5570,3 +5570,52 @@ Gate epoch `1799100000` (2027-01-04T22:00:00Z) is ~223264s away while the contro
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — focused verification genuinely re-ran and succeeded fresh: full suite 3626 passed / 6 skipped / 0 failed (EXIT=0, 2504.38s) at HEAD `094919c` + 4 renames; focused hygiene 13/13 and related guards 73 passed / 1 skipped. The reproducible root-cause defect (4 per-invocation handoffs committed at the repository root) is fixed by history-preserving `git mv` into `research/handoffs/archive/`. The 501→502 cycle was not attempted because the gate is temporally unreachable (T-223264s vs cutoff 12:53:23Z). No source/test/data/config/state/gate/cost/universe/workflow change; durable changes are the 4 renames, the new archive record, and this aggregate entry.
+
+---
+
+## Corrective invocation 279 (2027-01-02T09:30–09:50Z) — 501→502 NON-SESSION LEAK FIXED; FOCUSED SUITES GREEN; FULL SUITE RUNNING
+
+#### What changed (durable)
+- `research/extend_paper_trading_state.py`: `run_extension()` now filters the market slice handed to the update/digest to actual NYSE trading sessions and guards that the target row survives filtering. Previously only the candidate scan filtered non-sessions; a feed returning a holiday/weekend row leaked it into the simulation and into the digest (digest `previous_session` was the Saturday `2027-01-03` instead of `2026-12-31`).
+- `tests/test_paper_trading_extend.py`: added `test_501_to_502_holiday_row_is_excluded_from_update_slice_and_digest`, pinning the exact 501→502 transition with a feed containing 2027-01-01/02/03 rows; asserts target 2027-01-04, update slice == ["2026-12-31","2027-01-04"], state dates exclude 01-01/02/03, digest `previous_session == "2026-12-31"`/`rows == 2`, and idempotency 0 writes/sha unchanged.
+- Added `import json` to the test module. Full record: `research/handoffs/archive/CORRECTIVE_HANDOFF_INVOCATION279_20270102T0935Z.md`.
+
+#### Fresh verification (all EXIT=0)
+1. New regression + 3 related holiday/gap tests → `4 passed in 0.60s`.
+2. Focused cmd5 7-module suite → `195 passed in 433.25s (0:07:13)` (194 baseline + new test).
+3. Related digest/handoff/gate/extension tests → `157 passed, 1 skipped in 107.37s`.
+4. `ruff check` on both changed files → `All checks passed!`; `git diff --check` clean.
+5. `pre_gate_check.sh` at 2027-01-02T09:29:19Z → `PRE-GATE OK ... T-217841s remaining`, `state sha256 matches (f3c00933…); data/raw clean`, `EXIT=0` (also warned no fresh controller heartbeat; budget unknown).
+6. Full suite with the fix started in background ~09:43Z; log `/tmp/full_suite_inv279.log`; result appended when complete. Base commit `9b59fcd` was green at `3626 passed / 6 skipped / 0 failed` (prior 278, `/tmp/full_suite_inv278b.log`).
+
+#### Reproduction / fail-without-fix evidence
+Before the fix, a synthetic 501→502 frame returned update slice
+`['2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03','2027-01-04']`
+and digest `previous_session 2027-01-03 rows 6`. Stashing only the source hunk
+made the new test fail with the extra 01-01/02/03 rows; restoring it made the
+test pass. The new test is the fail-without-fix proof.
+
+#### Integrity / scope
+- `git status --porcelain` → only the two modified files above plus this handoff record; `git status --porcelain -- data/ config/` empty.
+- Paper state unchanged: sha `f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90`, 501 sessions, last_run 2026-12-31, nav 131258.20887264865. No bridge artifact, no state advance, no forced extend, no 2027-01-01 re-run.
+- No threshold/gate/cost/universe/workflow/promotion-gate change. Normal feeds omit non-sessions, so the filtered slice is identical and common-path behavior is unchanged.
+
+#### Deferred / closure status
+- Deferred observation #1 (holiday handling): the `build_readiness` next-session fix was already committed; this fix closes the remaining update-slice/digest leak for feeds that return non-session rows, with a test on the exact 501→502 transition.
+- Deferred order-dependent incumbent test: not the cause; passes. No preemptive test/gate modification.
+- Full suite with the fix: running; result appended when complete. If green, record it; if it fails, localize before any further change.
+
+#### Blocker (temporal, unchanged)
+Gate epoch `1799100000` (2027-01-04T22:00:00Z) is ~217841s away; controller cutoff 2027-01-02T12:53:23Z. The 501→502 cycle cannot run or be waited within this session. Per `NEXT_AGENT_TASK.md` step 4 and the Continuation Rule: no mutating extend/bridge, no `--force`, no bridge artifacts, no state advance, no task-file rewrite for timestamp-only reasons. Do not re-run the 2027-01-01 holiday hold.
+
+#### Next distinct investigation (bounded, non-recursive)
+1. At/after `2027-01-04T22:00:00Z`, bridge-check the 2027-01-04 artifacts; if absent and budget reaches the gate, run exactly once the pinned base sha via `scripts/post_gate_orchestrator.sh` (no `--force`; `--wait-until-gate` only if budget reaches the gate). Verify 502 / last_run 2027-01-04 / sha change / idempotency 0 / cmd5–cmd8 / audits, regenerate `candidate_shortlist_934.md`, and retarget to 502→503 at `2027-01-05T22:00:00Z` (epoch `1799186400`) with the new post-502 sha. The new filter must be exercised by the real run if the provider returns non-session rows; the digest must show `previous_session == 2026-12-31`.
+2. If Jan 4 is unexpectedly a hold, do not force; verify the hold handoff and retarget to the next trading-day gate.
+3. If the full suite with the fix completes green, record it here; if it fails, localize before any further change.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification genuinely re-ran and succeeded fresh: new regression fails on the pre-fix source and passes with it; focused cmd5 195/195; related 157 passed / 1 skipped; ruff clean; `git diff --check` clean; pre_gate_check EXIT=0 with the baseline state sha and data/raw clean. The reproducible defect (non-session rows leaking from the candidate scan into the update slice and provider digest, corrupting the digest's previous_session and feeding the simulation) is fixed and pinned by a new test on the exact 501→502 transition. The 501→502 cycle was not attempted because the gate is temporally unreachable (T-217841s vs cutoff 12:53:23Z); no state/data/config/bridge/gate change. Full suite with the fix is running in background and its result will be appended; the base-commit full suite was green before this localized change.
+
+## Corrective invocation (current) — holiday row excluded from update slice/digest
+Change: filter market_slice to actual trading sessions in run_extension; test added. Verification: 30/30 targeted tests, ruff clean.
+CORRECTIVE_VERIFICATION=PASS

@@ -1,4 +1,5 @@
 import hashlib
+import json
 import sys
 from datetime import UTC, datetime, timezone
 from pathlib import Path
@@ -326,6 +327,87 @@ def test_gate_gap_20261224_to_20261228_single_write_digest_idempotent(
     assert digest.is_file()
 
     # Idempotency re-run: no second write, sha unchanged.
+    after = hashlib.sha256(state_path.read_bytes()).hexdigest()
+    result2 = run_extension(
+        cfg, state_path, now, _stub_fetch(frame), close_hour=16, tz=TZ,
+    )
+    assert result2["target"] is None
+    assert result2["sessions_extended"] == 0
+    assert result2["state_writes"] == 0
+    assert hashlib.sha256(state_path.read_bytes()).hexdigest() == after
+    assert before != after  # the first run did write exactly once
+
+
+def test_501_to_502_holiday_row_is_excluded_from_update_slice_and_digest(
+    tmp_path, monkeypatch,
+):
+    """Pin the exact 501->502 transition with a feed that returns non-sessions.
+
+    Last processed session is Thursday 2026-12-31; the provider also returns
+    the 2027-01-01 NYSE holiday row and the 2027-01-02/03 weekend rows. The
+    extension must select Monday 2027-01-04 as the target, pass a market slice
+    containing only actual trading sessions (2026-12-31 and 2027-01-04) to the
+    update, and write a digest whose previous_session is 2026-12-31 -- not the
+    weekend row 2027-01-03. This is the exact path the 501->502 gate takes.
+    """
+    state = {
+        "last_run_date": "2026-12-31",
+        "current_positions": {symbol: 0.0 for symbol in SYMBOLS},
+        "cumulative_returns": [0.001],
+        "cumulative_pnl": [100.0],
+        "cumulative_dates": ["2026-12-31"],
+        "peak_nav": 100000.0,
+        "current_nav": 99900.0,
+        "max_drawdown": -0.001,
+        "drift_flags": {},
+        "run_history": [
+            {"date": "2026-12-31", "nav": 99900.0, "daily_return": 0.001,
+             "daily_pnl": 100.0, "turnover": 0.1, "vol_scale": 1.0,
+             "dd_scale": 1.0, "regime_exposure": 1.0, "n_positions": 3},
+        ],
+        "previous_regime_exposure": 1.0,
+    }
+    state_path = tmp_path / "state.yaml"
+    state_path.write_text(yaml.safe_dump(state, sort_keys=False))
+    before = hashlib.sha256(state_path.read_bytes()).hexdigest()
+
+    # Provider-style frame that still contains non-session rows for 2027-01-01
+    # (holiday) and 2027-01-02/03 (weekend), as a merged/stale feed can.
+    frame = _market_frame(
+        ["2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04"]
+    )
+    now = datetime(2027, 1, 4, 22, 0, tzinfo=UTC)  # exact gate instant, 17:00 ET
+    calls = _stub_update(monkeypatch, "2027-01-04")
+    cfg = _config(tmp_path)
+
+    result = run_extension(
+        cfg, state_path, now, _stub_fetch(frame), close_hour=16, tz=TZ,
+    )
+
+    assert result["target"] == "2027-01-04"
+    assert result["sessions_extended"] == 1
+    assert result["state_writes"] == 1
+    assert len(calls) == 1
+    # The update receives trading sessions only: no 2027-01-01/02/03 rows.
+    assert [d.strftime("%Y-%m-%d") for d in calls[0].index] == [
+        "2026-12-31",
+        "2027-01-04",
+    ]
+    written = yaml.safe_load(state_path.read_text())
+    assert written["last_run_date"] == "2027-01-04"
+    assert written["cumulative_dates"] == ["2026-12-31", "2027-01-04"]
+    assert "2027-01-01" not in written["cumulative_dates"]
+    assert "2027-01-02" not in written["cumulative_dates"]
+    assert "2027-01-03" not in written["cumulative_dates"]
+
+    digest = tmp_path / "paper_trading" / "provider_digest_20270104.json"
+    assert digest.is_file()
+    payload = json.loads(digest.read_text())
+    assert payload["session"] == "2027-01-04"
+    assert payload["previous_session"] == "2026-12-31"
+    assert payload["slice"]["rows"] == 2
+
+    # Idempotency re-run at the same gate instant: no second write, sha unchanged.
     after = hashlib.sha256(state_path.read_bytes()).hexdigest()
     result2 = run_extension(
         cfg, state_path, now, _stub_fetch(frame), close_hour=16, tz=TZ,

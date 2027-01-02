@@ -581,6 +581,27 @@ def run_extension(
             )
 
         market_slice = all_data.loc[:target]
+        # The candidate scan above drops non-sessions, but the slice handed to
+        # the simulation and used for the provider digest must too. A feed that
+        # returns a holiday row (or a merged/stale feed) must not be simulated
+        # as a session, and the digest's previous_session must be the prior
+        # actual trading session rather than a weekend/holiday row.
+        market_slice = market_slice[
+            [
+                not _is_non_trading_day(pd.Timestamp(day).date())
+                for day in market_slice.index
+            ]
+        ]
+        if (
+            market_slice.empty
+            or pd.Timestamp(market_slice.index.max()).date()
+            < pd.Timestamp(target).date()
+        ):
+            raise RuntimeError(
+                f"market slice for {target} contains no row for the target "
+                "session after removing non-sessions; no write performed"
+            )
+
         new_state, _artifacts = run_daily_paper_update(
             config, state, market_data=market_slice
         )
