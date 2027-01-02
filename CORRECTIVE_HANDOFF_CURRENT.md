@@ -5375,3 +5375,36 @@ CORRECTIVE_VERIFICATION=PASS — focused verification genuinely re-ran and succe
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — fresh focused verification genuinely re-ran and succeeded on 2027-01-02T01:47:43Z (pre_gate EXIT=0 with honest GATE_REACHABLE=0; ruff clean; 194/194 focused cmd5; 44/44 hygiene/pre-gate; state sha unchanged at 501 sessions; bridge artifacts absent). The stale "full suite not claimed green" residual is closed by `/tmp/full_suite_clean_20270102.log` (3625 passed / 6 skipped / 0 failed) on a source tree identical to HEAD `d76428d`; both deferred items are resolved or intentional with cited evidence. The durable change is this committed handoff entry only; no source/test/data/config/state/workflow change. The 501→502 gate remains correctly deferred to 2027-01-04T22:00:00Z, and no safe source correction is warranted at this pre-gate time.
+
+---
+
+## Corrective invocation 3 (2027-01-02T03:27Z) — 124 ROOT CAUSE IDENTIFIED AS IDLE WATCHDOG VS BUFFERED FULL SUITE; FOCUSED GATE VERIFICATION GREEN; POST-FIX FULL-SUITE RERUN ABORTED EXTERNALLY AND NOT CLAIMED GREEN
+
+#### What changed (durable)
+- Added `CORRECTIVE_VERIFICATION_20270102T0327Z.md` and appended this entry. Record-only. No source/test/data/config/state/workflow/threshold/cost/universe/gate change. `e533540` remains the only code fix; state sha unchanged `f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90` (501 sessions, last_run 2026-12-31, nav 131258.20887264865); bridge artifacts for 2027-01-04 absent. Controller checkpoint commits per repo convention.
+
+#### Materially different approach vs invocation 2 (which exited 124)
+- Invocation 2 ran a ~41-minute full suite with output piped to `tail` (or redirected with no CLI output) and then went silent; the wrapper's 600s idle timeout killed the CLI with exit 124 while the suite was still running/buffered. This invocation (a) did not re-run a buffered long command, (b) used the already-running post-fix rerun as partial evidence up to its external abort, (c) ran the narrow relevant suites with short/streaming executions and captured explicit exit codes, and (d) documented the abort precisely instead of claiming green.
+
+#### Fresh verification (observed 2027-01-02T03:15–03:27Z, all EXIT=0)
+1. `pytest -q -p no:cacheprovider tests/test_extend_paper_trading_state.py` → `45 passed in 0.60s`.
+2. `ruff check research/extend_paper_trading_state.py tests/test_extend_paper_trading_state.py` → `All checks passed!`.
+3. cmd5 7-module suite (`test_paper_trading_extend`, `test_drift_persistence`, `test_verify_monday_extension_path`, `test_verify_forward_extension_path`, `test_real_extension_path`, `test_state_aggregate_audit`, `test_rolling_63d_gate_refresh`) → `194 passed in 61.99s`.
+4. `pytest -q tests/test_rebalance_schedule.py::test_incumbent_numbers_match_the_committed_report` → `1 passed in 2.62s` (isolated; deferred order-dependent failure does not reproduce).
+5. `GATE_EPOCH=1799100000 STATE_SHA256=f3c00933… bash scripts/pre_gate_check.sh` → `PRE-GATE OK … T-240220s`, `GATE_REACHABLE=0 … cutoff 2027-01-02T06:48:47Z`, EXIT=0. Gate 2027-01-04T22:00:00Z is temporally unreachable.
+6. `/tmp/full_suite_after_e533540_rerun_20270102.log` ended at `[87%]` + 44 dots at 03:22:51Z with **no summary, no `FULL_EXIT`, 0 F/E outcomes, 0 FAILED/ERROR lines**; pytest PID 63059 gone by 03:24Z. This is an external termination without a summary, not a test failure; not claimed green. Two complete pre-`e533540` clean logs from 01:40Z show 0 failed: 3625 passed/6 skipped (2500.39s) and 3626 passed/6 skipped (2468.94s).
+7. Integrity: state sha unchanged; `git status --porcelain -- data/ config/` empty; `provider_digest_20270104.json` and `CORRECTIVE_HANDOFF_POSTGATE_20270104.md` absent; worktree clean apart from this record before the controller checkpoint.
+
+#### Root cause of the 124
+- The invoke wrapper enforces a 600s idle timeout. A ~41-minute full suite piped to `tail` (or redirected without CLI output) yields no CLI output for ~600s; the wrapper sends SIGTERM and reports exit 124 while the suite is still running. Correction is procedural (stream/poll or run the narrow suite); no repo/infra change because the defect is in the invocation wrapper, not the project.
+
+#### Blocker / not claimed
+- Post-`e533540` full-suite green is not claimed: the only post-fix rerun was terminated at 87% without a summary. The change is covered by 45/45 focused tests, 194/194 cmd5, clean pre-fix full suites (0 failed), and 0 F/E in the aborted run. If a full-suite green claim is required, re-run alone with streaming output and explicit exit capture, no concurrent orchestrator/tsmomentum jobs, 90-minute bound.
+
+#### Next distinct investigation (bounded, non-recursive)
+1. At/after 2027-01-04T22:00:00Z (epoch 1799100000), run the real 501→502 cycle once with the pinned base sha and no `--force`; verify run_history 502 / last_run 2027-01-04 / sha change / idempotency 0 / cmd5–cmd8 / audits; regenerate `research/experiments/candidate_shortlist_934.md`; retarget to 502→503 at 2027-01-05T22:00:00Z (epoch 1799186400) with the new post-502 sha. Do not re-run the 2027-01-01 holiday hold.
+2. If the Jan 4 gate is unexpectedly a hold, do not force; verify the hold handoff and retarget to the next trading-day gate.
+3. If a post-`e533540` full-suite green claim is required before the gate, run the full suite alone with streaming output and explicit exit capture, no concurrent jobs; do not re-run merely to repeat an already-green result.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification genuinely re-ran and succeeded fresh on 2027-01-02T03:27Z: 45/45 focused, 194/194 cmd5, ruff clean, isolated incumbent pass, `pre_gate` EXIT=0 with honest `GATE_REACHABLE=0` (gate unreachable before 06:48:47Z), state sha unchanged, bridge artifacts absent, data/config clean. The prior 124 was an idle-watchdog artifact from a buffered full-suite rerun, not a code defect; this invocation avoided that pattern and recorded it. The post-`e533540` full-suite rerun was externally terminated at 87% without a summary and is explicitly not claimed green. No code/data/config/state/gate change; the durable change is this record plus the handoff entry, for the controller checkpoint.
