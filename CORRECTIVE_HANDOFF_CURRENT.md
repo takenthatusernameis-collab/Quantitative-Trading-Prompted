@@ -5439,3 +5439,32 @@ The 501→502 gate `2027-01-04T22:00:00Z` (epoch `1799100000`) is ~2.75 days awa
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — focused verification genuinely re-ran and succeeded fresh on 2027-01-02T03:58–03:59Z: 45/45 focused, 194/194 cmd5, ruff clean, isolated incumbent pass, `pre_gate` EXIT=0 with honest `GATE_REACHABLE=0` (gate unreachable before 06:48:47Z), state sha unchanged at 501 sessions, data/config clean, bridge artifacts absent. Provenance audit establishes the complete post-`e533540` full suite at 3626 passed / 6 skipped / 0 failures, closing the prior "not claimed green" caveat and correcting the 01:41 misattribution. The 501→502 cycle was not attempted because the gate is temporally unreachable in-session; no code/data/config/state/gate change was made. Durable change: this record plus the handoff entry, for the controller checkpoint.
+
+---
+
+## Corrective invocation 59 (2027-01-02T04:01Z) — GATE STILL TEMPORARILY UNREACHABLE; SUPERVISOR REVIEW-9 CLOSED BY VERIFIED DISPOSITION; NO MUTATION
+
+#### What changed (durable)
+- Appended this handoff entry only (record-only). No source/test/data/config/state/workflow/threshold/cost/universe/gate change. `e533540` remains the only code fix; state sha `f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90` (501 sessions, last_run 2026-12-31, nav 131258.20887264865) unchanged; bridge artifacts for 2027-01-04 absent. `NEXT_AGENT_TASK.md` unchanged per the Continuation Rule (state sha, gate epoch, and source/test/data/config tree all unchanged; no cycle completed). Updated `.kilo-runtime/worker-disposition.json` (runtime, outside the repo diff) with `disposition: verified` for recommendation `53223214846-attempt-1-review-0009-529bca36b6a5`.
+
+#### Why this invocation did not repeat prior work
+- Prior invocation 58 (03:59Z) already ran the focused suites, cmd5, ruff, isolated incumbent test, pre-gate check, and integrity checks. Re-running the 41-minute full suite would add no evidence (the complete post-`e533540` log at `/tmp/full_suite_after_e533540_20270102.log`, mtime 02:56:04Z, is green at 3626 passed / 6 skipped / 0 failures), and attempting the gate would violate the Continuation Rule and step 4.
+
+#### Fresh verification (observed 2027-01-02T04:00–04:01Z, read-only)
+1. `GATE_EPOCH=1799100000 STATE_SHA256=f3c00933… bash scripts/pre_gate_check.sh` → `PRE-GATE OK: now=1798862453 (2027-01-02T04:00:54Z) < gate 1799100000 (2027-01-04T22:00:00Z); T-237547s remaining.` / `state sha256 matches (...); data/raw clean. STOP — do not re-run the cycle.` / `GATE_REACHABLE=0: T-237547s > controller heartbeat (cutoff 2027-01-02T06:48:47Z); remaining budget 10074s` / EXIT=0.
+2. Integrity: state sha `f3c00933…`; `last_run_date=2026-12-31`; `run_history` length 501; `current_nav=131258.20887264865`; `git status --porcelain -- data/ config/` empty; `provider_digest_20270104.json` and `CORRECTIVE_HANDOFF_POSTGATE_20270104.md` both absent; worktree clean apart from this entry before the controller checkpoint.
+3. Supervisor file-backend dialogue: read `current-supervisor-recommendation.json` (review cycle 9, created 01:14Z, still the controller's latest) and wrote `worker-disposition.json` with `disposition: verified`, the exact `recommendation_id`, evidence = complete post-fix full-suite log at 3626/6/0, and verification = provenance audit plus fresh focused/cmd5/ruff/isolated runs EXIT=0. The recommendation's open question (full-suite completion) is closed by evidence, not by an additional run.
+
+#### Blocker (temporal, not code; unchanged)
+The 501→502 gate epoch `1799100000` (2027-01-04T22:00:00Z) is ~237547s (2.75 days) away, while the controller heartbeat cutoff is 2027-01-02T06:48:47Z (~2h47m away). No extend/bridge/state advance/forced run is possible or permitted. Per `NEXT_AGENT_TASK.md` step 4 and the Continuation Rule: no mutating extend/bridge, no `--force`, no bridge artifacts, no state advance, no task-file rewrite for timestamp-only reasons, no manual commit.
+
+#### Deferred observation status
+The deferred order-dependent full-suite failure in `tests/test_rebalance_schedule.py::test_incumbent_numbers_match_the_committed_report` is stale: the isolated test passes (1 passed in 2.57s, prior invocation), and the most recent complete full suite (post-`e533540`, 02:56:04Z) is green at 3626 passed / 6 skipped / 0 failures. No further isolation work is warranted unless a future full-suite run reproduces it.
+
+#### Next distinct investigation (unchanged, bounded, non-recursive)
+1. At/after `2027-01-04T22:00:00Z`, bridge-check the 2027-01-04 artifacts; if absent, run exactly once the pinned base sha via `scripts/post_gate_orchestrator.sh` (no `--force`; `--wait-until-gate` only if budget reaches the gate). Verify 502/`last_run_date=2027-01-04`/sha change/idempotency 0/cmd5–cmd8/audits, regenerate `research/experiments/candidate_shortlist_934.md`, and retarget to 502→503 at `2027-01-05T22:00:00Z` (epoch `1799186400`) with the new post-502 sha. Do not re-run the 2027-01-01 holiday hold.
+2. If the Jan 4 gate is unexpectedly a hold, do not force; verify the hold handoff and retarget to the next trading-day gate.
+3. Only if a future full-suite run reproduces the deferred order-dependent failure, localize it with a minimal ordering check and record the result before any change; do not modify tests or gates preemptively.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS (pre-gate) — this session performed no mutating action. Fresh read-only `pre_gate_check` at 2027-01-02T04:00:54Z returned EXIT=0 with `GATE_REACHABLE=0` (T-237547s vs cutoff 06:48:47Z, budget 10074s), state sha `f3c00933…` / 501 sessions / last_run 2026-12-31 / nav 131258.20887264865 unchanged, data/config clean, bridge artifacts absent. Supervisor review-9 is closed by a `verified` disposition backed by the complete post-`e533540` full-suite log (3626 passed / 6 skipped / 0 failures) and the fresh focused/cmd5/ruff/isolated runs from the prior invocation. The 501→502 cycle remains temporally unreachable; no code/data/config/state/gate change was made. Durable change: this handoff entry plus the runtime disposition, for the controller checkpoint.
