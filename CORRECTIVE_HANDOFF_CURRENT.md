@@ -5533,3 +5533,40 @@ Gate epoch `1799100000` (2027-01-04T22:00:00Z) is ~226328s (~2d16h) away; contro
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS (pre-gate) — focused verification genuinely re-ran and succeeded fresh: 194/194 cmd5, 20/20 forward-extension rehearsal, and an end-to-end forced read-only pre-gate orchestrator run (exit 0, Status OK, Mode `pre-gate verification (extend withheld — gate not released)`, cmds 2/4/4b/4c/4d skipped, all non-mutating cmds passed, state sha `f3c00933…` unchanged, worktree clean); `pre_gate_check` EXIT=0 with honest `GATE_REACHABLE=0`. The 501→502 cycle was not attempted because the gate is temporally unreachable (T-226328s vs cutoff 12:53:23Z). A supplementary full suite at HEAD is running; its result will be appended. No source/test/data/config/state/gate/cost/universe/workflow change was made; the durable change is this handoff entry plus the runtime disposition, for the controller checkpoint.
+
+---
+
+## Corrective invocation 278 (2027-01-02T09:05Z) — FULL SUITE GREEN 3626 PASSED / 6 SKIPPED / 0 FAILED AFTER 4 ROOT HANDOFFS MOVED TO ARCHIVE; GATE STILL TEMPORALLY UNREACHABLE
+
+#### What changed (durable)
+- Moved the 4 committed per-invocation handoffs at the repository root
+  (`CORRECTIVE_HANDOFF_INVOCATION2.md`, `CORRECTIVE_HANDOFF_INVOCATION3.md`,
+  `CORRECTIVE_HANDOFF_INVOCATION595.md`, `CORRECTIVE_HANDOFF_INVOCATION601.md`)
+  into `research/handoffs/archive/` via `git mv`, preserving content and
+  history. Diff is exactly 4 renames, 0 insertions / 0 deletions. No source,
+  test, data, config, state, workflow, threshold, cost, universe, or gate
+  change.
+- Added `research/handoffs/archive/CORRECTIVE_HANDOFF_INVOCATION278_20270102T0845Z.md` (full record) and this aggregate entry.
+- Root cause: `tests/test_handoff_hygiene.py::test_root_holds_only_canonical_handoffs` failed reproducibly at ~33% of the full suite (`1 failed, 1213 passed, 1 skipped`) because those 4 per-invocation handoffs were committed at root in HEAD `094919c`. This is the same defect the handoff history records as previously fixed and then re-introduced by later invocations. The deferred "order-dependent incumbent test" was not the cause; it passes.
+
+#### Fresh verification (observed 2027-01-02T08:30–09:05Z, all EXIT=0)
+1. Focused handoff guards: `/tmp/kilo-venv/bin/python -m pytest -q -p no:cacheprovider tests/test_handoff_hygiene.py` → `13 passed in 0.05s`. EXIT=0.
+2. Related guards including the incumbent test: `pytest -q tests/test_post_gate_handoff_consistency.py tests/test_pre_gate_check.py tests/test_rebalance_schedule.py` → `73 passed, 1 skipped in 12.21s`. EXIT=0.
+3. Authoritative full suite `-x`: `/tmp/kilo-venv/bin/python -m pytest -q -p no:cacheprovider --tb=short -x tests` → `3626 passed, 6 skipped, 6 warnings in 2504.38s (0:41:44)`, EXIT=0, no failures/errors. Log `/tmp/full_suite_inv278b.log`. This supersedes the interrupted 07:10Z run (idle-watchdog exit 124 at ~87%, no traceback) and the stale 02:56Z provenance.
+4. `git status --porcelain` → exactly 4 staged renames into `research/handoffs/archive/`, plus the new archive record, plus the pre-existing untracked `PREGATE_VERIFICATION_20270102T0759Z.md`; `git status --porcelain -- data/ config/` empty; `data/raw` clean.
+
+#### Deferred / closure status
+- Handoff-hygiene defect: FIXED (reproducible before, green after; history preserved, nothing deleted).
+- Order-dependent incumbent test: not the cause; passes (73 passed). No preemptively modified test or gate.
+- No new supervisor review ID was presented in this invocation; the runtime `.kilo-runtime/worker-disposition.json` was left as-is.
+
+#### Blocker (temporal, not code; unchanged)
+Gate epoch `1799100000` (2027-01-04T22:00:00Z) is ~223264s away while the controller cutoff is 2027-01-02T12:53:23Z. The 501→502 cycle cannot run or be waited within this session. Per `NEXT_AGENT_TASK.md` step 4 and the Continuation Rule: no mutating extend/bridge, no `--force`, no bridge artifacts, no state advance, no task-file rewrite for timestamp-only reasons. Do not re-run the 2027-01-01 holiday hold.
+
+#### Next distinct investigation (bounded, non-recursive)
+1. At/after `2027-01-04T22:00:00Z`, bridge-check the 2027-01-04 artifacts; if absent and budget reaches the gate, run exactly once the pinned base sha via `scripts/post_gate_orchestrator.sh` (no `--force`; `--wait-until-gate` only if budget reaches the gate). Verify 502 / last_run 2027-01-04 / sha change / idempotency 0 / cmd5–cmd8 / audits, regenerate `candidate_shortlist_934.md`, retarget to 502→503 at `2027-01-05T22:00:00Z` (epoch `1799186400`). Do not re-run the 2027-01-01 hold.
+2. If Jan 4 is unexpectedly a hold, do not force; verify the hold handoff and retarget to the next trading-day gate.
+3. Convention guardrail: future invocations must not recreate root-level `CORRECTIVE_HANDOFF_INVOCATION*.md`; write per-invocation records to `research/handoffs/archive/`.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification genuinely re-ran and succeeded fresh: full suite 3626 passed / 6 skipped / 0 failed (EXIT=0, 2504.38s) at HEAD `094919c` + 4 renames; focused hygiene 13/13 and related guards 73 passed / 1 skipped. The reproducible root-cause defect (4 per-invocation handoffs committed at the repository root) is fixed by history-preserving `git mv` into `research/handoffs/archive/`. The 501→502 cycle was not attempted because the gate is temporally unreachable (T-223264s vs cutoff 12:53:23Z). No source/test/data/config/state/gate/cost/universe/workflow change; durable changes are the 4 renames, the new archive record, and this aggregate entry.
