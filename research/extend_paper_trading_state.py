@@ -243,6 +243,22 @@ def _is_non_trading_day(day) -> bool:
     )
 
 
+def next_actual_trading_session(
+    d: pd.Timestamp, tz: ZoneInfo | None = None
+) -> pd.Timestamp:
+    """Next actual US trading session strictly after ``d``.
+
+    Skips weekends and NYSE holidays (the same calendar used by
+    :func:`_is_non_trading_day`), unlike :func:`next_trading_session`, which is
+    the documented weekend-only conservative upper bound.
+    """
+    tz = tz or ZoneInfo("America/New_York")
+    nxt = pd.Timestamp(d).normalize() + pd.Timedelta(days=1)
+    while _is_non_trading_day(nxt):
+        nxt += pd.Timedelta(days=1)
+    return nxt
+
+
 def build_readiness(
     state: PaperTradingState,
     now_et: datetime,
@@ -252,9 +268,11 @@ def build_readiness(
     """Explicit, testable readiness diagnostic for the extension path.
 
     Reports the last processed session, the clock-gate state, and the next
-    expected US trading session together with the local time at which that
-    session becomes usable. Pure function: it touches no files, no network
-    state, and no configuration.
+    expected US trading session -- the actual NYSE session, skipping weekends
+    and market holidays -- together with the local time at which that session
+    becomes usable. The conservative weekend-only upper bound is reported
+    separately as ``next_upper_bound_session``. Pure function: it touches no
+    files, no network state, and no configuration.
     """
     tz = tz or ZoneInfo("America/New_York")
     local_now = now_et.astimezone(tz)
@@ -273,10 +291,17 @@ def build_readiness(
 
     if last_run is None:
         next_session = pd.Timestamp(local_now.date())
+        next_upper_bound_session = next_session
     else:
-        next_session = next_trading_session(pd.Timestamp(last_run), tz=tz)
+        next_upper_bound_session = next_trading_session(
+            pd.Timestamp(last_run), tz=tz
+        )
+        next_session = next_actual_trading_session(
+            pd.Timestamp(last_run), tz=tz
+        )
 
     next_session_str = next_session.strftime("%Y-%m-%d")
+    next_upper_bound_str = next_upper_bound_session.strftime("%Y-%m-%d")
     complete_time = (
         f"{close_hour + 1:02d}:00 ET on {next_session_str} "
         "(or the start of the following local day)"
@@ -327,6 +352,8 @@ def build_readiness(
         "clock_gate_released": gate_released,
         "next_expected_session": next_session_str,
         "next_session_weekday": next_session.strftime("%A"),
+        "next_upper_bound_session": next_upper_bound_str,
+        "next_upper_bound_session_weekday": next_upper_bound_session.strftime("%A"),
         "next_session_complete_time": complete_time,
         "next_session_already_complete": next_session_complete,
         "candidate_available": candidate_available,
@@ -337,7 +364,11 @@ def build_readiness(
             f"{close_hour + 1:02d}:00 ET on a session date; a candidate session "
             "is then usable only once it is itself complete"
         ),
-        "holidays_note": "weekends are excluded; market holidays are not modelled",
+        "holidays_note": (
+            "next_expected_session is the actual NYSE session (weekends and "
+            "market holidays skipped); next_upper_bound_session is the "
+            "weekend-only upper bound, where market holidays are not modelled"
+        ),
     }
 
 

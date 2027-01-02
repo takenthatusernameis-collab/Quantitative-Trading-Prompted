@@ -198,11 +198,12 @@ class TestBuildReadiness:
         assert report["candidate_available"] is False
         assert "in the future" in report["candidate_reason"]
 
-    def test_holiday_is_upper_bound_not_extendable_session(self) -> None:
-        """build_readiness reports the weekend-only upper bound (2027-01-01,
-        an NYSE holiday) as next_expected_session; the extension path must
-        still refuse to extend into it and report holiday_hold with no write.
-        This is the exact 501->502 2027-01-01 gate path.
+    def test_holiday_reports_actual_session_and_upper_bound(self) -> None:
+        """build_readiness reports the actual next NYSE session (2027-01-04)
+        while exposing the weekend-only upper bound (2027-01-01, a NYSE
+        holiday) separately; the extension path must still refuse to extend
+        into the holiday and report holiday_hold with no write. This is the
+        exact 501->502 2027-01-01 gate path.
         """
         from src.simulation.paper_trading import PaperTradingConfig, PaperTradingState
 
@@ -218,8 +219,10 @@ class TestBuildReadiness:
         )
         fixed_now = datetime(2027, 1, 1, 22, 5, 0, tzinfo=UTC)
         report = ext.build_readiness(state, fixed_now, close_hour=16, tz=self.TZ)
-        assert report["next_expected_session"] == "2027-01-01"  # upper bound
-        assert report["next_session_weekday"] == "Friday"
+        assert report["next_expected_session"] == "2027-01-04"
+        assert report["next_session_weekday"] == "Monday"
+        assert report["next_upper_bound_session"] == "2027-01-01"
+        assert report["candidate_available"] is False
         assert "not modelled" in report["holidays_note"]
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -248,6 +251,41 @@ class TestBuildReadiness:
             assert result["sessions_extended"] == 0
             assert result["no_op_reason"] == "holiday_hold"
             assert state_path.read_bytes() == before
+
+    def test_build_readiness_candidate_availability_uses_actual_session_across_holiday(
+        self,
+    ) -> None:
+        """Between a market holiday and the next actual session, the weekend-only
+        upper bound is a past complete 'session', but the actual next session
+        has not happened; candidate_available must follow the actual session.
+        """
+        from src.simulation.paper_trading import PaperTradingState
+
+        state = PaperTradingState(
+            last_run_date="2026-12-31",
+            current_nav=131258.20887264865,
+            peak_nav=131258.20887264865,
+            max_drawdown=0.0,
+            cumulative_dates=["2026-12-31"],
+            cumulative_returns=[0.0],
+            cumulative_pnl=[0.0],
+            run_history=[{"date": "2026-12-31", "nav": 131258.20887264865}],
+        )
+
+        fixed_now = datetime(2027, 1, 2, 12, 0, 0, tzinfo=UTC)
+        report = ext.build_readiness(state, fixed_now, close_hour=16, tz=self.TZ)
+        assert report["next_expected_session"] == "2027-01-04"
+        assert report["next_upper_bound_session"] == "2027-01-01"
+        assert report["candidate_available"] is False
+        assert "2027-01-04" in report["candidate_reason"]
+
+        fixed_now_late = datetime(2027, 1, 4, 22, 5, 0, tzinfo=UTC)
+        report_late = ext.build_readiness(
+            state, fixed_now_late, close_hour=16, tz=self.TZ
+        )
+        assert report_late["next_expected_session"] == "2027-01-04"
+        assert report_late["candidate_available"] is True
+        assert "occurred and closed" in report_late["candidate_reason"]
 
 
 class TestCompleteSessionView:
