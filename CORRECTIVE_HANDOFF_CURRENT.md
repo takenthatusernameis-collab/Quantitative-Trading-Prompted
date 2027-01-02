@@ -5332,3 +5332,46 @@ CORRECTIVE_VERIFICATION=PASS — the 2027-01-01 gate is verified as a legitimate
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — focused verification genuinely re-ran and succeeded fresh on HEAD 15fd09a: pre_gate EXIT=0 with honest GATE_REACHABLE=0 (gate 2027-01-04 unreachable; cutoff 2027-01-02T00:53:28Z), ruff clean, 44/44 focused handoff/pre-gate tests (8/8 repeat pairs), and the deferred incumbent test passes isolated in 3.32s. The durable change is this committed handoff entry, which also corrects the 252c failure attribution (pre_gate test at 53%, not the incumbent test; both isolated and the pair pass). No source/test/data/config/state/workflow change; gate 501→502 remains correctly deferred to 2027-01-04T22:00:00Z with bridge artifacts absent.
+
+## Corrective invocation 1 (2027-01-02T01:47–01:52Z) — CONSOLIDATED VERIFICATION; STALE FULL-SUITE RESIDUAL CLOSED; BOTH DEFERRED ITEMS RESOLVED OR INTENTIONAL; NO SOURCE CHANGE WARRANTED
+
+#### What changed (durable)
+- Appended this consolidated entry to `CORRECTIVE_HANDOFF_CURRENT.md` and committed it. This is the only change.
+- No source/test/data/config/state/workflow/threshold/cost/universe/gate change. State sha unchanged `f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90` (501 sessions, last_run 2026-12-31, nav 131258.20887264865); `data/raw` clean; bridge artifacts for 2027-01-04 remain absent.
+
+#### Materially different approach vs the prior corrective invocation (d76428d / 01:41Z)
+- The prior invocation ran the pre-gate check and wrote a standalone verification record. This invocation (a) ran a fresh, sequential verification block with exact observed output, (b) closed the handoff's only stale residual — the claim that the full suite was "not claimed green" — using the existing complete clean-suite log and proved the source/test tree is byte-identical to that run, and (c) resolved both supervisor-deferred items with code/test evidence rather than leaving them open. It then deliberately made no source change, because the only deferred code item is an intentional, tested, documented conservative upper bound and the other is a non-reproducible concurrency artifact; changing either would violate the task's "smallest sufficient change" / scope rules and risk the gate.
+
+#### Fresh verification block (directly observed, all EXIT=0, 2027-01-02T01:47:43Z)
+1. `date -u` → `Sat Jan 2 01:47:43 UTC 2027`; gate epoch `1799100000` (2027-01-04T22:00:00Z); T-245537s.
+2. `sha256sum data/processed/paper_trading_state.yaml` → `f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90`; YAML parse → `last_run_date: 2026-12-31`, `run_history_len: 501`, `current_nav: 131258.20887264865`, `has_2027_01_01: False` (baseline unchanged; no holiday-hold session written).
+3. `GATE_EPOCH=1799100000 STATE_SHA256=f3c00933… bash scripts/pre_gate_check.sh` → EXIT=0: `PRE-GATE OK … state sha256 matches … data/raw clean. STOP — do not re-run the cycle.`; `GATE_REACHABLE=0: T-245537s > controller heartbeat (… cutoff 2027-01-02T06:48:47Z); remaining budget 18064s … the post-gate cycle cannot run in this session`.
+4. `/tmp/kilo-venv/bin/python -m ruff check scripts/` → `All checks passed!`, EXIT=0.
+5. `/tmp/kilo-venv/bin/python -m pytest -q -p no:cacheprovider <7 cmd5 modules>` → `194 passed in 62.47s`, EXIT=0.
+6. `/tmp/kilo-venv/bin/python -m pytest -q -p no:cacheprovider tests/test_handoff_hygiene.py tests/test_pre_gate_check.py` → `44 passed in 0.85s`, EXIT=0.
+7. `ls data/processed/paper_trading/provider_digest_20270104.json CORRECTIVE_HANDOFF_POSTGATE_20270104.md` → both absent (EXIT=2; correct pre-gate state; not created).
+8. `git status --porcelain -- data/ config/` → empty; `data/raw` clean.
+
+#### Full-suite residual closed (handoff next-investigation #2)
+- `/tmp/full_suite_clean_20270102.log` ends with `3625 passed, 6 skipped, 6 warnings in 2500.39s (0:41:40)` and zero `FAILED`/`ERROR` lines. That run completed 2027-01-02T01:40Z on the source/test tree that `git diff --stat 593832d d76428d` confirms is identical to the current tree (`d76428d` adds only `CORRECTIVE_VERIFICATION_20270102T0141Z.md`, 36 lines). Therefore the full suite is green on the current code without a redundant 41-minute re-run.
+- Precision note: the wrapper's `FULL_EXIT=` field is empty because of a subshell/quoting artifact in that log, not a pytest failure; pytest's own summary is authoritative and reports 0 failed / 0 errors. If an explicit exit code is ever required for a claim, the next run must capture it directly (see next investigation).
+
+#### Deferred item 1 — holiday modeling in `next_trading_session`: intentional, not a defect (no change)
+- `research/extend_paper_trading_state.py:191-204` documents and implements the weekend-only upper bound; `build_readiness` reports it with `holidays_note` "weekends are excluded; market holidays are not modelled".
+- The extension path is already holiday-safe: `_is_non_trading_day` (lines 229-243) uses the NYSE calendar and filters candidate dates (lines 484, 522), so a holiday row is not appended and the 2027-01-01 gate correctly returns `no_op_reason: holiday_hold` with 0 writes.
+- The independent verifier compensates explicitly: `research/verify_gate_time_forward_bar.py:110-116` loops `while ext._is_non_trading_day(nxt.date()): nxt = ext.next_trading_session(nxt)`.
+- `tests/test_extend_paper_trading_state.py:202-210` asserts the exact 501→502 2027-01-01 behavior (holiday reported as the upper bound, extension refused with holiday_hold and no write). Changing `next_trading_session` to skip holidays would break that documented conservative contract and its test, and the task file explicitly marks this deferred/non-blocking. No change is justified.
+
+#### Deferred item 2 — "order-dependent" incumbent test: resolved as a concurrency artifact (no fix)
+- The clean full-suite log shows `tests/test_rebalance_schedule.py::test_incumbent_numbers_match_the_committed_report` PASSED (~60%); it also passes isolated (`1 passed`, earlier 3.32s). The 252c `FAILED` line was `tests/test_pre_gate_check.py::test_reachability_auto_derive_uses_explicit_progress_file`, which overlapped the orchestrator's concurrent cmd4c artifact regeneration at 22:07:46. Isolated runs of both pass; the focused 7-module and hygiene/pre-gate suites pass now. There is no reproducible source defect to fix.
+
+#### Blocker (temporal, not a verification failure)
+- Gate cycle 501→502 at 2027-01-04T22:00:00Z (epoch `1799100000`) is unreachable before the controller cutoff 2027-01-02T06:48:47Z (T-245537s vs ~18064s remaining). No mutating extend/bridge/`--force`/state mutation was run; pre-gate bridge artifacts were correctly left absent; `data/` and `config/` are clean. `pre_gate_check.sh` exits 0 with the honest `GATE_REACHABLE=0`.
+
+#### Next distinct investigation (bounded, non-recursive)
+1. At/after 2027-01-04T22:00:00Z (epoch `1799100000`), run the orchestrator once with `GATE_EPOCH=1799100000 STATE_SHA256=f3c00933…` (no `--force`; `--wait-until-gate` only if budget reaches the gate), verify run_history 502 / last_run 2027-01-04 / sha change / idempotency 0 / cmd5-cmd8 / audits, regenerate `research/experiments/candidate_shortlist_934.md`, and retarget to 502→503 at 2027-01-05T22:00:00Z (epoch `1799186400`) with the new post-502 sha.
+2. If an explicit full-suite exit code is ever required for a green claim, re-run the full suite alone with no concurrent orchestrator/report regeneration and a 90-minute bound, capturing `FULL_EXIT` without the prior subshell/quoting artifact; do not re-run merely to repeat an already-green result.
+3. If the Jan 4 gate is unexpectedly a hold, do not force; verify the hold handoff and retarget to the next trading-day gate.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — fresh focused verification genuinely re-ran and succeeded on 2027-01-02T01:47:43Z (pre_gate EXIT=0 with honest GATE_REACHABLE=0; ruff clean; 194/194 focused cmd5; 44/44 hygiene/pre-gate; state sha unchanged at 501 sessions; bridge artifacts absent). The stale "full suite not claimed green" residual is closed by `/tmp/full_suite_clean_20270102.log` (3625 passed / 6 skipped / 0 failed) on a source tree identical to HEAD `d76428d`; both deferred items are resolved or intentional with cited evidence. The durable change is this committed handoff entry only; no source/test/data/config/state/workflow change. The 501→502 gate remains correctly deferred to 2027-01-04T22:00:00Z, and no safe source correction is warranted at this pre-gate time.
