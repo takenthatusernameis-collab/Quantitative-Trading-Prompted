@@ -60,9 +60,11 @@ TARGET_DATE = None  # resolved from state.last_run_date at runtime
 FIXED_NOW = datetime(2026, 11, 9, 22, 0, 0, tzinfo=UTC)
 
 
-def build_synthetic_frame() -> pd.DataFrame:
+def build_synthetic_frame(last: pd.Timestamp, target: pd.Timestamp) -> pd.DataFrame:
     """Build a MultiIndex (field x symbol) frame from committed raw cache,
-    with a synthetic forward bar appended for the resolved target session."""
+    with synthetic bars for every actual NYSE session from ``last`` through
+    ``target`` appended, so the extension sees a contiguous slice from the
+    prior processed session (feed-hole guard)."""
     frames = {}
     for p in sorted((ROOT / "data" / "raw").glob("*.parquet")):
         sym = Path(p).stem
@@ -89,13 +91,29 @@ def build_synthetic_frame() -> pd.DataFrame:
         )
     synth = pd.concat(parts, axis=1, keys=("Open", "High", "Low", "Close", "Volume"))
     synth = synth.sort_index()
-    # Append synthetic forward bar (up 0.5% from last close) for the resolved
-    # target session, so the synthetic frame always exercises the extension
-    # against the session the live run would target next.
-    new_row = synth.iloc[-1:].copy()
-    new_row.index = pd.DatetimeIndex([pd.Timestamp(TARGET_DATE + " 00:00:00+00:00")])
-    new_row = new_row * 1.005
-    return pd.concat([synth, new_row])
+    # The committed cache can end well before the state's last_run_date (the
+    # raw cache was last refreshed 2026-11-10 while the state advanced to
+    # 2026-12-31). Materialize the prior and every intermediate actual session
+    # through the target as forward-filled placeholders, with the target moved
+    # up 0.5%, so the extension receives the contiguous slice the guard
+    # requires; the live fetch supplies the real bars for those sessions.
+    existing = set(synth.index)
+    extra_dates = [
+        d
+        for d in pd.bdate_range(last, target)
+        if not ext._is_non_trading_day(d.date())
+        and pd.Timestamp(d, tz="UTC") not in existing
+    ]
+    base = synth.iloc[-1]
+    rows = []
+    for d in extra_dates:
+        row = base.copy()
+        if d == target:
+            row = row * 1.005
+        rows.append(row)
+    extra_index = pd.DatetimeIndex([pd.Timestamp(d, tz="UTC") for d in extra_dates])
+    extra = pd.DataFrame(rows, index=extra_index, columns=synth.columns)
+    return pd.concat([synth, extra]).sort_index()
 
 
 def sandboxed_config() -> PaperTradingConfig:
@@ -140,7 +158,7 @@ def main() -> int:
     print("target session:", TARGET_DATE)
     print("pinned clock:", FIXED_NOW.isoformat(), "ET:", FIXED_NOW.astimezone(TZ))
 
-    synth = build_synthetic_frame()
+    synth = build_synthetic_frame(last, target)
     print("synthetic shape:", synth.shape, "max date:", synth.index.max())
 
     config, tmp = sandboxed_config()

@@ -602,6 +602,33 @@ def run_extension(
                 "session after removing non-sessions; no write performed"
             )
 
+        # The simulation forward-fills any session missing from the supplied
+        # slice, so a feed hole between the prior processed session and the
+        # target would be recorded as a fabricated zero-return session. The
+        # slice must therefore contain every actual NYSE session from the
+        # prior session through the target; fail closed otherwise (no write).
+        if state.last_run_date is not None:
+            prior = pd.Timestamp(state.last_run_date).date()
+            expected_sessions = {
+                d.date()
+                for d in pd.bdate_range(prior, pd.Timestamp(target).date())
+                if not _is_non_trading_day(d)
+            }
+            present_sessions = {
+                pd.Timestamp(d).date()
+                for d in market_slice.index
+                if pd.Timestamp(d).date() >= prior
+            }
+            missing = sorted(expected_sessions - present_sessions)
+            if missing:
+                raise RuntimeError(
+                    "market slice for "
+                    f"{target} is missing actual NYSE session(s) "
+                    f"{', '.join(str(d) for d in missing)} between "
+                    f"{state.last_run_date} and the target after removing "
+                    "non-sessions; no write performed"
+                )
+
         new_state, _artifacts = run_daily_paper_update(
             config, state, market_data=market_slice
         )

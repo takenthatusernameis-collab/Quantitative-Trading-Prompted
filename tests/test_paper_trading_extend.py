@@ -122,6 +122,36 @@ def _write_state(path: Path, last_run_date: str = "2026-10-16") -> Path:
     return path
 
 
+def _write_state_two_sessions(path: Path, last_run_date: str, prior_date: str) -> Path:
+    """State whose last processed session is ``last_run_date``.
+
+    Used by the feed-hole fail-closed tests so the prior session is explicit
+    and the fixture stays internally consistent.
+    """
+    state = {
+        "last_run_date": last_run_date,
+        "current_positions": {"SPY": 0.5},
+        "cumulative_returns": [0.001, -0.002],
+        "cumulative_pnl": [100.0, -200.0],
+        "cumulative_dates": [prior_date, last_run_date],
+        "peak_nav": 100000.0,
+        "current_nav": 99900.0,
+        "max_drawdown": -0.001,
+        "drift_flags": {},
+        "run_history": [
+            {"date": prior_date, "nav": 100100.0, "daily_return": 0.001,
+             "daily_pnl": 100.0, "turnover": 0.1, "vol_scale": 1.0,
+             "dd_scale": 1.0, "regime_exposure": 1.0, "n_positions": 3},
+            {"date": last_run_date, "nav": 99900.0, "daily_return": -0.002,
+             "daily_pnl": -200.0, "turnover": 0.1, "vol_scale": 1.0,
+             "dd_scale": 1.0, "regime_exposure": 1.0, "n_positions": 3},
+        ],
+        "previous_regime_exposure": 1.0,
+    }
+    path.write_text(yaml.safe_dump(state, sort_keys=False))
+    return path
+
+
 def _stub_fetch(frame: pd.DataFrame):
     """Mimic yfinance's exclusive end date semantics."""
     def fetch(end_date: str) -> pd.DataFrame:
@@ -417,6 +447,47 @@ def test_501_to_502_holiday_row_is_excluded_from_update_slice_and_digest(
     assert result2["state_writes"] == 0
     assert hashlib.sha256(state_path.read_bytes()).hexdigest() == after
     assert before != after  # the first run did write exactly once
+
+
+@pytest.mark.parametrize(
+    "last_run_date, prior_date, frame_dates",
+    [
+        # Prior session missing from the feed (the reproduced feed hole).
+        ("2026-10-16", "2026-10-15", ["2026-10-15", "2026-10-19"]),
+        # Intermediate session missing while the prior session is present.
+        ("2026-10-15", "2026-10-14", ["2026-10-15", "2026-10-19"]),
+    ],
+)
+def test_feed_hole_between_prior_and_target_fails_closed(
+    tmp_path, monkeypatch, last_run_date, prior_date, frame_dates
+):
+    """A feed hole must not be simulated as a fabricated zero-return session.
+
+    The slice must contain every actual NYSE session from the prior processed
+    session through the target. A missing prior or intermediate session aborts
+    before the state write or digest, leaving the state byte-identical.
+    """
+    state_path = _write_state_two_sessions(
+        tmp_path / "state.yaml", last_run_date, prior_date
+    )
+    before = hashlib.sha256(state_path.read_bytes()).hexdigest()
+    frame = _market_frame(frame_dates)
+    now = datetime(2026, 10, 19, 22, 0, tzinfo=UTC)  # 18:00 ET, target complete
+    calls = _stub_update(monkeypatch, "2026-10-19")
+    cfg = _config(tmp_path)
+
+    with pytest.raises(RuntimeError, match="missing actual NYSE session"):
+        run_extension(
+            cfg, state_path, now, _stub_fetch(frame),
+            close_hour=16, tz=TZ,
+        )
+
+    assert calls == []  # the simulation was never invoked
+    assert hashlib.sha256(state_path.read_bytes()).hexdigest() == before
+    digest_dir = tmp_path / "paper_trading"
+    assert not digest_dir.exists() or not list(
+        digest_dir.glob("provider_digest_*.json")
+    )
 
 
 def test_gate_gap_pre_close_no_write_before_20261228_close(tmp_path, monkeypatch):

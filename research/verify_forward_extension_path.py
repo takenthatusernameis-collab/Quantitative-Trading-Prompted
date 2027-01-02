@@ -35,8 +35,11 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 import yaml
-
-from pandas.tseries.holiday import AbstractHolidayCalendar, GoodFriday, USFederalHolidayCalendar
+from pandas.tseries.holiday import (
+    AbstractHolidayCalendar,
+    GoodFriday,
+    USFederalHolidayCalendar,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -141,7 +144,16 @@ def main() -> int:
         for parquet in sorted((ROOT / "data" / "raw").glob("*.parquet")):
             shutil.copy2(parquet, scratch_raw / parquet.name)
 
-        # Synthetic forward bar for the target in every universe symbol.
+        # Synthetic bars for every actual NYSE session from the committed
+        # state's last_run_date through the target, so the rehearsal exercises
+        # the extension against the contiguous slice the feed-hole guard
+        # requires (the committed cache can end well before last_run_date).
+        last_ts = pd.Timestamp(state.last_run_date)
+        target_ts = pd.Timestamp(target)
+        sessions_to_add = [
+            d for d in pd.bdate_range(last_ts, target_ts)
+            if not ext._is_non_trading_day(d.date())
+        ]
         for symbol in config.universe:
             parquet = scratch_raw / f"{symbol}.parquet"
             if not parquet.exists():
@@ -151,7 +163,10 @@ def main() -> int:
             if frame.empty:
                 print(f"FAIL: {symbol}.parquet is empty"); ok = False
                 continue
-            _with_synthetic_bar(frame, target, FORWARD_MOVE).to_parquet(parquet)
+            for session in sessions_to_add:
+                move = FORWARD_MOVE if session == target_ts else 1.0
+                frame = _with_synthetic_bar(frame, session.strftime("%Y-%m-%d"), move)
+            frame.to_parquet(parquet)
 
         # Sandboxed output/report paths: the rehearsal must not write tracked files.
         config.report_path = str(tmp / "report.md")

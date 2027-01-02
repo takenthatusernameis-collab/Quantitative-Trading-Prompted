@@ -179,7 +179,7 @@ def test_build_synthetic_frame_appends_forward_bar_and_skips_vix(
     monkeypatch.setattr(mod, "ROOT", tmp_path)
     monkeypatch.setattr(mod, "TARGET_DATE", "2026-12-11")
 
-    synth = mod.build_synthetic_frame()
+    synth = mod.build_synthetic_frame(pd.Timestamp("2026-12-10"), pd.Timestamp("2026-12-11"))
 
     assert synth.shape[0] == 3
     assert synth.index.max() == pd.Timestamp("2026-12-11 00:00:00+00:00")
@@ -296,7 +296,7 @@ def _run_main_scenario(
         {"Close": [1.0]},
         index=pd.DatetimeIndex(["2026-12-11 00:00:00+00:00"]),
     )
-    monkeypatch.setattr(mod, "build_synthetic_frame", lambda: dummy_synth)
+    monkeypatch.setattr(mod, "build_synthetic_frame", lambda last, target: dummy_synth)
     monkeypatch.setattr(mod, "sandboxed_config", lambda: (cfg, sandbox_tmp))
 
     result = {
@@ -420,7 +420,7 @@ def test_build_synthetic_frame_missing_field_fails_closed(tmp_path, monkeypatch)
     monkeypatch.setattr(mod, "ROOT", tmp_path)
     monkeypatch.setattr(mod, "TARGET_DATE", "2026-12-11")
     with pytest.raises(KeyError, match="Volume"):
-        mod.build_synthetic_frame()
+        mod.build_synthetic_frame(pd.Timestamp("2026-12-10"), pd.Timestamp("2026-12-11"))
 
 
 def test_build_synthetic_frame_sorts_unsorted_input(tmp_path, monkeypatch):
@@ -431,7 +431,7 @@ def test_build_synthetic_frame_sorts_unsorted_input(tmp_path, monkeypatch):
     monkeypatch.setattr(mod, "ROOT", tmp_path)
     monkeypatch.setattr(mod, "TARGET_DATE", "2026-12-11")
 
-    synth = mod.build_synthetic_frame()
+    synth = mod.build_synthetic_frame(pd.Timestamp("2026-12-10"), pd.Timestamp("2026-12-11"))
 
     assert list(synth.index) == sorted(synth.index)
     assert synth.index.max() == pd.Timestamp("2026-12-11 00:00:00+00:00")
@@ -446,7 +446,7 @@ def test_build_synthetic_frame_empty_raw_dir_fail_closed(tmp_path, monkeypatch):
     monkeypatch.setattr(mod, "ROOT", tmp_path)
     monkeypatch.setattr(mod, "TARGET_DATE", "2026-12-11")
     with pytest.raises(ValueError, match="No objects to concatenate"):
-        mod.build_synthetic_frame()
+        mod.build_synthetic_frame(pd.Timestamp("2026-12-10"), pd.Timestamp("2026-12-11"))
 
 
 def test_build_synthetic_frame_single_row_scales_forward_bar(tmp_path, monkeypatch):
@@ -466,7 +466,7 @@ def test_build_synthetic_frame_single_row_scales_forward_bar(tmp_path, monkeypat
     monkeypatch.setattr(mod, "ROOT", tmp_path)
     monkeypatch.setattr(mod, "TARGET_DATE", "2026-12-11")
 
-    synth = mod.build_synthetic_frame()
+    synth = mod.build_synthetic_frame(pd.Timestamp("2026-12-10"), pd.Timestamp("2026-12-11"))
 
     assert synth.shape == (2, 5)
     assert list(synth.index) == [
