@@ -5408,3 +5408,34 @@ CORRECTIVE_VERIFICATION=PASS — fresh focused verification genuinely re-ran and
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS — focused verification genuinely re-ran and succeeded fresh on 2027-01-02T03:27Z: 45/45 focused, 194/194 cmd5, ruff clean, isolated incumbent pass, `pre_gate` EXIT=0 with honest `GATE_REACHABLE=0` (gate unreachable before 06:48:47Z), state sha unchanged, bridge artifacts absent, data/config clean. The prior 124 was an idle-watchdog artifact from a buffered full-suite rerun, not a code defect; this invocation avoided that pattern and recorded it. The post-`e533540` full-suite rerun was externally terminated at 87% without a summary and is explicitly not claimed green. No code/data/config/state/gate change; the durable change is this record plus the handoff entry, for the controller checkpoint.
+
+---
+
+## Corrective invocation 58 (2027-01-02T03:59Z) — PROVIDER-ERROR BLOCKER; POST-FIX FULL-SUITE GREEN CLOSED BY LOG PROVENANCE; NO MUTATING ACTION TAKEN
+
+#### What changed (durable)
+- Added `CORRECTIVE_VERIFICATION_20270102T0359Z.md` and appended this entry. Record-only. No source/test/data/config/state/workflow/threshold/cost/universe/gate change. `e533540` remains the only code fix; state sha `f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90` (501 sessions, last_run 2026-12-31, current_nav 131258.20887264865) unchanged. Bridge artifacts for 2027-01-04 absent. Controller checkpoint commits per repo convention.
+
+#### Materially different approach vs the prior failed invocation (57, exited 1)
+- Invocation 57 failed immediately with an external provider/API error (`Sign up for free to continue and explore 500 other models…`) and performed no project action. This invocation did not re-run the 41-minute full suite (the source of the idle-watchdog 124 and the externally aborted 87% rerun). Instead it (a) audited the provenance of the already-complete post-`e533540` full-suite log, (b) re-ran only narrow suites with explicit exit codes, and (c) corrected the prior misattribution of that log.
+
+#### Fresh verification (observed 2027-01-02T03:58–03:59Z, all EXIT=0)
+1. `pytest -q -p no:cacheprovider tests/test_extend_paper_trading_state.py` → `45 passed in 0.76s`.
+2. cmd5 7-module suite (`test_paper_trading_extend`, `test_drift_persistence`, `test_verify_monday_extension_path`, `test_verify_forward_extension_path`, `test_real_extension_path`, `test_state_aggregate_audit`, `test_rolling_63d_gate_refresh`) → `194 passed in 62.58s (0:01:02)`.
+3. `ruff check research/extend_paper_trading_state.py tests/test_extend_paper_trading_state.py` → `All checks passed!`.
+4. `pytest -q tests/test_rebalance_schedule.py::test_incumbent_numbers_match_the_committed_report` → `1 passed in 2.57s` (isolated; deferred order-dependent failure does not reproduce).
+5. `GATE_EPOCH=1799100000 STATE_SHA256=f3c00933… bash scripts/pre_gate_check.sh` → `PRE-GATE OK … T-237699s`, `state sha256 matches`, `data/raw clean`, `GATE_REACHABLE=0 … cutoff 2027-01-02T06:48:47Z`, EXIT=0. Gate 2027-01-04T22:00:00Z is temporally unreachable.
+6. Integrity: state sha `f3c00933…`; `last_run_date=2026-12-31`; `run_history` length 501; `current_nav=131258.20887264865`; `git status --porcelain -- data/ config/` empty; `provider_digest_20270104.json` and `CORRECTIVE_HANDOFF_POSTGATE_20270104.md` absent; worktree clean apart from this record before the controller checkpoint.
+
+#### Correction of the 01:41 misattribution
+- `/tmp/full_suite_after_e533540_20270102.log` has mtime `2027-01-02T02:56:04Z`, i.e. **after** commit `e533540` at `02:08:13Z`; its implied start (~02:15Z from the 2468.94s duration) is post-fix. Its pytest summary is `3626 passed, 6 skipped, 6 warnings in 2468.94s` with `0` lines matching `^(FAILED|ERROR)`; the +1 pass vs the pre-fix 3625 is consistent with the added holiday-aware test. The wrapper's empty `FULL_EXIT` is a quoting artifact, not a test failure. The 01:41 record's claim that this log was pre-`e533540` is therefore corrected: the complete post-`e533540` full suite is green (3626/6/0 failures), closing the last open caveat. The stale `/tmp/full_suite_postfix_20270102T0335Z.log` (~39%, mtime 03:42Z, no process) is not evidence and is superseded.
+
+#### Blocker (temporal, not code)
+The 501→502 gate `2027-01-04T22:00:00Z` (epoch `1799100000`) is ~2.75 days away, while the controller cutoff is `2027-01-02T06:48:47Z` (~2h50m). The cycle cannot be run or waited within budget. Per `NEXT_AGENT_TASK.md` step 4 and the Continuation Rule: no mutating extend/bridge, no `--force`, no bridge artifacts, no state advance, no task-file rewrite for timestamp-only reasons.
+
+#### Next distinct investigation (bounded, non-recursive)
+1. At/after `2027-01-04T22:00:00Z`, bridge-check `provider_digest_20270104.json` + `CORRECTIVE_HANDOFF_POSTGATE_20270104.md`; if absent, run exactly once the pinned base sha via `scripts/post_gate_orchestrator.sh` (no `--force`; `--wait-until-gate` only if budget reaches the gate). Verify 502/`last_run_date=2027-01-04`/sha change/idempotency 0/cmd5–cmd8/audits, regenerate `research/experiments/candidate_shortlist_934.md`, and retarget to 502→503 at `2027-01-05T22:00:00Z` (epoch `1799186400`) with the new post-502 sha. Do not re-run the 2027-01-01 holiday hold.
+2. If the Jan 4 gate is unexpectedly a hold, do not force; verify the hold handoff and retarget to the next trading-day gate.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS — focused verification genuinely re-ran and succeeded fresh on 2027-01-02T03:58–03:59Z: 45/45 focused, 194/194 cmd5, ruff clean, isolated incumbent pass, `pre_gate` EXIT=0 with honest `GATE_REACHABLE=0` (gate unreachable before 06:48:47Z), state sha unchanged at 501 sessions, data/config clean, bridge artifacts absent. Provenance audit establishes the complete post-`e533540` full suite at 3626 passed / 6 skipped / 0 failures, closing the prior "not claimed green" caveat and correcting the 01:41 misattribution. The 501→502 cycle was not attempted because the gate is temporally unreachable in-session; no code/data/config/state/gate change was made. Durable change: this record plus the handoff entry, for the controller checkpoint.
