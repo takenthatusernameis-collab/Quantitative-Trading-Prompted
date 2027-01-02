@@ -5468,3 +5468,33 @@ The deferred order-dependent full-suite failure in `tests/test_rebalance_schedul
 
 ### Verdict
 CORRECTIVE_VERIFICATION=PASS (pre-gate) — this session performed no mutating action. Fresh read-only `pre_gate_check` at 2027-01-02T04:00:54Z returned EXIT=0 with `GATE_REACHABLE=0` (T-237547s vs cutoff 06:48:47Z, budget 10074s), state sha `f3c00933…` / 501 sessions / last_run 2026-12-31 / nav 131258.20887264865 unchanged, data/config clean, bridge artifacts absent. Supervisor review-9 is closed by a `verified` disposition backed by the complete post-`e533540` full-suite log (3626 passed / 6 skipped / 0 failures) and the fresh focused/cmd5/ruff/isolated runs from the prior invocation. The 501→502 cycle remains temporally unreachable; no code/data/config/state/gate change was made. Durable change: this handoff entry plus the runtime disposition, for the controller checkpoint.
+
+---
+
+## Corrective invocation 60 (2027-01-02T04:08Z) — GATE UNCHANGED AND STILL TEMPORARILY UNREACHABLE; FRESH READ-ONLY VERIFICATION; NO MUTATION
+
+#### What changed (durable)
+- Appended this handoff entry only (record-only). No source/test/data/config/state/workflow/threshold/cost/universe/gate change. `e533540` remains the only code fix; state sha `f3c00933d802c5943473ba3692a89c3dda94056cd744c9e158ef80d525b12d90` (501 sessions, last_run 2026-12-31, nav 131258.20887264865) unchanged; bridge artifacts for 2027-01-04 absent. `NEXT_AGENT_TASK.md` unchanged per the Continuation Rule (state sha, gate epoch, and source/test/data/config tree unchanged; no cycle completed). Refreshed `.kilo-runtime/worker-disposition.json` (runtime, outside the repo diff) with `disposition: verified` for recommendation `53223214846-attempt-1-review-0009-529bca36b6a5`, adding the 04:04/04:06 evidence.
+
+#### Why this invocation did not repeat prior work
+- Invocation 59 (04:01Z) already established the gate is unreachable and closed review-9. This invocation re-ran only the cheap, authoritative checks (pre-gate, cmd5, ruff, integrity) to confirm the tree was still green after the 04:03 checkpoint commit, which touched only the handoff file. It did not re-run the 41-minute full suite (already green by provenance) and did not attempt the gate (would violate the Continuation Rule and step 4).
+
+#### Fresh verification (observed 2027-01-02T04:04–04:07Z, all EXIT=0)
+1. `GATE_EPOCH=1799100000 STATE_SHA256=f3c00933… bash scripts/pre_gate_check.sh` at 04:04:13Z → `PRE-GATE OK: now=1798862653 (2027-01-02T04:04:13Z) < gate 1799100000 (2027-01-04T22:00:00Z); T-237347s remaining.` / `state sha256 matches (...); data/raw clean. STOP — do not re-run the cycle.` / `GATE_REACHABLE=0: T-237347s > controller heartbeat (cutoff 2027-01-02T06:48:47Z); remaining budget 9874s` / EXIT=0. The post-gate cycle cannot run in this session.
+2. cmd5 7-module suite (`test_paper_trading_extend`, `test_drift_persistence`, `test_verify_monday_extension_path`, `test_verify_forward_extension_path`, `test_real_extension_path`, `test_state_aggregate_audit`, `test_rolling_63d_gate_refresh`) → `194 passed in 60.85s (0:01:00)`. EXIT=0.
+3. `ruff check research/extend_paper_trading_state.py tests/test_extend_paper_trading_state.py scripts/` → `All checks passed!`. EXIT=0.
+4. Integrity: state sha `f3c00933…`; `last_run_date=2026-12-31`; `run_history` length 501; `current_nav=131258.20887264865`; `git status --porcelain -- data/ config/` empty; `provider_digest_20270104.json` and `CORRECTIVE_HANDOFF_POSTGATE_20270104.md` both absent; worktree clean apart from this entry before the controller checkpoint.
+
+#### Deferred observation status
+Unchanged and closed: the holiday-aware readiness fix is committed (`e533540`) with 45/45 focused tests; the isolated incumbent test passes (1 passed, prior invocation); the complete post-`e533540` full suite is green at 3626 passed / 6 skipped / 0 failures (log provenance, mtime 02:56:04Z after the fix commit). No further isolation or full-suite rerun is warranted.
+
+#### Blocker (temporal, not code; unchanged)
+The 501→502 gate epoch `1799100000` (2027-01-04T22:00:00Z) is ~237347s (2.75 days) away, while the controller heartbeat cutoff is 2027-01-02T06:48:47Z (~2h41m away). No extend/bridge/state advance/forced run is possible or permitted. Per `NEXT_AGENT_TASK.md` step 4 and the Continuation Rule: no mutating extend/bridge, no `--force`, no bridge artifacts, no state advance, no task-file rewrite for timestamp-only reasons.
+
+#### Next distinct investigation (unchanged, bounded, non-recursive)
+1. At/after `2027-01-04T22:00:00Z`, bridge-check the 2027-01-04 artifacts; if absent, run exactly once the pinned base sha via `scripts/post_gate_orchestrator.sh` (no `--force`; `--wait-until-gate` only if budget reaches the gate). Verify 502/`last_run_date=2027-01-04`/sha change/idempotency 0/cmd5–cmd8/audits, regenerate `research/experiments/candidate_shortlist_934.md`, and retarget to 502→503 at `2027-01-05T22:00:00Z` (epoch `1799186400`) with the new post-502 sha. Do not re-run the 2027-01-01 holiday hold.
+2. If the Jan 4 gate is unexpectedly a hold, do not force; verify the hold handoff and retarget to the next trading-day gate.
+3. Only if a future full-suite run reproduces the deferred order-dependent failure, localize it with a minimal ordering check and record the result before any change; do not modify tests or gates preemptively.
+
+### Verdict
+CORRECTIVE_VERIFICATION=PASS (pre-gate) — this invocation performed no mutating action. Fresh read-only `pre_gate_check` at 2027-01-02T04:04:13Z returned EXIT=0 with `GATE_REACHABLE=0` (T-237347s vs cutoff 06:48:47Z, budget 9874s), fresh cmd5 `194 passed in 60.85s`, ruff clean, state sha `f3c00933…` / 501 sessions / last_run 2026-12-31 / nav 131258.20887264865 unchanged, data/config clean, bridge artifacts absent. Supervisor review-9 remains closed by a `verified` disposition. The 501→502 cycle remains temporally unreachable; no code/data/config/state/gate change was made. Durable change: this handoff entry plus the refreshed runtime disposition, for the controller checkpoint.
